@@ -80,6 +80,7 @@ dependencies = [
  "anygear-core",
  "anygear-ipc",
  "interprocess",
+ "serde",
  "serde_json",
  "thiserror",
  "tokio",

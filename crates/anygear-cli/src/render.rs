@@ -1,0 +1,138 @@
+//! How `anygear list` prints devices.
+
+use anygear_core::PhysicalDevice;
+
+const HEADER: [&str; 4] = ["ID", "NAME", "MANUFACTURER", "INTERFACES"];
+
+/// A plain-text table, or a one-line message when there is nothing to show.
+pub fn render_table(devices: &[PhysicalDevice]) -> String {
+    if devices.is_empty() {
+        return "No devices found.".to_string();
+    }
+
+    let rows: Vec<[String; 4]> = devices
+        .iter()
+        .map(|device| {
+            [
+                format!("{:04x}:{:04x}", device.vendor_id, device.product_id),
+                device.display_name(),
+                device
+                    .manufacturer
+                    .clone()
+                    .unwrap_or_else(|| "-".to_string()),
+                device.interfaces.len().to_string(),
+            ]
+        })
+        .collect();
+
+    let mut widths = HEADER.map(|title| title.chars().count());
+    for row in &rows {
+        for (width, cell) in widths.iter_mut().zip(row) {
+            *width = (*width).max(cell.chars().count());
+        }
+    }
+
+    let line = |cells: [&str; 4]| {
+        let padded: Vec<String> = cells
+            .iter()
+            .zip(widths)
+            .map(|(cell, width)| format!("{cell:<width$}"))
+            .collect();
+        padded.join("  ").trim_end().to_string()
+    };
+
+    let mut lines = vec![line(HEADER)];
+    lines.extend(
+        rows.iter()
+            .map(|row| line([&row[0], &row[1], &row[2], &row[3]])),
+    );
+    lines.join("\n")
+}
+
+/// The same devices as pretty-printed JSON, for scripts.
+pub fn render_json(devices: &[PhysicalDevice]) -> String {
+    serde_json::to_string_pretty(devices).expect("devices are always serialisable")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anygear_core::DeviceInterface;
+
+    fn device(pid: u16, product: Option<&str>, manufacturer: Option<&str>) -> PhysicalDevice {
+        PhysicalDevice {
+            vendor_id: 0x046D,
+            product_id: pid,
+            manufacturer: manufacturer.map(str::to_string),
+            product: product.map(str::to_string),
+            interfaces: vec![DeviceInterface {
+                usage_page: 0xff00,
+                usage: 1,
+                interface_number: 0,
+                path: "p".to_string(),
+            }],
+        }
+    }
+
+    #[test]
+    fn table_has_header_and_one_row_per_device() {
+        let table = render_table(&[
+            device(0xC547, Some("USB Receiver"), Some("Logitech")),
+            device(0xC24F, Some("G29"), Some("Logitech")),
+        ]);
+        let lines: Vec<&str> = table.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].starts_with("ID"));
+        assert!(lines[0].contains("NAME"));
+        assert!(lines[0].contains("MANUFACTURER"));
+        assert!(lines[0].ends_with("INTERFACES"));
+    }
+
+    #[test]
+    fn table_formats_id_as_lowercase_hex() {
+        let table = render_table(&[device(0xC547, Some("USB Receiver"), Some("Logitech"))]);
+        assert!(table.contains("046d:c547"));
+    }
+
+    #[test]
+    fn table_shows_unknown_and_dash() {
+        let table = render_table(&[device(0x0001, None, None)]);
+        let row = table.lines().nth(1).unwrap();
+        assert!(row.contains("Unknown device"));
+        assert!(row.contains("  -  "));
+    }
+
+    #[test]
+    fn table_columns_line_up() {
+        let table = render_table(&[
+            device(0xC547, Some("USB Receiver"), Some("Logitech")),
+            device(
+                0xC24F,
+                Some("G29 Driving Force Racing Wheel"),
+                Some("Logitech"),
+            ),
+        ]);
+        let columns: Vec<usize> = table
+            .lines()
+            .skip(1)
+            .map(|l| l.find("Logitech").unwrap())
+            .collect();
+        assert_eq!(columns[0], columns[1]);
+        assert_eq!(
+            table.lines().next().unwrap().find("MANUFACTURER"),
+            Some(columns[0])
+        );
+    }
+
+    #[test]
+    fn table_for_no_devices() {
+        assert_eq!(render_table(&[]), "No devices found.");
+    }
+
+    #[test]
+    fn json_round_trips() {
+        let devices = vec![device(0xC547, Some("USB Receiver"), None)];
+        let parsed: Vec<PhysicalDevice> = serde_json::from_str(&render_json(&devices)).unwrap();
+        assert_eq!(parsed, devices);
+    }
+}

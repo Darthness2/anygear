@@ -11,7 +11,6 @@ repository = "https://github.com/Darthness2/anygear"
 [workspace.dependencies]
 anygear-core = { path = "crates/anygear-core" }
 anygear-ipc = { path = "crates/anygear-ipc" }
-anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 hidapi = "2"
 interprocess = { version = "2", features = ["tokio"] }

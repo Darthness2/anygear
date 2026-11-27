@@ -234,7 +234,9 @@ Rules:
 
 ```rust
 // lib.rs
-pub async fn serve(endpoint: Endpoint, discovery: std::sync::Arc<dyn Discovery>) -> Result<(), ServeError>;
+pub async fn bind(endpoint: &Endpoint) -> Result<Server, ServeError>;      // claims the endpoint
+impl Server { pub async fn run(self, discovery: std::sync::Arc<dyn Discovery>) -> std::io::Result<()>; }
+pub async fn serve(endpoint: Endpoint, discovery: std::sync::Arc<dyn Discovery>) -> Result<(), ServeError>;  // bind then run
 #[derive(thiserror::Error, Debug)]
 pub enum ServeError { AlreadyRunning, Io(#[from] std::io::Error) }
 
@@ -243,12 +245,12 @@ pub async fn handle_line(line: &str, discovery: &std::sync::Arc<dyn Discovery>) 
 ```
 
 Behaviour:
-- `serve` binds the endpoint and handles each connection in its own task, reading lines until the client disconnects. It returns only on a bind error.
+- `bind` claims the endpoint; `run` handles each connection in its own task, reading lines until the client disconnects. They are separate so a test knows the service is listening before it connects. `serve` returns only on a bind error.
 - If the endpoint is already served by a live process, `serve` returns `ServeError::AlreadyRunning`. On Unix a leftover socket file with nothing listening is removed and binding proceeds.
 - `handle_line`: invalid JSON → `PARSE_ERROR` with `id: None`; valid JSON that is not a request → `INVALID_REQUEST`; unknown method → `METHOD_NOT_FOUND`; `devices.list` → `Vec<PhysicalDevice>` from `group_devices(discovery.enumerate())`, run on a blocking thread; a `DiscoveryError` → `INTERNAL_ERROR` carrying its message; `service.status` → `ServiceStatus { version: env!("CARGO_PKG_VERSION") }`.
 - `main`: serve `Endpoint::default_for_user()` with `HidDiscovery`. On `AlreadyRunning` print `anygeard is already running` to stderr and exit with code 2. Other errors exit with code 1.
 
-- [ ] **Step 1: Write failing integration tests** in `tests/ipc.rs`. Each test spawns `serve` on `Endpoint::for_test(<test name + process id>)` with a `MockDiscovery`, then connects a `Client`.
+- [ ] **Step 1: Write failing integration tests** in `tests/ipc.rs`. Each test calls `bind` then spawns `run` on `Endpoint::for_test(<test name + process id>)` with a `MockDiscovery`, then connects a `Client`.
 
 ```rust
 #[tokio::test] async fn lists_devices()            // mock with 2 products → call devices.list → Vec<PhysicalDevice> of len 2, names match
