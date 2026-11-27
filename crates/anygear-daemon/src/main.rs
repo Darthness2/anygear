@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use anygear_core::remembering::Remembering;
 use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
 use anygear_daemon::{serve, Context, ServeError};
@@ -22,7 +23,8 @@ async fn main() -> ExitCode {
         eprintln!("anygeard: could not work out where to keep settings");
         return ExitCode::from(1);
     };
-    let controls = HidControls::new(Store::new(settings));
+    // Remembering keeps sleeping wireless devices editable (see remembering.rs).
+    let controls = Remembering::new(HidControls::new(Store::new(settings)));
     let ctx = Context::with_shutdown(
         Arc::new(HidDiscovery),
         Arc::new(controls),

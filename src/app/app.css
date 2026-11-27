@@ -1044,3 +1044,7 @@ button:not(:disabled):active {
     align-items: flex-start;
   }
 }
+
+.waiting {
+  color: var(--fg);
+}

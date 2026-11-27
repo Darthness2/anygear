@@ -13,6 +13,8 @@ type Load =
   | { state: "ready"; controls: DeviceControls | null }
   | { state: "error"; message: string };
 
+const KIND_NOUN: Record<string, string> = { mouse: "mouse", keyboard: "keyboard", wheel: "wheel" };
+
 const KIND_NAMES: Record<string, string> = {
   mouse: "Mouse",
   keyboard: "Keyboard",
@@ -61,7 +63,9 @@ export function DevicePage({
       const controls = await deviceSet(device, value);
       setLoad({ state: "ready", controls });
       onControls(controls);
-      show({ tone: "ok", text: done, undo: undo && (() => void apply(undo, "Change undone")) });
+      // A sleeping device keeps the change and applies it when it wakes; say so plainly.
+      const text = controls.asleep ? `${done}. It applies as soon as the ${KIND_NOUN[controls.kind] ?? "device"} wakes up.` : done;
+      show({ tone: "ok", text, undo: undo && (() => void apply(undo, "Change undone")) });
     } catch (error) {
       show({ tone: "fail", text: errorText(error) });
     } finally {
@@ -72,15 +76,19 @@ export function DevicePage({
   const controls = load.state === "ready" ? load.controls : null;
   const caps = controls?.state.status === "ready" ? controls.state.capabilities : [];
   const battery = caps.find((c): c is Extract<CapabilityState, { kind: "battery" }> => c.kind === "battery");
-  const asleep = controls?.state.status === "not_responding";
+  // Never reached yet while asleep: there are no settings to show.
+  const unreachable = controls?.state.status === "not_responding";
+  // Asleep but known: settings stay on screen and editable.
+  const sleeping = controls?.asleep ?? false;
+  const waiting = controls?.pending.length ?? 0;
 
   return (
     <div className="device-page">
       <header className="panel panel-marked device-header">
         <div className="device-header-top">
-          <span className="badge">
-            <span className="status-dot" data-state={asleep ? "warn" : "ok"} />
-            {asleep ? "Asleep" : "Connected"}
+          <span className="badge" title={sleeping ? "Settings shown are the last ones it reported. Changes apply when it wakes." : undefined}>
+            <span className="status-dot" data-state={sleeping || unreachable ? undefined : "ok"} />
+            {sleeping || unreachable ? "Sleeping" : "Connected"}
           </span>
           {battery && <BatteryPill cap={battery} />}
         </div>
@@ -91,6 +99,14 @@ export function DevicePage({
             <>
               <span className="meta-sep" aria-hidden="true" />
               <span>Through {deviceName(device)}</span>
+            </>
+          )}
+          {waiting > 0 && (
+            <>
+              <span className="meta-sep" aria-hidden="true" />
+              <span className="waiting">
+                {waiting === 1 ? "1 change" : `${waiting} changes`} waiting for it to wake
+              </span>
             </>
           )}
           {controls?.experimental && (
@@ -130,10 +146,10 @@ export function DevicePage({
         </div>
       )}
 
-      {asleep && controls && (
+      {unreachable && controls && (
         <div className="notice panel">
-          <h2>{controls.name} is asleep</h2>
-          <p>Move it or switch it on, and its settings will appear here.</p>
+          <h2>{controls.name} is sleeping</h2>
+          <p>Move it once and its settings will appear here. After that, you can change them even while it sleeps.</p>
           <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
             Check again
           </button>

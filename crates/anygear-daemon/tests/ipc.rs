@@ -63,6 +63,8 @@ fn superlight_controls(state: ControlsState) -> DeviceControls {
         kind: "mouse".into(),
         experimental: true,
         through_receiver: true,
+        asleep: false,
+        pending: vec![],
         state,
     }
 }

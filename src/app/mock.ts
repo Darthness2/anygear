@@ -34,6 +34,8 @@ function superlightControls(): DeviceControls {
     kind: "mouse",
     experimental: true,
     through_receiver: true,
+    asleep: false,
+    pending: [],
     state: {
       status: "ready",
       capabilities: [
@@ -55,6 +57,8 @@ function g29Controls(): DeviceControls {
     kind: "wheel",
     experimental: true,
     through_receiver: false,
+    asleep: false,
+    pending: [],
     state: {
       status: "ready",
       capabilities: [
@@ -69,10 +73,22 @@ export function mockControls(d: Device, mode: string | null): DeviceControls | n
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
   if (d.vendor_id !== 0x046d || d.product_id !== 0xc547) return null;
   if (mode === "asleep") return { ...superlightControls(), state: { status: "not_responding" } };
+  if (mode === "sleeping") return { ...superlightControls(), asleep: true, pending: sleepingQueue };
   return superlightControls();
 }
 
+const sleepingQueue: CapabilityValue[] = [];
+
 export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
+  if (new URLSearchParams(location.search).get("mock") === "sleeping" && d.product_id === 0xc547) {
+    const i = sleepingQueue.findIndex((v) => v.kind === value.kind);
+    if (i >= 0) sleepingQueue.splice(i, 1);
+    sleepingQueue.push(value);
+    if (value.kind === "dpi") superlight.dpi = value.value;
+    if (value.kind === "polling_rate") superlight.hz = value.value;
+    if (value.kind === "onboard_memory") superlight.onboard = value.value;
+    return { ...superlightControls(), asleep: true, pending: [...sleepingQueue] };
+  }
   if (d.product_id === 0xc24f) {
     if (value.kind === "wheel_range") wheel.degrees = value.value;
     if (value.kind === "wheel_centering") wheel.centering = value.value;

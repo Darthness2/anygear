@@ -88,7 +88,7 @@ export function App() {
     const key = deviceKey(d);
     const active = key === currentKey;
     const controls = known[key];
-    const asleep = controls?.state.status === "not_responding";
+    const sleeping = controls?.asleep || controls?.state.status === "not_responding";
     return (
       <button
         key={key}
@@ -97,10 +97,10 @@ export function App() {
         aria-current={active ? "true" : undefined}
         onClick={() => setSelected(key)}
       >
-        <span className="status-dot" data-state={asleep ? "warn" : "ok"} />
+        <span className="status-dot" data-state={sleeping ? undefined : "ok"} title={sleeping ? "Sleeping" : undefined} />
         <span className="device-item-text">
           <span className="device-item-name">{shownName(d, known)}</span>
-          <span className="device-item-kind">{asleep ? "Asleep" : kindLabel(d, controls)}</span>
+          <span className="device-item-kind">{kindLabel(d, controls)}</span>
         </span>
       </button>
     );

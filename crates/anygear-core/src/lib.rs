@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod hidpp;
 pub mod logitech;
 pub mod logitech_wheel;
+pub mod remembering;
 pub mod store;
 pub mod transport;
 

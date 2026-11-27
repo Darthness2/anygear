@@ -65,6 +65,12 @@ pub struct DeviceControls {
     /// True when the device is reached through a wireless receiver.
     #[serde(default)]
     pub through_receiver: bool,
+    /// True while a wireless device sleeps and these are its last known settings.
+    #[serde(default)]
+    pub asleep: bool,
+    /// Changes made while it slept, applied when it next answers.
+    #[serde(default)]
+    pub pending: Vec<CapabilityValue>,
     pub state: ControlsState,
 }
 

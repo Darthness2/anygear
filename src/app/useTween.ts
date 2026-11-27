@@ -3,12 +3,16 @@ import { useEffect, useRef, useState } from "react";
 const reduceMotion = () =>
   typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Animates a displayed number toward `target`, so readouts glide instead of jumping. */
+/**
+ * Animates a displayed number toward `target`, so readouts glide instead of jumping.
+ * Browsers pause animation frames in hidden or minimised windows, so a timer always lands the
+ * final value even if no frame runs.
+ */
 export function useTween(target: number, duration = 260): number {
   const [shown, setShown] = useState(target);
   const from = useRef(target);
   useEffect(() => {
-    if (reduceMotion() || from.current === target) {
+    if (reduceMotion() || document.hidden || from.current === target) {
       from.current = target;
       setShown(target);
       return;
@@ -25,7 +29,15 @@ export function useTween(target: number, duration = 260): number {
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    const land = window.setTimeout(() => {
+      cancelAnimationFrame(frame);
+      from.current = target;
+      setShown(target);
+    }, duration + 40);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(land);
+    };
   }, [target, duration]);
   return shown;
 }

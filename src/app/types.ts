@@ -59,5 +59,9 @@ export interface DeviceControls {
   kind: string;
   experimental: boolean;
   through_receiver: boolean;
+  /** Last known settings of a sleeping wireless device (still editable). */
+  asleep: boolean;
+  /** Changes made while it slept, applied when it wakes. */
+  pending: CapabilityValue[];
   state: { status: "ready"; capabilities: CapabilityState[] } | { status: "not_responding" };
 }

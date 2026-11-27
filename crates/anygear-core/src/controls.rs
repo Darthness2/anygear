@@ -76,6 +76,8 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
         kind: def.kind.clone(),
         experimental: def.status == Status::Experimental,
         through_receiver,
+        asleep: false,
+        pending: Vec::new(),
         state,
     }
 }
