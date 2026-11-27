@@ -35,7 +35,7 @@ One JSON-RPC 2.0 message per line. Windows: named pipe `anygear-<username>`. Lin
 
 ## Hosting (from milestone 4 on)
 
-Vercel serves the website: `main` is the preview, a `release` branch is production. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
+Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhere yet. `.app` domains only load over HTTPS. Vercel serves the website: `main` is the preview, a `release` branch is production. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
 
 ## State
 

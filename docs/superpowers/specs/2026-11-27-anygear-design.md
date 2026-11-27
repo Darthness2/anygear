@@ -228,7 +228,7 @@ The provider, prompt timing and licence check get their own design when payment 
 ## 10. Licence and name
 
 - Licence: GPL-3.0-or-later **(call on the exact version; open source was the owner's decision)**.
-- Name: AnyGear. `anygear.app` and `anygear.gg` were unregistered when checked on 2026-11-27; `anygear.com` is taken. No trademark search has been done.
+- Name: AnyGear. The owner registered `anygear.app` on 2026-11-27; `anygear.com` is parked for sale by someone else. A quick trademark search on 2026-11-27 found one live US mark, ANYGEAR (registration 5316310, owner Luo Hui), for hardware goods such as bicycle locks and ladders, not software. Overseas registers were not searched.
 - The working folder is still called `OpenKeys`; renaming it is cosmetic and left to the owner.
 
 ## 11. Website (later milestone)
