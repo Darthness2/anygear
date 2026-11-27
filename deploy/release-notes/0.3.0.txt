@@ -1,0 +1,17 @@
+AnyGear 0.3.0 redesigns device settings and adds in-app updates.
+
+New
+- In-app updates: AnyGear checks for new versions and can download and install them for you, then restart. Updates are signed, so the app only installs versions published by the AnyGear project.
+- Redesigned device settings: large readouts, a DPI slider that gives everyday values room, presets, plus and minus buttons, and typing an exact DPI.
+- Changes apply as soon as you let go of a control, with an Undo button in case you didn't mean it.
+- A rotation gauge for racing wheels, and Off, Light, Medium and Strong for the centring spring.
+- The sidebar shows each device by its real name (a receiver shows the mouse paired to it) and lists the devices AnyGear can configure first.
+
+Changed
+- Technical details about a device are tucked away under "Technical details".
+
+Good to know
+- If you're on 0.2.0, install this version by hand once. From 0.3.0 on, updates arrive inside the app.
+- Support for the Logitech G Pro X Superlight and G29 is still experimental.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
