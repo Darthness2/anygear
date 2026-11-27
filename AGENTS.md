@@ -21,7 +21,9 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | `crates/anygear-ipc` | JSON-RPC 2.0 messages, the per-user endpoint, the client |
 | `crates/anygear-daemon` | The service, binary `anygeard` |
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
-| `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/` |
+| `DESIGN.md` | The design language for the website and the desktop app |
+| `src/styles/` | Shared design tokens and base components; never hard-code colours or sizes |
+| `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/styles/` |
 | `tests/` | Website tests, `node --test` |
 | `index.html`, `vite.config.ts`, `vercel.json`, `.vercelignore` | Website build and Vercel config |
 | `docs/` | Design and plans |
@@ -38,7 +40,7 @@ Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D w
 
 ## Hosting (from milestone 4 on)
 
-Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhere yet. `.app` domains only load over HTTPS. Vercel serves the website: `main` is the preview, a `release` branch is production. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
+Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhere yet. `.app` domains only load over HTTPS. Vercel project `anygear` in team `apath`: `main` deploys to the preview at anygear.vercel.app, the `release` branch is production. Advance `release` only when the owner asks to publish. The Vercel MCP connection in this environment cannot read or create projects (403/404); check deploys through GitHub commit statuses instead. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
 
 ## State
 

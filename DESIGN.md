@@ -1,0 +1,81 @@
+# AnyGear design language
+
+One visual language for the website and the desktop app. The owner asked for something in the spirit of Vercel's site: mainly black and white, minimalist, futuristic. Inspired by, not copied: no Vercel logos, marks or wording.
+
+The tokens live in `src/styles/tokens.css` and the shared base styles in `src/styles/base.css`. Both the website (`src/web/`) and the desktop app import them. Never hard-code a colour, size or font in a component; use a token.
+
+## Principles
+
+1. **Black, white and grey do the work.** Hierarchy comes from contrast, weight and space, not colour.
+2. **Colour means state, never decoration.** Green means connected or done, amber means needs attention, red means failed. Nothing else is coloured.
+3. **Lines, not shadows.** Surfaces are separated by 1px borders. Shadows are reserved for things that float above the page: menus, dialogs, toasts.
+4. **Technical facts are set in mono.** Device IDs, versions, DPI values, polling rates, keys and commands use Geist Mono. Prose and labels never do.
+5. **One futuristic gesture per screen.** A faint grid, crosshair corners on a key panel, or a single scan animation. Pick one per screen and keep everything else quiet.
+6. **The device is the hero.** Screens lead with the device and its live state, not with app chrome.
+
+## Theme
+
+Light and dark are both first-class, following the system setting. Dark is the reference: design in dark, then check light. The desktop app adds a manual light, dark or system choice in Settings.
+
+## Colour tokens
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg` | `#000000` | `#ffffff` | Page background |
+| `--bg-raised` | `#0a0a0a` | `#fafafa` | Panels, cards, sidebars |
+| `--bg-hover` | `#1a1a1a` | `#f2f2f2` | Hovered rows and controls |
+| `--line` | `#262626` | `#e5e5e5` | Borders, dividers |
+| `--line-strong` | `#3d3d3d` | `#cfcfcf` | Focused or emphasised borders |
+| `--fg` | `#ededed` | `#0a0a0a` | Main text |
+| `--fg-muted` | `#a1a1a1` | `#5c5c5c` | Secondary text |
+| `--fg-faint` | `#6b6b6b` | `#8f8f8f` | Hints, table headings, disabled |
+| `--ok` | `#3ecf8e` | `#0f8a5f` | Connected, done, saved |
+| `--warn` | `#f5a524` | `#a35f00` | Needs attention, experimental |
+| `--fail` | `#ff5a5f` | `#d12f35` | Failed, disconnected with error |
+
+Primary buttons are inverted: `--fg` background with `--bg` text.
+
+## Type
+
+- **Geist Sans** (variable) for everything readable. **Geist Mono** (variable) for technical facts (principle 4).
+- Scale, from a 16px base: `--text-xs` 12, `--text-sm` 14, `--text-md` 16, `--text-lg` 20, `--text-xl` 28, `--text-2xl` 40, `--text-display` 48 to 88 fluid.
+- Headings are tight: weight 600, letter-spacing −0.04em at display size, −0.02em at `xl`.
+- Body line-height 1.6, headings 1.05 to 1.2. Keep prose under 70 characters per line.
+- Sentence case everywhere. No all-caps labels.
+
+## Space, shape and layout
+
+- Spacing steps of 4px: `--space-1` 4 up to `--space-10` 128.
+- Radius: `--radius-sm` 6px for buttons and inputs, `--radius-md` 10px for panels, `--radius-full` for pills and status dots.
+- Website: a 1100px max width, left-aligned text, a faint 64px grid behind the hero only.
+- Desktop app: sidebar listing connected devices on the left, the selected device's settings on the right.
+
+## Components (shared vocabulary)
+
+- **Button**: primary (inverted), secondary (`--bg-raised` with a `--line` border), ghost (text only). 36px tall, `--radius-sm`.
+- **Panel**: `--bg-raised`, 1px `--line` border, `--radius-md`. A key panel may carry crosshair corners (principle 5).
+- **Status dot**: 8px circle in a state colour, with a soft halo of the same colour while live.
+- **Badge**: pill with a `--line` border and `--fg-muted` text; tinted only when it shows a state, such as "Experimental" in `--warn`.
+- **Device row**: name in Sans 600, maker in `--fg-muted`, ID in Mono `--fg-faint`.
+- **Value control**: setting name on the left, current value in Mono on the right, slider or stepper beneath.
+
+## Motion
+
+- Durations 120ms (hover, press), 200ms (open, close), 400ms (one entrance moment).
+- Easing `cubic-bezier(0.2, 0.7, 0.2, 1)`.
+- Motion answers an action or marks one moment, such as devices being detected. No looping decoration.
+- `prefers-reduced-motion` turns every non-essential animation off.
+
+## Writing
+
+- Plain words from the user's side: "DPI", "polling rate", "battery", not protocol names.
+- Buttons say what happens: "Apply", "Add my device", "Save profile". The confirmation reuses the word: "Applied".
+- Errors say what happened and what to do, without apologising: "Your mouse stopped responding. Check it's switched on, then try again."
+- Be honest about state. Something unsupported or experimental says so.
+
+## Accessibility floor
+
+- Text contrast at least 4.5:1 in both themes (`--fg-faint` is for non-essential text only).
+- Visible keyboard focus: a 2px `--fg` outline with a 2px offset.
+- State is never shown by colour alone; it always has a word or icon too.
+- Works at 200% zoom and down to 360px wide.

@@ -1,6 +1,23 @@
+import type { CSSProperties } from "react";
 import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
 
 const REPO = "https://github.com/Darthness2/anygear";
+const DESIGN = `${REPO}/blob/main/docs/superpowers/specs/2026-11-27-anygear-design.md`;
+
+const PRINCIPLES = [
+  {
+    title: "Protocols, not brands",
+    text: "Whole families of devices share a protocol. AnyGear learns the protocol once, so supporting a new model is usually a small data file.",
+  },
+  {
+    title: "Add your own device",
+    text: "If yours isn’t supported, the app runs a safe, read-only check and sends what it finds, so the next person with it gets it working.",
+  },
+  {
+    title: "Safe by default",
+    text: "It never writes to a device it doesn’t recognise, never touches firmware, and never sends anything you type.",
+  },
+];
 
 const MILESTONES = [
   { done: true, text: "Find every device that’s plugged in" },
@@ -15,96 +32,127 @@ export function Home() {
   const makers = makerCount(FOUND_ON_ONE_DESK);
 
   return (
-    <div className="page">
-      <header className="top">
-        <a className="wordmark" href="/">
-          AnyGear
-        </a>
-        <a className="top-link" href={REPO}>
-          GitHub
-        </a>
+    <>
+      <header className="site-header">
+        <div className="wrap site-header-inner">
+          <a className="wordmark" href="/">
+            AnyGear
+          </a>
+          <a className="btn btn-secondary" href={REPO}>
+            GitHub
+          </a>
+        </div>
       </header>
 
       <main>
-        <section className="intro">
-          <h1>One app for every accessory you plug in.</h1>
-          <p className="lede">
-            Keyboards, mice and racing wheels each come with their own app, and
-            every brand wants to run in the background. AnyGear is one free,
-            open-source app that talks to all of them, on Windows, macOS and
-            Linux.
-          </p>
+        <section className="hero">
+          <div className="wrap">
+            <span className="badge">
+              <span className="status-dot" data-state="ok" />
+              In development
+            </span>
+            <h1>
+              One app for every accessory you plug in.
+            </h1>
+            <p className="lede">
+              Keyboards, mice and racing wheels each ship with their own app.
+              AnyGear is one free, open-source app that talks to all of them, on
+              Windows, macOS and Linux.
+            </p>
+            <div className="actions">
+              <a className="btn btn-primary" href={REPO}>
+                Follow on GitHub
+              </a>
+              <a className="btn btn-secondary" href={DESIGN}>
+                Read the design
+              </a>
+            </div>
+          </div>
         </section>
 
-        <section className="desk" aria-labelledby="desk-title">
-          <h2 id="desk-title" className="desk-title">
-            <span className="signal" aria-hidden="true" />
-            {FOUND_ON_ONE_DESK.length} devices from {makers} makers, found by
-            one program
-          </h2>
-          <table className="devices">
-            <thead>
-              <tr>
-                <th scope="col">ID</th>
-                <th scope="col">Device</th>
-                <th scope="col">Made by</th>
-              </tr>
-            </thead>
-            <tbody>
-              {FOUND_ON_ONE_DESK.map((d, i) => (
-                <tr key={formatId(d.vendorId, d.productId)} style={{ "--row": i } as React.CSSProperties}>
-                  <td className="id">{formatId(d.vendorId, d.productId)}</td>
-                  <td className="name">{d.name}</td>
-                  <td className="maker">{d.maker}</td>
+        <section className="wrap scan-section" aria-labelledby="scan-title">
+          <div className="panel panel-marked scan">
+            <div className="scan-bar">
+              <h2 id="scan-title" className="scan-title">
+                <span className="status-dot" data-state="ok" />
+                {FOUND_ON_ONE_DESK.length} devices from {makers} makers
+              </h2>
+              <span className="mono scan-command">anygear list</span>
+            </div>
+            <table className="devices">
+              <thead>
+                <tr>
+                  <th scope="col">Device</th>
+                  <th scope="col">Made by</th>
+                  <th scope="col" className="col-id">ID</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {FOUND_ON_ONE_DESK.map((d, i) => (
+                  <tr
+                    key={formatId(d.vendorId, d.productId)}
+                    style={{ "--row": i } as CSSProperties}
+                  >
+                    <td className="name">{d.name}</td>
+                    <td className="maker">{d.maker}</td>
+                    <td className="mono id col-id">
+                      {formatId(d.vendorId, d.productId)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <span className="scan-clip" aria-hidden="true">
+              <span className="scan-line" />
+            </span>
+          </div>
           <p className="caption">
-            This is what AnyGear sees on its developer’s desk today. Finding
-            devices works. Changing their settings is what comes next.
+            Real output from the developer’s desk. Finding devices works today;
+            changing their settings is next.
           </p>
         </section>
 
-        <section className="how" aria-labelledby="how-title">
-          <h2 id="how-title">How support grows</h2>
-          <p>
-            No app can know every device in advance. AnyGear understands a
-            handful of protocols that whole families of devices share, and the
-            community adds devices one at a time. If yours isn’t supported, the
-            app will run a safe, read-only check and send what it finds, so the
-            next person with that device gets it working.
-          </p>
-          <p>
-            AnyGear never writes to a device it doesn’t recognise, never touches
-            firmware, and never sends anything you type.
-          </p>
+        <section className="wrap principles" aria-label="How AnyGear works">
+          {PRINCIPLES.map((p) => (
+            <div key={p.title} className="principle">
+              <h3>{p.title}</h3>
+              <p>{p.text}</p>
+            </div>
+          ))}
         </section>
 
-        <section className="road" aria-labelledby="road-title">
+        <section className="wrap road" aria-labelledby="road-title">
           <h2 id="road-title">Where it’s up to</h2>
           <ol className="milestones">
-            {MILESTONES.map((m) => (
-              <li key={m.text} className={m.done ? "done" : undefined}>
-                <span className="state">{m.done ? "Done" : "Next"}</span>
-                {m.text}
+            {MILESTONES.map((m, i) => (
+              <li key={m.text} data-done={m.done || undefined}>
+                <span className="mono step">{String(i).padStart(2, "0")}</span>
+                <span className="milestone-text">{m.text}</span>
+                <span className="milestone-state">
+                  {m.done ? (
+                    <>
+                      <span className="status-dot" data-state="ok" /> Done
+                    </>
+                  ) : (
+                    "Planned"
+                  )}
+                </span>
               </li>
             ))}
           </ol>
-          <p>
-            There’s nothing to download yet.{" "}
-            <a href={REPO}>Follow the project on GitHub</a> to see it come
-            together.
+          <p className="road-note">
+            There’s nothing to download yet. <a href={REPO}>Follow the project on GitHub</a>{" "}
+            to see it come together.
           </p>
         </section>
       </main>
 
-      <footer className="foot">
-        <p>
-          AnyGear is free software under the GPL 3.0 licence.{" "}
+      <footer className="site-footer">
+        <div className="wrap site-footer-inner">
+          <span>AnyGear is free software under the GPL 3.0 licence.</span>
           <a href={REPO}>Source on GitHub</a>
-        </p>
+        </div>
       </footer>
-    </div>
+    </>
   );
 }
