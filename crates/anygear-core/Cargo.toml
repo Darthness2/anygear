@@ -1,0 +1,12 @@
+[package]
+name = "anygear-core"
+description = "Device discovery and the device model for AnyGear"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+hidapi.workspace = true
+serde.workspace = true
+thiserror.workspace = true

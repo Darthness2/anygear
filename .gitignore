@@ -1,0 +1,10 @@
+/target
+/node_modules
+/dist
+.local/
+.vercel/
+.env*
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
