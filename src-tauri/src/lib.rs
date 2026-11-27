@@ -43,10 +43,16 @@ async fn service_status() -> Result<ServiceStatus, String> {
 }
 
 #[tauri::command]
-async fn device_controls(vendor_id: u16, product_id: u16) -> Result<Option<DeviceControls>, String> {
+async fn device_controls(
+    vendor_id: u16,
+    product_id: u16,
+) -> Result<Option<DeviceControls>, String> {
     client()
         .await?
-        .call(METHOD_DEVICE_CONTROLS, json!({ "vendor_id": vendor_id, "product_id": product_id }))
+        .call(
+            METHOD_DEVICE_CONTROLS,
+            json!({ "vendor_id": vendor_id, "product_id": product_id }),
+        )
         .await
         .map_err(message)
 }
