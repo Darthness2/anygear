@@ -1,0 +1,13 @@
+AnyGear 0.2.0 is the first preview that changes device settings.
+
+New
+- Logitech G Pro X Superlight: battery level, DPI (100 to 25600), polling rate (125 to 1000 Hz) and onboard memory.
+- Logitech G29: rotation range (40 to 900 degrees) and centring spring.
+- The app shows a wireless mouse by name, even when it's connected through a receiver.
+
+Good to know
+- Support for both devices is experimental. AnyGear only changes devices it has a definition for, and only to values the device accepts.
+- The G29 can't report its settings, so AnyGear shows the last values it set. The wheel may return to its defaults after it is unplugged.
+- With onboard memory on, the Superlight uses the settings saved inside it (for example by G HUB). Turn it off to change DPI and polling rate in AnyGear.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

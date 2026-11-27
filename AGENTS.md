@@ -43,7 +43,7 @@ Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D w
 
 ## Hosting (from milestone 4 on)
 
-Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhere yet. `.app` domains only load over HTTPS. Vercel project `anygear` in team `apath`: `main` deploys to the preview at anygear.vercel.app, the `release` branch is production. Advance `release` only when the owner asks to publish. The Vercel MCP connection in this environment cannot read or create projects (403/404); check deploys through GitHub commit statuses instead. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
+Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhere yet. `.app` domains only load over HTTPS. Vercel project `anygear` in team `apath`: `main` deploys to the preview at anygear.vercel.app, the `release` branch is production. Advance `release` only when the owner asks to publish. `anygear.app` DNS (IONOS) points at Vercel since 2026-11-27. The website loads Vercel Analytics and Speed Insights from the shared footer (`src/web/Chrome.tsx`); the desktop app must not. Release notes live in `deploy/release-notes/<version>.txt` and the release workflow requires one for the version being published. Keep `package.json`, the Cargo workspace and `tauri.conf.json` versions in sync. The Vercel MCP connection in this environment cannot read or create projects (403/404); check deploys through GitHub commit statuses instead. The owner's VPS serves installers from an `origin.` host. Device reports go to a Vercel function that stores private JSON in Vercel Blob. Nothing is deployed yet.
 
 ## State
 

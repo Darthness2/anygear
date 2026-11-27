@@ -20,9 +20,9 @@ const PRINCIPLES = [
 
 const MILESTONES = [
   { done: true, text: "Find every device that’s plugged in" },
-  { done: false, text: "Logitech mice: battery, DPI and polling rate" },
+  { done: true, text: "Logitech mice: battery, DPI and polling rate" },
   { done: true, text: "The desktop app" },
-  { done: false, text: "Logitech wheels: rotation, centring and rev lights" },
+  { done: true, text: "Logitech wheels: rotation range and centring" },
   { done: false, text: "Add an unsupported device from inside the app" },
   { done: false, text: "First release for Windows, macOS and Linux" },
 ];
@@ -97,8 +97,8 @@ export function Home() {
             </span>
           </div>
           <p className="caption">
-            Real output from the developer’s desk. Finding devices works today;
-            changing their settings is next.
+            Real output from the developer’s desk. AnyGear finds all of them, and can
+            already change settings on the Superlight and the G29.
           </p>
         </section>
 
@@ -131,7 +131,8 @@ export function Home() {
             ))}
           </ol>
           <p className="road-note">
-            A preview that lists your devices is <a href="/download">ready to download</a>.{" "}
+            A preview with Superlight and G29 settings is{" "}
+            <a href="/download">ready to download</a>.{" "}
             <a href={REPO}>Follow the project on GitHub</a> to see the rest come together.
           </p>
         </section>

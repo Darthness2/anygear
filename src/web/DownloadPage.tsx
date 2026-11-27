@@ -61,8 +61,8 @@ export function DownloadPage() {
             )}
             <h1>Download AnyGear</h1>
             <p className="lede">
-              Free for Windows, macOS and Linux. The app finds your connected devices
-              today; changing their settings is coming next.
+              Free for Windows, macOS and Linux. Change settings on the Logitech G Pro X
+              Superlight and G29 today, with more devices being added.
             </p>
 
             {load.state === "loading" && <p className="quiet-line">Checking for the latest build…</p>}

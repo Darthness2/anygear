@@ -1,5 +1,8 @@
 /** The header and footer every website page shares. */
 
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
+
 export const REPO = "https://github.com/Darthness2/anygear";
 
 export function SiteHeader({ page }: { page: "home" | "download" }) {
@@ -29,6 +32,9 @@ export function SiteFooter() {
         <span>AnyGear is free software under the GPL 3.0 licence.</span>
         <a href={REPO}>Source on GitHub</a>
       </div>
+      {/* Cookieless page-view counts and loading-speed measurements, website only (never the app). */}
+      <Analytics />
+      <SpeedInsights />
     </footer>
   );
 }

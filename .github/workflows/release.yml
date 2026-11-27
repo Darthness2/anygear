@@ -77,6 +77,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Read the release notes
+        if: github.event_name == 'push' || inputs.publish
+        id: notes
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="deploy/release-notes/$version.txt"
+          test -f "$file" || { echo "Missing $file"; exit 1; }
+          { echo "body<<NOTES_END"; cat "$file"; echo "NOTES_END"; } >> "$GITHUB_OUTPUT"
+
       - name: Build and publish the release
         if: github.event_name == 'push' || inputs.publish
         uses: tauri-apps/tauri-action@v1
@@ -85,10 +95,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "AnyGear __VERSION__ (preview)"
-          releaseBody: |
-            Preview build. AnyGear can list your connected devices; changing settings is coming next.
-
-            These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, open the app with right-click, Open, or allow it under System Settings, Privacy & Security.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: true
           args: ${{ matrix.args }}
