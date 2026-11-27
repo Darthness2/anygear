@@ -55,6 +55,8 @@ export type CapabilityValue =
 export interface DeviceControls {
   name: string;
   definition: string;
+  /** "mouse", "keyboard", "wheel", ... from the device's definition. */
+  kind: string;
   experimental: boolean;
   through_receiver: boolean;
   state: { status: "ready"; capabilities: CapabilityState[] } | { status: "not_responding" };

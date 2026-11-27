@@ -23,7 +23,11 @@ async fn main() -> ExitCode {
         return ExitCode::from(1);
     };
     let controls = HidControls::new(Store::new(settings));
-    let ctx = Context::new(Arc::new(HidDiscovery), Arc::new(controls));
+    let ctx = Context::with_shutdown(
+        Arc::new(HidDiscovery),
+        Arc::new(controls),
+        Arc::new(|| std::process::exit(0)),
+    );
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {

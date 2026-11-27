@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startMotion } from "./motion.ts";
 import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
 import {
   PLATFORM_NAMES,
@@ -35,6 +36,8 @@ function visitorPlatform(): Platform | null {
 export function DownloadPage() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [platform] = useState<Platform | null>(visitorPlatform);
+
+  useEffect(startMotion, []);
 
   useEffect(() => {
     fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } })

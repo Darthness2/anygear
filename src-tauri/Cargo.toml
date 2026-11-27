@@ -18,3 +18,5 @@ anygear-core.workspace = true
 anygear-ipc.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"

@@ -31,6 +31,7 @@ function superlightControls(): DeviceControls {
   return {
     name: "Logitech G Pro X Superlight",
     definition: "logitech-g-pro-x-superlight",
+    kind: "mouse",
     experimental: true,
     through_receiver: true,
     state: {
@@ -51,6 +52,7 @@ function g29Controls(): DeviceControls {
   return {
     name: "Logitech G29 Driving Force",
     definition: "logitech-g29",
+    kind: "wheel",
     experimental: true,
     through_receiver: false,
     state: {

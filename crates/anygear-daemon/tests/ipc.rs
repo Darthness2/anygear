@@ -10,7 +10,7 @@ use anygear_daemon::{bind, Context, ServeError};
 use anygear_ipc::{
     Client, ClientError, Endpoint, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND,
     METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS, METHOD_DEVICE_SET, METHOD_NOT_FOUND,
-    METHOD_SERVICE_STATUS, PARSE_ERROR,
+    METHOD_SERVICE_SHUTDOWN, METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
 use serde_json::{json, Value};
 
@@ -60,6 +60,7 @@ fn superlight_controls(state: ControlsState) -> DeviceControls {
     DeviceControls {
         name: "Logitech G Pro X Superlight".into(),
         definition: "logitech-g-pro-x-superlight".into(),
+        kind: "mouse".into(),
         experimental: true,
         through_receiver: true,
         state,
@@ -265,4 +266,30 @@ fn capability_values_have_a_stable_wire_format() {
         serde_json::to_value(CapabilityValue::OnboardMemory(false)).unwrap(),
         json!({"kind": "onboard_memory", "value": false})
     );
+}
+
+#[tokio::test]
+async fn shutdown_replies_then_calls_the_shutdown_hook() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let called = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&called);
+    let endpoint = Endpoint::for_test(&format!("shutdown-{}", std::process::id()));
+    let server = bind(&endpoint).await.unwrap();
+    let ctx = Context::with_shutdown(
+        Arc::new(MockDiscovery(vec![])),
+        Arc::new(MockControls {
+            controls: None,
+            set_result: Err("x".into()),
+        }),
+        Arc::new(move || flag.store(true, Ordering::SeqCst)),
+    );
+    tokio::spawn(server.run(ctx));
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let ok: bool = client
+        .call(METHOD_SERVICE_SHUTDOWN, Value::Null)
+        .await
+        .unwrap();
+    assert!(ok);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(called.load(Ordering::SeqCst));
 }

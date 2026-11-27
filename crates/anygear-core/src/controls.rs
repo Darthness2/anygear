@@ -73,6 +73,7 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
     DeviceControls {
         name: def.name.clone(),
         definition: def.id.clone(),
+        kind: def.kind.clone(),
         experimental: def.status == Status::Experimental,
         through_receiver,
         state,

@@ -7,6 +7,8 @@ pub const METHOD_DEVICES_LIST: &str = "devices.list";
 pub const METHOD_SERVICE_STATUS: &str = "service.status";
 pub const METHOD_DEVICE_CONTROLS: &str = "device.controls";
 pub const METHOD_DEVICE_SET: &str = "device.set";
+/// Asks the service to exit, so an update can replace its program file.
+pub const METHOD_SERVICE_SHUTDOWN: &str = "service.shutdown";
 
 pub const PARSE_ERROR: i32 = -32700;
 pub const INVALID_REQUEST: i32 = -32600;

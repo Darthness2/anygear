@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { deviceControls, deviceSet, errorText } from "./backend.ts";
+import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
+import { deviceKind } from "./deviceKind.ts";
+import { Toast, type ToastMessage } from "./Toast.tsx";
+import { deviceName, formatId, hex4, type CapabilityState, type Device, type DeviceControls } from "./types.ts";
+
+/** Settings change slowly; refresh on this interval (also catches a mouse waking up). */
+const REFRESH_MS = 5000;
+
+type Load =
+  | { state: "loading" }
+  | { state: "ready"; controls: DeviceControls | null }
+  | { state: "error"; message: string };
+
+const KIND_NAMES: Record<string, string> = {
+  mouse: "Mouse",
+  keyboard: "Keyboard",
+  wheel: "Racing wheel",
+};
+
+export function kindLabel(device: Device, controls: DeviceControls | null | undefined): string {
+  return (controls && KIND_NAMES[controls.kind]) || deviceKind(device);
+}
+
+/** One device: header, settings and (tucked away) its technical details. Key it by device. */
+export function DevicePage({
+  device,
+  onControls,
+}: {
+  device: Device;
+  onControls: (c: DeviceControls | null) => void;
+}) {
+  const [load, setLoad] = useState<Load>({ state: "loading" });
+  const [busy, setBusy] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastId = useRef(0);
+
+  const refresh = useCallback(async () => {
+    try {
+      const controls = await deviceControls(device);
+      setLoad({ state: "ready", controls });
+      onControls(controls);
+    } catch (error) {
+      setLoad({ state: "error", message: errorText(error) });
+    }
+  }, [device, onControls]);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  const show = (t: Omit<ToastMessage, "id">) => setToast({ ...t, id: ++toastId.current });
+  const closeToast = useCallback(() => setToast(null), []);
+
+  const apply: Apply = async (value, done, undo) => {
+    setBusy(true);
+    try {
+      const controls = await deviceSet(device, value);
+      setLoad({ state: "ready", controls });
+      onControls(controls);
+      show({ tone: "ok", text: done, undo: undo && (() => void apply(undo, "Change undone")) });
+    } catch (error) {
+      show({ tone: "fail", text: errorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const controls = load.state === "ready" ? load.controls : null;
+  const caps = controls?.state.status === "ready" ? controls.state.capabilities : [];
+  const battery = caps.find((c): c is Extract<CapabilityState, { kind: "battery" }> => c.kind === "battery");
+  const asleep = controls?.state.status === "not_responding";
+
+  return (
+    <div className="device-page">
+      <header className="panel panel-marked device-header">
+        <div className="device-header-top">
+          <span className="badge">
+            <span className="status-dot" data-state={asleep ? "warn" : "ok"} />
+            {asleep ? "Asleep" : "Connected"}
+          </span>
+          {battery && <BatteryPill cap={battery} />}
+        </div>
+        <h1>{controls?.name ?? deviceName(device)}</h1>
+        <p className="device-meta">
+          <span>{kindLabel(device, controls)}</span>
+          {controls?.through_receiver && (
+            <>
+              <span className="meta-sep" aria-hidden="true" />
+              <span>Through {deviceName(device)}</span>
+            </>
+          )}
+          {controls?.experimental && (
+            <>
+              <span className="meta-sep" aria-hidden="true" />
+              <span className="experimental">Experimental support</span>
+            </>
+          )}
+        </p>
+      </header>
+
+      {load.state === "loading" && (
+        <div className="cards" aria-busy="true" aria-label="Reading settings">
+          <div className="card skeleton" data-wide />
+          <div className="card skeleton" />
+          <div className="card skeleton" />
+        </div>
+      )}
+
+      {load.state === "error" && (
+        <div className="notice panel" role="alert">
+          <h2>AnyGear couldn’t read this device</h2>
+          <p>{load.message}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {load.state === "ready" && controls === null && (
+        <div className="notice panel">
+          <h2>No settings for this device yet</h2>
+          <p>
+            AnyGear can see it but doesn’t know how to change its settings. Support is added one
+            device family at a time.
+          </p>
+        </div>
+      )}
+
+      {asleep && controls && (
+        <div className="notice panel">
+          <h2>{controls.name} is asleep</h2>
+          <p>Move it or switch it on, and its settings will appear here.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
+            Check again
+          </button>
+        </div>
+      )}
+
+      {caps.length > 0 && (
+        <div className="cards" aria-busy={busy}>
+          {caps.map((cap) => {
+            switch (cap.kind) {
+              case "dpi":
+                return <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "polling_rate":
+                return <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "onboard_memory":
+                return <OnboardCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "wheel_range":
+                return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "wheel_centering":
+                return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              default:
+                return null; // Battery lives in the header.
+            }
+          })}
+        </div>
+      )}
+
+      <details className="tech">
+        <summary>Technical details</summary>
+        <dl className="tech-list">
+          <dt>Device ID</dt>
+          <dd className="mono">{formatId(device)}</dd>
+          <dt>Reported name</dt>
+          <dd>{deviceName(device)}</dd>
+          <dt>Maker</dt>
+          <dd>{device.manufacturer?.trim() || "Unknown"}</dd>
+          {controls && (
+            <>
+              <dt>Definition</dt>
+              <dd className="mono">{controls.definition}</dd>
+            </>
+          )}
+        </dl>
+        <table className="interfaces">
+          <thead>
+            <tr>
+              <th scope="col">Interface</th>
+              <th scope="col">Usage page</th>
+              <th scope="col">Usage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {/* Devices can report identical interfaces (the RS7 Air does), so the index is part of the key. */}
+            {device.interfaces.map((i, index) => (
+              <tr key={`${index}-${i.path}`}>
+                <td className="mono">{i.interface_number}</td>
+                <td className="mono">{hex4(i.usage_page)}</td>
+                <td className="mono">{hex4(i.usage)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+
+      <Toast toast={toast} onClose={closeToast} />
+    </div>
+  );
+}

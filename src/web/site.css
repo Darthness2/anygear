@@ -540,3 +540,125 @@
     gap: var(--space-4);
   }
 }
+
+/* ---------- Micro-interactions ---------- */
+
+/* Buttons give under the pointer. */
+.btn {
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+/* The primary button gains a soft ring on hover. */
+.btn-primary:hover {
+  background: var(--fg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--fg) 14%, transparent);
+}
+
+/* Nav links draw an underline from the left. */
+.site-nav > a:not(.btn) {
+  position: relative;
+}
+
+.site-nav > a:not(.btn)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-med) var(--ease);
+}
+
+.site-nav > a:not(.btn):hover::after,
+.site-nav > a[aria-current="page"]::after {
+  transform: scaleX(1);
+}
+
+/* The header gains a hairline shadow once the page scrolls (set by a scroll listener). */
+.site-header[data-scrolled] {
+  box-shadow: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+/* Download rows and principles respond to the pointer. */
+.files li {
+  transition: padding-left var(--dur-med) var(--ease);
+}
+
+.files li:hover {
+  padding-left: var(--space-2);
+}
+
+.files a {
+  text-decoration: none;
+}
+
+.files li:hover a {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+}
+
+.platform {
+  transition: background-color var(--dur-med) var(--ease);
+}
+
+.platform[data-current] h2 .badge {
+  border-color: var(--fg-muted);
+  color: var(--fg);
+}
+
+.principle h3 {
+  transition: transform var(--dur-med) var(--ease);
+}
+
+.principle:hover h3 {
+  transform: translateX(3px);
+}
+
+.milestones li {
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.milestones li:hover {
+  background: linear-gradient(90deg, var(--bg-hover), transparent 70%);
+}
+
+/* The scan panel's rows can be pointed at like a list. */
+.devices tbody tr td:first-child {
+  transition: transform var(--dur-med) var(--ease);
+}
+
+.devices tbody tr:hover td:first-child {
+  transform: translateX(4px);
+}
+
+/* Sections fade up once as they scroll into view (class set by an observer). */
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 500ms var(--ease),
+    transform 500ms var(--ease);
+}
+
+.reveal[data-shown] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

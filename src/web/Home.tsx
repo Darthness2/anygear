@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
+import { useEffect } from "react";
 import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
+import { startMotion } from "./motion.ts";
 import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
 
 
@@ -29,6 +31,7 @@ const MILESTONES = [
 
 export function Home() {
   const makers = makerCount(FOUND_ON_ONE_DESK);
+  useEffect(startMotion, []);
 
   return (
     <>
@@ -102,7 +105,7 @@ export function Home() {
           </p>
         </section>
 
-        <section className="wrap principles" aria-label="How AnyGear works">
+        <section className="wrap principles reveal" aria-label="How AnyGear works">
           {PRINCIPLES.map((p) => (
             <div key={p.title} className="principle">
               <h3>{p.title}</h3>
@@ -111,7 +114,7 @@ export function Home() {
           ))}
         </section>
 
-        <section className="wrap road" aria-labelledby="road-title">
+        <section className="wrap road reveal" aria-labelledby="road-title">
           <h2 id="road-title">Where it’s up to</h2>
           <ol className="milestones">
             {MILESTONES.map((m, i) => (

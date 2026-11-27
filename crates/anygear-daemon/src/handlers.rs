@@ -6,7 +6,8 @@ use anygear_core::{group_devices, CapabilityValue, Controls, Discovery, Physical
 use anygear_ipc::{
     DeviceRef, Request, Response, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR,
     INVALID_PARAMS, INVALID_REQUEST, METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS,
-    METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_STATUS, PARSE_ERROR,
+    METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_SHUTDOWN, METHOD_SERVICE_STATUS,
+    PARSE_ERROR,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -17,6 +18,8 @@ pub struct Context {
     pub controls: Arc<dyn Controls>,
     /// One device conversation at a time, so two clients never interleave reports.
     pub device_lock: Mutex<()>,
+    /// What `service.shutdown` does. `None` ignores it (tests).
+    pub shutdown: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl Context {
@@ -25,6 +28,21 @@ impl Context {
             discovery,
             controls,
             device_lock: Mutex::new(()),
+            shutdown: None,
+        })
+    }
+
+    /// Like [`Context::new`], with the function `service.shutdown` calls to end the process.
+    pub fn with_shutdown(
+        discovery: Arc<dyn Discovery>,
+        controls: Arc<dyn Controls>,
+        shutdown: Arc<dyn Fn() + Send + Sync>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            discovery,
+            controls,
+            device_lock: Mutex::new(()),
+            shutdown: Some(shutdown),
         })
     }
 }
@@ -97,6 +115,18 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                     .map_err(|e| (DEVICE_ERROR, e))
             })
             .await
+        }
+        METHOD_SERVICE_SHUTDOWN => {
+            // Reply first, then exit shortly after so the reply reaches the client. Clients start
+            // the service again on their next request.
+            if let Some(shutdown) = &ctx.shutdown {
+                let shutdown = Arc::clone(shutdown);
+                tokio::spawn(async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+                    shutdown();
+                });
+            }
+            Response::ok(id, Value::Bool(true))
         }
         other => Response::err(
             Some(id),

@@ -3,8 +3,8 @@ import { MOCK_DEVICES, mockControls, mockSet } from "./mock.ts";
 import type { CapabilityValue, Device, DeviceControls, ServiceStatus } from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
-const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-const useMock = !inTauri && import.meta.env.DEV;
+export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+export const useMock = !inTauri && import.meta.env.DEV;
 
 export async function listDevices(): Promise<Device[]> {
   if (useMock) {
@@ -37,4 +37,10 @@ export function errorText(error: unknown): string {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
   return "Something went wrong talking to the AnyGear service.";
+}
+
+/** Stops the background service so an update can replace its program file. */
+export async function prepareUpdate(): Promise<void> {
+  if (useMock) return;
+  await invoke("prepare_update");
 }

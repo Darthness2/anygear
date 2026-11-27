@@ -57,6 +57,9 @@ pub struct DeviceControls {
     /// The device's own name from its definition (a receiver shows the paired mouse's name).
     pub name: String,
     pub definition: String,
+    /// What the device is, from its definition: "mouse", "keyboard", "wheel", ...
+    #[serde(default)]
+    pub kind: String,
     /// True for definitions not yet confirmed by several people.
     pub experimental: bool,
     /// True when the device is reached through a wireless receiver.
