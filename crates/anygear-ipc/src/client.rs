@@ -60,9 +60,8 @@ impl Client {
                 response.id
             )));
         }
-        let result = response
-            .result
-            .ok_or_else(|| ClientError::Protocol("reply has neither result nor error".into()))?;
+        // A `null` result (such as "no controls for this device") deserialises as a missing one.
+        let result = response.result.unwrap_or(Value::Null);
         serde_json::from_value(result).map_err(|e| ClientError::Protocol(e.to_string()))
     }
 

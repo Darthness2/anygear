@@ -2,13 +2,17 @@
 
 use std::sync::Arc;
 
-use anygear_core::{InterfaceInfo, MockDiscovery, PhysicalDevice};
-use anygear_daemon::{bind, ServeError};
+use anygear_core::{
+    CapabilityState, CapabilityValue, ControlsState, DeviceControls, InterfaceInfo, MockControls,
+    MockDiscovery, PhysicalDevice,
+};
+use anygear_daemon::{bind, Context, ServeError};
 use anygear_ipc::{
-    Client, ClientError, Endpoint, ServiceStatus, METHOD_DEVICES_LIST, METHOD_NOT_FOUND,
+    Client, ClientError, Endpoint, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND,
+    METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS, METHOD_DEVICE_SET, METHOD_NOT_FOUND,
     METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn interface(pid: u16, number: i32, product: &str) -> InterfaceInfo {
     InterfaceInfo {
@@ -33,10 +37,32 @@ fn two_products() -> Vec<InterfaceInfo> {
 
 /// Starts a service for one test and returns its endpoint.
 async fn start(test: &str, interfaces: Vec<InterfaceInfo>) -> Endpoint {
+    let none = MockControls {
+        controls: None,
+        set_result: Err("unsupported".into()),
+    };
+    start_with(test, interfaces, none).await
+}
+
+async fn start_with(
+    test: &str,
+    interfaces: Vec<InterfaceInfo>,
+    controls: MockControls,
+) -> Endpoint {
     let endpoint = Endpoint::for_test(&format!("{test}-{}", std::process::id()));
     let server = bind(&endpoint).await.expect("bind test endpoint");
-    tokio::spawn(server.run(Arc::new(MockDiscovery(interfaces))));
+    let ctx = Context::new(Arc::new(MockDiscovery(interfaces)), Arc::new(controls));
+    tokio::spawn(server.run(ctx));
     endpoint
+}
+
+fn superlight_controls(state: ControlsState) -> DeviceControls {
+    DeviceControls {
+        name: "Logitech G Pro X Superlight".into(),
+        definition: "logitech-g-pro-x-superlight".into(),
+        experimental: true,
+        state,
+    }
 }
 
 #[tokio::test]
@@ -130,4 +156,112 @@ async fn empty_device_list() {
     let mut client = Client::connect(&endpoint).await.unwrap();
     let devices: Vec<PhysicalDevice> = client.call(METHOD_DEVICES_LIST, Value::Null).await.unwrap();
     assert!(devices.is_empty());
+}
+
+#[tokio::test]
+async fn returns_device_controls() {
+    let ready = superlight_controls(ControlsState::Ready {
+        capabilities: vec![CapabilityState::Battery {
+            percent: Some(80),
+            charging: false,
+        }],
+    });
+    let controls = MockControls {
+        controls: Some(ready.clone()),
+        set_result: Ok(ready.clone()),
+    };
+    let endpoint = start_with("controls", two_products(), controls).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let got: Option<DeviceControls> = client
+        .call(
+            METHOD_DEVICE_CONTROLS,
+            json!({"vendor_id": 0x046d, "product_id": 0xc547}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(got, Some(ready));
+}
+
+#[tokio::test]
+async fn asleep_device_is_reported_as_state_not_error() {
+    let asleep = superlight_controls(ControlsState::NotResponding);
+    let controls = MockControls {
+        controls: Some(asleep.clone()),
+        set_result: Ok(asleep),
+    };
+    let endpoint = start_with("asleep", two_products(), controls).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let got: Option<DeviceControls> = client
+        .call(
+            METHOD_DEVICE_CONTROLS,
+            json!({"vendor_id": 0x046d, "product_id": 0xc547}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(got.unwrap().state, ControlsState::NotResponding);
+}
+
+#[tokio::test]
+async fn unsupported_device_has_no_controls() {
+    let endpoint = start("no_controls", two_products()).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let got: Option<DeviceControls> = client
+        .call(
+            METHOD_DEVICE_CONTROLS,
+            json!({"vendor_id": 0x046d, "product_id": 0xc24f}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(got, None);
+}
+
+#[tokio::test]
+async fn unknown_device_is_not_found() {
+    let endpoint = start("not_found", two_products()).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let error = client
+        .call::<Value>(
+            METHOD_DEVICE_CONTROLS,
+            json!({"vendor_id": 1, "product_id": 2}),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(error, ClientError::Rpc { code, .. } if code == DEVICE_NOT_FOUND));
+}
+
+#[tokio::test]
+async fn set_reports_device_errors_in_plain_words() {
+    let controls = MockControls {
+        controls: None,
+        set_result: Err("Onboard memory is on.".into()),
+    };
+    let endpoint = start_with("set_error", two_products(), controls).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let value = serde_json::to_value(CapabilityValue::Dpi(800)).unwrap();
+    let error = client
+        .call::<Value>(
+            METHOD_DEVICE_SET,
+            json!({"vendor_id": 0x046d, "product_id": 0xc547, "value": value}),
+        )
+        .await
+        .unwrap_err();
+    match error {
+        ClientError::Rpc { code, message } => {
+            assert_eq!(code, DEVICE_ERROR);
+            assert_eq!(message, "Onboard memory is on.");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn capability_values_have_a_stable_wire_format() {
+    assert_eq!(
+        serde_json::to_value(CapabilityValue::Dpi(800)).unwrap(),
+        json!({"kind": "dpi", "value": 800})
+    );
+    assert_eq!(
+        serde_json::to_value(CapabilityValue::OnboardMemory(false)).unwrap(),
+        json!({"kind": "onboard_memory", "value": false})
+    );
 }

@@ -1,0 +1,60 @@
+//! The shared vocabulary of things a device can do. The app and CLI draw controls from these
+//! and never see a protocol.
+
+use serde::{Deserialize, Serialize};
+
+/// The current state of one capability, with what may be chosen.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CapabilityState {
+    Battery {
+        /// Estimated charge, if the device reports enough to estimate it.
+        percent: Option<u8>,
+        charging: bool,
+    },
+    Dpi {
+        value: u16,
+        /// Every DPI the device accepts, ascending.
+        choices: Vec<u16>,
+        /// False while onboard memory controls DPI.
+        changeable: bool,
+    },
+    PollingRate {
+        hz: u16,
+        choices: Vec<u16>,
+        changeable: bool,
+    },
+    OnboardMemory {
+        enabled: bool,
+    },
+}
+
+/// A change to make.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum CapabilityValue {
+    Dpi(u16),
+    PollingRate(u16),
+    OnboardMemory(bool),
+}
+
+/// What the app shows in a device's Settings panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceControls {
+    /// The device's own name from its definition (a receiver shows the paired mouse's name).
+    pub name: String,
+    pub definition: String,
+    /// True for definitions not yet confirmed by several people.
+    pub experimental: bool,
+    pub state: ControlsState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ControlsState {
+    Ready {
+        capabilities: Vec<CapabilityState>,
+    },
+    /// A wireless device that is asleep or switched off.
+    NotResponding,
+}

@@ -3,8 +3,8 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use anygear_core::HidDiscovery;
-use anygear_daemon::{serve, ServeError};
+use anygear_core::{HidControls, HidDiscovery};
+use anygear_daemon::{serve, Context, ServeError};
 use anygear_ipc::Endpoint;
 
 #[tokio::main]
@@ -17,7 +17,8 @@ async fn main() -> ExitCode {
         }
     };
 
-    match serve(endpoint, Arc::new(HidDiscovery)).await {
+    let ctx = Context::new(Arc::new(HidDiscovery), Arc::new(HidControls));
+    match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {
             eprintln!("anygeard is already running");

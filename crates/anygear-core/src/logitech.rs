@@ -1,0 +1,425 @@
+//! The Logitech HID++ 2.0 family: battery, DPI, polling rate and onboard memory.
+//! Command layouts follow Solaar's implementation (see the milestone 1 plan).
+
+use crate::capability::{CapabilityState, CapabilityValue};
+use crate::hidpp::{Hidpp, HidppError};
+use crate::transport::Transport;
+
+pub const BATTERY_STATUS: u16 = 0x1000;
+pub const BATTERY_VOLTAGE: u16 = 0x1001;
+pub const UNIFIED_BATTERY: u16 = 0x1004;
+pub const ADJUSTABLE_DPI: u16 = 0x2201;
+pub const REPORT_RATE: u16 = 0x8060;
+pub const ONBOARD_PROFILES: u16 = 0x8100;
+
+const ONBOARD_MODE: u8 = 1;
+const HOST_MODE: u8 = 2;
+
+/// Battery charge estimated from voltage (Solaar's table for Logitech lithium cells).
+pub fn percent_from_millivolts(mv: u16) -> u8 {
+    const TABLE: [(u16, u8); 13] = [
+        (4186, 100),
+        (4067, 90),
+        (3989, 80),
+        (3922, 70),
+        (3859, 60),
+        (3811, 50),
+        (3778, 40),
+        (3751, 30),
+        (3717, 20),
+        (3671, 10),
+        (3646, 5),
+        (3579, 2),
+        (3500, 0),
+    ];
+    if mv >= TABLE[0].0 {
+        return 100;
+    }
+    for pair in TABLE.windows(2) {
+        let ((hi_mv, hi_pc), (lo_mv, lo_pc)) = (pair[0], pair[1]);
+        if mv >= lo_mv {
+            let span = f32::from(hi_mv - lo_mv);
+            let into = f32::from(mv - lo_mv);
+            return lo_pc + ((f32::from(hi_pc - lo_pc) * into / span).round() as u8);
+        }
+    }
+    0
+}
+
+/// Decodes a DPI list: plain values, where an entry with the top three bits set means "step by
+/// the low 13 bits up to the next value". Stops at a zero entry.
+pub fn decode_dpi_list(bytes: &[u8]) -> Vec<u16> {
+    let words: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|w| u16::from_be_bytes(*w))
+        .take_while(|&v| v != 0)
+        .collect();
+    let mut list: Vec<u16> = Vec::new();
+    let mut i = 0;
+    while i < words.len() {
+        let v = words[i];
+        if v >> 13 == 0b111 {
+            let step = v & 0x1fff;
+            let (Some(&last), Some(&end)) = (list.last(), words.get(i + 1)) else {
+                break;
+            };
+            if step == 0 || end <= last {
+                break;
+            }
+            let mut next = last + step;
+            while next <= end {
+                list.push(next);
+                next += step;
+            }
+            i += 2;
+        } else {
+            list.push(v);
+            i += 1;
+        }
+    }
+    list
+}
+
+/// Reads every capability the device has, in display order.
+pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>, HidppError> {
+    let mut out = Vec::new();
+    if let Some(b) = battery(dev)? {
+        out.push(b);
+    }
+    let onboard = if dev.has(ONBOARD_PROFILES)? {
+        let enabled = onboard_enabled(dev)?;
+        Some(enabled)
+    } else {
+        None
+    };
+    let changeable = onboard != Some(true);
+    if dev.has(ADJUSTABLE_DPI)? {
+        let choices = dpi_choices(dev)?;
+        let value = dpi(dev)?;
+        out.push(CapabilityState::Dpi {
+            value,
+            choices,
+            changeable,
+        });
+    }
+    if dev.has(REPORT_RATE)? {
+        let choices = polling_choices(dev)?;
+        let hz = polling_rate(dev)?;
+        out.push(CapabilityState::PollingRate {
+            hz,
+            choices,
+            changeable,
+        });
+    }
+    if let Some(enabled) = onboard {
+        out.push(CapabilityState::OnboardMemory { enabled });
+    }
+    Ok(out)
+}
+
+fn battery<T: Transport>(dev: &mut Hidpp<T>) -> Result<Option<CapabilityState>, HidppError> {
+    if dev.has(UNIFIED_BATTERY)? {
+        let r = dev.call(UNIFIED_BATTERY, 1, &[])?;
+        let percent = (r[0] > 0).then_some(r[0].min(100));
+        return Ok(Some(CapabilityState::Battery {
+            percent,
+            charging: matches!(r[2], 1..=3),
+        }));
+    }
+    if dev.has(BATTERY_VOLTAGE)? {
+        let r = dev.call(BATTERY_VOLTAGE, 0, &[])?;
+        let mv = u16::from_be_bytes([r[0], r[1]]);
+        return Ok(Some(CapabilityState::Battery {
+            percent: Some(percent_from_millivolts(mv)),
+            charging: r[2] & 0x80 != 0,
+        }));
+    }
+    if dev.has(BATTERY_STATUS)? {
+        let r = dev.call(BATTERY_STATUS, 0, &[])?;
+        let percent = (r[0] > 0).then_some(r[0].min(100));
+        return Ok(Some(CapabilityState::Battery {
+            percent,
+            charging: matches!(r[2], 1..=3),
+        }));
+    }
+    Ok(None)
+}
+
+fn dpi_choices<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<u16>, HidppError> {
+    let mut bytes = Vec::new();
+    for page in 0..16u8 {
+        let r = dev.call(ADJUSTABLE_DPI, 1, &[0, 0, page])?;
+        // The first byte echoes the sensor; the rest is list data.
+        bytes.extend_from_slice(&r[1..]);
+        if bytes.as_chunks::<2>().0.contains(&[0, 0]) {
+            break;
+        }
+    }
+    Ok(decode_dpi_list(&bytes))
+}
+
+fn dpi<T: Transport>(dev: &mut Hidpp<T>) -> Result<u16, HidppError> {
+    let r = dev.call(ADJUSTABLE_DPI, 2, &[0])?;
+    let current = u16::from_be_bytes([r[1], r[2]]);
+    Ok(if current == 0 {
+        u16::from_be_bytes([r[3], r[4]])
+    } else {
+        current
+    })
+}
+
+fn polling_choices<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<u16>, HidppError> {
+    let flags = dev.call(REPORT_RATE, 0, &[])?[0];
+    // Bit i means a report every i+1 milliseconds. Listed slowest first.
+    let mut hz: Vec<u16> = (0..8)
+        .filter(|i| flags >> i & 1 == 1)
+        .map(|i| 1000 / (i + 1))
+        .collect();
+    hz.sort_unstable();
+    Ok(hz)
+}
+
+fn polling_rate<T: Transport>(dev: &mut Hidpp<T>) -> Result<u16, HidppError> {
+    let ms = dev.call(REPORT_RATE, 1, &[])?[0];
+    if ms == 0 {
+        return Err(HidppError::Rejected(0));
+    }
+    Ok(1000 / u16::from(ms))
+}
+
+fn onboard_enabled<T: Transport>(dev: &mut Hidpp<T>) -> Result<bool, HidppError> {
+    Ok(dev.call(ONBOARD_PROFILES, 2, &[])?[0] == ONBOARD_MODE)
+}
+
+/// Applies one change after checking it against what the device itself reports.
+pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result<(), HidppError> {
+    let onboard = dev.has(ONBOARD_PROFILES)? && onboard_enabled(dev)?;
+    match value {
+        CapabilityValue::Dpi(dpi) => {
+            if !dev.has(ADJUSTABLE_DPI)? {
+                return Err(HidppError::Unsupported);
+            }
+            if onboard {
+                return Err(HidppError::OnboardMemoryOn);
+            }
+            if !dpi_choices(dev)?.contains(&dpi) {
+                return Err(HidppError::InvalidValue);
+            }
+            let [hi, lo] = dpi.to_be_bytes();
+            dev.call(ADJUSTABLE_DPI, 3, &[0, hi, lo])?;
+        }
+        CapabilityValue::PollingRate(hz) => {
+            if !dev.has(REPORT_RATE)? {
+                return Err(HidppError::Unsupported);
+            }
+            if onboard {
+                return Err(HidppError::OnboardMemoryOn);
+            }
+            if !polling_choices(dev)?.contains(&hz) {
+                return Err(HidppError::InvalidValue);
+            }
+            let ms = (1000 / hz) as u8;
+            dev.call(REPORT_RATE, 2, &[ms])?;
+        }
+        CapabilityValue::OnboardMemory(enabled) => {
+            if !dev.has(ONBOARD_PROFILES)? {
+                return Err(HidppError::Unsupported);
+            }
+            dev.call(
+                ONBOARD_PROFILES,
+                1,
+                &[if enabled { ONBOARD_MODE } else { HOST_MODE }],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hidpp::tests::{rep, req, root};
+    use crate::transport::MockTransport;
+
+    #[test]
+    fn voltage_table() {
+        assert_eq!(percent_from_millivolts(4200), 100);
+        assert_eq!(percent_from_millivolts(3811), 50);
+        assert_eq!(percent_from_millivolts(3840), 56);
+        assert_eq!(percent_from_millivolts(3400), 0);
+    }
+
+    #[test]
+    fn dpi_list_with_step() {
+        // 100, then steps of 50 up to 300, then 400, then end.
+        let bytes = [0x00, 100, 0xe0, 50, 0x01, 0x2c, 0x01, 0x90, 0, 0];
+        assert_eq!(decode_dpi_list(&bytes), vec![100, 150, 200, 250, 300, 400]);
+    }
+
+    #[test]
+    fn dpi_list_ignores_malformed_step() {
+        // A step entry with nothing before it is not trusted.
+        assert_eq!(
+            decode_dpi_list(&[0xe0, 50, 0x01, 0x2c, 0, 0]),
+            Vec::<u16>::new()
+        );
+    }
+
+    /// Script for a Superlight-like device: voltage battery, DPI 100..25600 step 50,
+    /// rates 1/2/4/8 ms, onboard memory in host mode.
+    fn superlight_reads(onboard_mode: u8) -> Vec<crate::transport::Exchange> {
+        vec![
+            root(1, UNIFIED_BATTERY, 0),
+            root(1, BATTERY_VOLTAGE, 6),
+            (req(1, 6, 0, &[]), vec![rep(1, 6, 0, &[0x0f, 0x0a, 0x00])]), // 3850 mV, not charging
+            root(1, ONBOARD_PROFILES, 12),
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[onboard_mode])]),
+            root(1, ADJUSTABLE_DPI, 9),
+            (
+                req(1, 9, 1, &[0, 0, 0]),
+                vec![rep(1, 9, 1, &[0, 0x00, 0x64, 0xe0, 0x32, 0x64, 0x00, 0, 0])],
+            ),
+            (
+                req(1, 9, 2, &[0]),
+                vec![rep(1, 9, 2, &[0, 0x03, 0x20, 0x03, 0x20])],
+            ), // 800
+            root(1, REPORT_RATE, 10),
+            (req(1, 10, 0, &[]), vec![rep(1, 10, 0, &[0b1000_1011])]),
+            (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[1])]),
+        ]
+    }
+
+    #[test]
+    fn reads_a_superlight() {
+        let mock = MockTransport::new(superlight_reads(HOST_MODE));
+        let mut dev = Hidpp::new(mock, 1);
+        let caps = read_all(&mut dev).unwrap();
+        assert_eq!(
+            caps[0],
+            CapabilityState::Battery {
+                percent: Some(58),
+                charging: false
+            }
+        );
+        let CapabilityState::Dpi {
+            value,
+            choices,
+            changeable,
+        } = &caps[1]
+        else {
+            panic!()
+        };
+        assert_eq!(*value, 800);
+        assert_eq!(
+            (choices[0], *choices.last().unwrap(), choices.len()),
+            (100, 25600, 511)
+        );
+        assert!(*changeable);
+        assert_eq!(
+            caps[2],
+            CapabilityState::PollingRate {
+                hz: 1000,
+                choices: vec![125, 250, 500, 1000],
+                changeable: true
+            }
+        );
+        assert_eq!(caps[3], CapabilityState::OnboardMemory { enabled: false });
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn onboard_memory_locks_dpi_and_rate() {
+        let mock = MockTransport::new(superlight_reads(ONBOARD_MODE));
+        let caps = read_all(&mut Hidpp::new(mock, 1)).unwrap();
+        assert!(matches!(
+            caps[1],
+            CapabilityState::Dpi {
+                changeable: false,
+                ..
+            }
+        ));
+        assert!(matches!(
+            caps[2],
+            CapabilityState::PollingRate {
+                changeable: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn sets_dpi_from_the_list() {
+        let mock = MockTransport::new(vec![
+            root(1, ONBOARD_PROFILES, 12),
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[HOST_MODE])]),
+            root(1, ADJUSTABLE_DPI, 9),
+            (
+                req(1, 9, 1, &[0, 0, 0]),
+                vec![rep(1, 9, 1, &[0, 0x00, 0x64, 0xe0, 0x32, 0x64, 0x00, 0, 0])],
+            ),
+            (
+                req(1, 9, 3, &[0, 0x06, 0x40]),
+                vec![rep(1, 9, 3, &[0, 0x06, 0x40])],
+            ), // 1600
+        ]);
+        let mut dev = Hidpp::new(mock, 1);
+        apply(&mut dev, CapabilityValue::Dpi(1600)).unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn refuses_unlisted_dpi_without_writing_it() {
+        let mock = MockTransport::new(vec![
+            root(1, ONBOARD_PROFILES, 12),
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[HOST_MODE])]),
+            root(1, ADJUSTABLE_DPI, 9),
+            (
+                req(1, 9, 1, &[0, 0, 0]),
+                vec![rep(1, 9, 1, &[0, 0x00, 0x64, 0xe0, 0x32, 0x64, 0x00, 0, 0])],
+            ),
+        ]);
+        let mut dev = Hidpp::new(mock, 1);
+        assert_eq!(
+            apply(&mut dev, CapabilityValue::Dpi(123)).unwrap_err(),
+            HidppError::InvalidValue
+        );
+        let writes = dev.transport().writes.lock().unwrap();
+        assert!(
+            writes.iter().all(|w| !(w[2] == 9 && w[3] >> 4 == 3)),
+            "no DPI write was sent"
+        );
+    }
+
+    #[test]
+    fn refuses_changes_while_onboard_memory_is_on() {
+        let mock = MockTransport::new(vec![
+            root(1, ONBOARD_PROFILES, 12),
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[ONBOARD_MODE])]),
+            root(1, REPORT_RATE, 10),
+        ]);
+        let mut dev = Hidpp::new(mock, 1);
+        assert_eq!(
+            apply(&mut dev, CapabilityValue::PollingRate(500)).unwrap_err(),
+            HidppError::OnboardMemoryOn
+        );
+    }
+
+    #[test]
+    fn sets_polling_rate_and_onboard_mode() {
+        let mock = MockTransport::new(vec![
+            root(1, ONBOARD_PROFILES, 12),
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[HOST_MODE])]),
+            root(1, REPORT_RATE, 10),
+            (req(1, 10, 0, &[]), vec![rep(1, 10, 0, &[0b1000_1011])]),
+            (req(1, 10, 2, &[2]), vec![rep(1, 10, 2, &[])]), // 500 Hz = 2 ms
+            (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[HOST_MODE])]),
+            (req(1, 12, 1, &[ONBOARD_MODE]), vec![rep(1, 12, 1, &[])]),
+        ]);
+        let mut dev = Hidpp::new(mock, 1);
+        apply(&mut dev, CapabilityValue::PollingRate(500)).unwrap();
+        apply(&mut dev, CapabilityValue::OnboardMemory(true)).unwrap();
+        assert!(dev.transport().finished());
+    }
+}

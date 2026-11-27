@@ -5,7 +5,6 @@ pub mod handlers;
 use std::io;
 use std::sync::Arc;
 
-use anygear_core::Discovery;
 use anygear_ipc::{Client, Endpoint};
 use interprocess::local_socket::{
     tokio::{prelude::*, Listener, Stream},
@@ -13,7 +12,7 @@ use interprocess::local_socket::{
 };
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
-pub use handlers::handle_line;
+pub use handlers::{handle_line, Context};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ServeError {
@@ -52,7 +51,7 @@ pub async fn bind(endpoint: &Endpoint) -> Result<Server, ServeError> {
 
 impl Server {
     /// Accepts clients until the process ends. Each client is served on its own task.
-    pub async fn run(self, discovery: Arc<dyn Discovery>) -> io::Result<()> {
+    pub async fn run(self, ctx: Arc<Context>) -> io::Result<()> {
         loop {
             let stream = match self.listener.accept().await {
                 Ok(stream) => stream,
@@ -61,30 +60,30 @@ impl Server {
                     continue;
                 }
             };
-            let discovery = Arc::clone(&discovery);
+            let ctx = Arc::clone(&ctx);
             tokio::spawn(async move {
                 // A client that vanishes mid-conversation is normal; nothing to report.
-                let _ = serve_client(stream, discovery).await;
+                let _ = serve_client(stream, ctx).await;
             });
         }
     }
 }
 
 /// Claims the endpoint and serves it. Returns only if the endpoint cannot be claimed.
-pub async fn serve(endpoint: Endpoint, discovery: Arc<dyn Discovery>) -> Result<(), ServeError> {
+pub async fn serve(endpoint: Endpoint, ctx: Arc<Context>) -> Result<(), ServeError> {
     let server = bind(&endpoint).await?;
-    server.run(discovery).await?;
+    server.run(ctx).await?;
     Ok(())
 }
 
-async fn serve_client(stream: Stream, discovery: Arc<dyn Discovery>) -> io::Result<()> {
+async fn serve_client(stream: Stream, ctx: Arc<Context>) -> io::Result<()> {
     let mut writer = &stream;
     let mut lines = BufReader::new(&stream).lines();
     while let Some(line) = lines.next_line().await? {
         if line.trim().is_empty() {
             continue;
         }
-        let response = handle_line(&line, &discovery).await;
+        let response = handle_line(&line, &ctx).await;
         let mut text = serde_json::to_string(&response).map_err(io::Error::other)?;
         text.push('\n');
         writer.write_all(text.as_bytes()).await?;

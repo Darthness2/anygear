@@ -5,11 +5,25 @@ use serde_json::Value;
 
 pub const METHOD_DEVICES_LIST: &str = "devices.list";
 pub const METHOD_SERVICE_STATUS: &str = "service.status";
+pub const METHOD_DEVICE_CONTROLS: &str = "device.controls";
+pub const METHOD_DEVICE_SET: &str = "device.set";
 
 pub const PARSE_ERROR: i32 = -32700;
 pub const INVALID_REQUEST: i32 = -32600;
 pub const METHOD_NOT_FOUND: i32 = -32601;
 pub const INTERNAL_ERROR: i32 = -32603;
+/// A device could not do what was asked; the message is written for people.
+pub const DEVICE_ERROR: i32 = -32000;
+/// No connected device has the given ID.
+pub const DEVICE_NOT_FOUND: i32 = -32001;
+pub const INVALID_PARAMS: i32 = -32602;
+
+/// Identifies a connected device in `device.*` requests.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceRef {
+    pub vendor_id: u16,
+    pub product_id: u16,
+}
 
 const VERSION: &str = "2.0";
 

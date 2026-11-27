@@ -54,6 +54,67 @@ pub fn render_json(devices: &[PhysicalDevice]) -> String {
     serde_json::to_string_pretty(devices).expect("devices are always serialisable")
 }
 
+/// A device's settings as plain text.
+pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
+    use anygear_core::{CapabilityState, ControlsState};
+    let mut lines = vec![controls.name.clone()];
+    if controls.experimental {
+        lines.push("Support for this device is experimental.".to_string());
+    }
+    lines.push(String::new());
+    match &controls.state {
+        ControlsState::NotResponding => {
+            lines.push("Not responding. It may be asleep or switched off: move it or switch it on, then try again.".to_string());
+        }
+        ControlsState::Ready { capabilities } => {
+            for cap in capabilities {
+                lines.push(match cap {
+                    CapabilityState::Battery { percent, charging } => format!(
+                        "Battery          {}{}",
+                        percent.map_or("unknown".to_string(), |p| format!("{p}%")),
+                        if *charging { ", charging" } else { "" }
+                    ),
+                    CapabilityState::Dpi {
+                        value,
+                        choices,
+                        changeable,
+                    } => format!(
+                        "DPI              {value}  ({} to {}{})",
+                        choices.first().copied().unwrap_or(0),
+                        choices.last().copied().unwrap_or(0),
+                        if *changeable {
+                            ""
+                        } else {
+                            ", set by onboard memory"
+                        }
+                    ),
+                    CapabilityState::PollingRate {
+                        hz,
+                        choices,
+                        changeable,
+                    } => format!(
+                        "Polling rate     {hz} Hz  ({}{})",
+                        choices
+                            .iter()
+                            .map(|c| c.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        if *changeable {
+                            ""
+                        } else {
+                            ", set by onboard memory"
+                        }
+                    ),
+                    CapabilityState::OnboardMemory { enabled } => {
+                        format!("Onboard memory   {}", if *enabled { "on" } else { "off" })
+                    }
+                });
+            }
+        }
+    }
+    lines.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

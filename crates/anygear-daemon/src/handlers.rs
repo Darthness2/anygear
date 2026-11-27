@@ -1,17 +1,44 @@
 //! Turns one line from a client into one reply.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use anygear_core::{group_devices, Discovery};
+use anygear_core::{group_devices, CapabilityValue, Controls, Discovery, PhysicalDevice};
 use anygear_ipc::{
-    Request, Response, ServiceStatus, INTERNAL_ERROR, INVALID_REQUEST, METHOD_DEVICES_LIST,
-    METHOD_NOT_FOUND, METHOD_SERVICE_STATUS, PARSE_ERROR,
+    DeviceRef, Request, Response, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR,
+    INVALID_PARAMS, INVALID_REQUEST, METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS,
+    METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
+use serde::Deserialize;
 use serde_json::Value;
+
+/// What the service works with. Tests swap in mocks.
+pub struct Context {
+    pub discovery: Arc<dyn Discovery>,
+    pub controls: Arc<dyn Controls>,
+    /// One device conversation at a time, so two clients never interleave reports.
+    pub device_lock: Mutex<()>,
+}
+
+impl Context {
+    pub fn new(discovery: Arc<dyn Discovery>, controls: Arc<dyn Controls>) -> Arc<Self> {
+        Arc::new(Self {
+            discovery,
+            controls,
+            device_lock: Mutex::new(()),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+struct SetParams {
+    #[serde(flatten)]
+    device: DeviceRef,
+    value: CapabilityValue,
+}
 
 /// Answers one request line. Never fails: every problem becomes an error reply, so one bad
 /// message cannot end a connection.
-pub async fn handle_line(line: &str, discovery: &Arc<dyn Discovery>) -> Response {
+pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
     let value: Value = match serde_json::from_str(line) {
         Ok(value) => value,
         Err(e) => return Response::err(None, PARSE_ERROR, format!("invalid JSON: {e}")),
@@ -21,34 +48,91 @@ pub async fn handle_line(line: &str, discovery: &Arc<dyn Discovery>) -> Response
         Ok(request) => request,
         Err(e) => return Response::err(id, INVALID_REQUEST, format!("invalid request: {e}")),
     };
+    let id = request.id;
 
     match request.method.as_str() {
-        METHOD_DEVICES_LIST => list_devices(request.id, discovery).await,
+        METHOD_DEVICES_LIST => {
+            blocking(id, ctx, |ctx| {
+                ctx.discovery
+                    .enumerate()
+                    .map(|interfaces| group_devices(&interfaces))
+                    .map_err(|e| (INTERNAL_ERROR, e.to_string()))
+            })
+            .await
+        }
         METHOD_SERVICE_STATUS => reply(
-            request.id,
+            id,
             &ServiceStatus {
                 version: env!("CARGO_PKG_VERSION").to_string(),
             },
         ),
+        METHOD_DEVICE_CONTROLS => {
+            let Ok(device) = serde_json::from_value::<DeviceRef>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected vendor_id and product_id",
+                );
+            };
+            blocking(id, ctx, move |ctx| {
+                let found = find(ctx, device)?;
+                let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
+                ctx.controls.controls(&found).map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
+        METHOD_DEVICE_SET => {
+            let Ok(params) = serde_json::from_value::<SetParams>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected vendor_id, product_id and value",
+                );
+            };
+            blocking(id, ctx, move |ctx| {
+                let found = find(ctx, params.device)?;
+                let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
+                ctx.controls
+                    .set(&found, params.value)
+                    .map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
         other => Response::err(
-            Some(request.id),
+            Some(id),
             METHOD_NOT_FOUND,
             format!("unknown method: {other}"),
         ),
     }
 }
 
-async fn list_devices(id: u64, discovery: &Arc<dyn Discovery>) -> Response {
-    // Enumerating HID devices blocks, so it runs off the async threads.
-    let discovery = Arc::clone(discovery);
-    match tokio::task::spawn_blocking(move || discovery.enumerate()).await {
-        Ok(Ok(interfaces)) => reply(id, &group_devices(&interfaces)),
-        Ok(Err(e)) => Response::err(Some(id), INTERNAL_ERROR, e.to_string()),
-        Err(e) => Response::err(
-            Some(id),
-            INTERNAL_ERROR,
-            format!("device discovery failed: {e}"),
-        ),
+fn find(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
+    let interfaces = ctx
+        .discovery
+        .enumerate()
+        .map_err(|e| (INTERNAL_ERROR, e.to_string()))?;
+    group_devices(&interfaces)
+        .into_iter()
+        .find(|d| d.vendor_id == device.vendor_id && d.product_id == device.product_id)
+        .ok_or_else(|| {
+            (
+                DEVICE_NOT_FOUND,
+                "That device isn't connected any more.".to_string(),
+            )
+        })
+}
+
+/// Runs device work off the async threads, since HID calls block.
+async fn blocking<T, F>(id: u64, ctx: &Arc<Context>, work: F) -> Response
+where
+    T: serde::Serialize + Send + 'static,
+    F: FnOnce(&Context) -> Result<T, (i32, String)> + Send + 'static,
+{
+    let ctx = Arc::clone(ctx);
+    match tokio::task::spawn_blocking(move || work(&ctx)).await {
+        Ok(Ok(result)) => reply(id, &result),
+        Ok(Err((code, message))) => Response::err(Some(id), code, message),
+        Err(e) => Response::err(Some(id), INTERNAL_ERROR, format!("request failed: {e}")),
     }
 }
 

@@ -1,0 +1,142 @@
+//! Moving raw HID reports to and from a device.
+//!
+//! [`HidTransport`] holds every handle a protocol needs for one device. On Windows a single USB
+//! interface shows up as one handle per HID collection (for Logitech, one for short reports and
+//! one for long reports), so writes go to the handle for that report and reads watch them all.
+
+use std::collections::VecDeque;
+use std::io;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use crate::device::PhysicalDevice;
+
+pub trait Transport: Send {
+    /// Sends one report. The first byte is the report ID.
+    fn write(&self, report: &[u8]) -> io::Result<()>;
+    /// Waits up to `timeout` for one report from any handle. `Ok(None)` means nothing arrived.
+    fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>>;
+}
+
+/// Real device access through `hidapi`, for a chosen set of a device's interfaces.
+pub struct HidTransport {
+    /// (report ID this handle is written with, or None for "any", handle)
+    handles: Vec<(Option<u8>, hidapi::HidDevice)>,
+}
+
+impl HidTransport {
+    /// Opens the interfaces of `device` whose `(usage_page, usage)` is listed, tagged with the
+    /// report ID that should be written to each. Paths opened twice are only opened once.
+    pub fn open(device: &PhysicalDevice, wanted: &[(u16, u16, Option<u8>)]) -> io::Result<Self> {
+        let api = hidapi::HidApi::new().map_err(io::Error::other)?;
+        let mut handles = Vec::new();
+        let mut opened_paths: Vec<&str> = Vec::new();
+        for (page, usage, report_id) in wanted {
+            let Some(interface) = device
+                .interfaces
+                .iter()
+                .find(|i| i.usage_page == *page && i.usage == *usage)
+            else {
+                continue;
+            };
+            if opened_paths.contains(&interface.path.as_str()) {
+                // One OS handle carries several collections (Linux, macOS). Writes with any
+                // report ID fall back to the first handle, so there's nothing more to open.
+                continue;
+            }
+            let path = std::ffi::CString::new(interface.path.clone()).map_err(io::Error::other)?;
+            let handle = api.open_path(&path).map_err(io::Error::other)?;
+            opened_paths.push(&interface.path);
+            handles.push((*report_id, handle));
+        }
+        if handles.is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "no matching interface",
+            ));
+        }
+        Ok(Self { handles })
+    }
+}
+
+impl Transport for HidTransport {
+    fn write(&self, report: &[u8]) -> io::Result<()> {
+        let id = report.first().copied();
+        let handle = self
+            .handles
+            .iter()
+            .find(|(rid, _)| *rid == id)
+            .or_else(|| self.handles.first())
+            .map(|(_, h)| h)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))?;
+        handle.write(report).map(drop).map_err(io::Error::other)
+    }
+
+    fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+        let deadline = Instant::now() + timeout;
+        let slice = (10 / self.handles.len().max(1)).max(1) as i32;
+        let mut buf = [0u8; 64];
+        loop {
+            for (_, handle) in &self.handles {
+                let n = handle
+                    .read_timeout(&mut buf, slice)
+                    .map_err(io::Error::other)?;
+                if n > 0 {
+                    return Ok(Some(buf[..n].to_vec()));
+                }
+            }
+            if Instant::now() >= deadline {
+                return Ok(None);
+            }
+        }
+    }
+}
+
+/// One scripted exchange: the exact request expected, and the reports sent back for it.
+pub type Exchange = (Vec<u8>, Vec<Vec<u8>>);
+
+/// A scripted device for tests: each expected request is answered with the given replies.
+pub struct MockTransport {
+    script: Mutex<VecDeque<Exchange>>,
+    pending: Mutex<VecDeque<Vec<u8>>>,
+    pub writes: Mutex<Vec<Vec<u8>>>,
+}
+
+impl MockTransport {
+    /// `script`: in order, the exact request expected and the reports to send back for it.
+    pub fn new(script: Vec<Exchange>) -> Self {
+        Self {
+            script: Mutex::new(script.into()),
+            pending: Mutex::new(VecDeque::new()),
+            writes: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// True once every scripted request has been made.
+    pub fn finished(&self) -> bool {
+        self.script.lock().unwrap().is_empty()
+    }
+}
+
+impl Transport for MockTransport {
+    fn write(&self, report: &[u8]) -> io::Result<()> {
+        self.writes.lock().unwrap().push(report.to_vec());
+        let (expected, replies) = self
+            .script
+            .lock()
+            .unwrap()
+            .pop_front()
+            .ok_or_else(|| io::Error::other(format!("unexpected write {report:02x?}")))?;
+        if expected != report {
+            return Err(io::Error::other(format!(
+                "expected write {expected:02x?}, got {report:02x?}"
+            )));
+        }
+        self.pending.lock().unwrap().extend(replies);
+        Ok(())
+    }
+
+    fn read(&self, _timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+        Ok(self.pending.lock().unwrap().pop_front())
+    }
+}

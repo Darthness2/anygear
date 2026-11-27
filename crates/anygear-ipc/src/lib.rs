@@ -12,6 +12,7 @@ pub use client::{Client, ClientError};
 pub use endpoint::Endpoint;
 pub use launch::{connect_or_start, find_daemon, ConnectError};
 pub use protocol::{
-    Request, Response, RpcError, ServiceStatus, INTERNAL_ERROR, INVALID_REQUEST,
-    METHOD_DEVICES_LIST, METHOD_NOT_FOUND, METHOD_SERVICE_STATUS, PARSE_ERROR,
+    DeviceRef, Request, Response, RpcError, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND,
+    INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS,
+    METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
