@@ -34,3 +34,23 @@ export function formatId(d: Device): string {
 export function hex4(n: number): string {
   return `0x${n.toString(16).padStart(4, "0")}`;
 }
+
+/** Mirrors `anygear_core::CapabilityState`. */
+export type CapabilityState =
+  | { kind: "battery"; percent: number | null; charging: boolean }
+  | { kind: "dpi"; value: number; choices: number[]; changeable: boolean }
+  | { kind: "polling_rate"; hz: number; choices: number[]; changeable: boolean }
+  | { kind: "onboard_memory"; enabled: boolean };
+
+/** Mirrors `anygear_core::CapabilityValue`. */
+export type CapabilityValue =
+  | { kind: "dpi"; value: number }
+  | { kind: "polling_rate"; value: number }
+  | { kind: "onboard_memory"; value: boolean };
+
+export interface DeviceControls {
+  name: string;
+  definition: string;
+  experimental: boolean;
+  state: { status: "ready"; capabilities: CapabilityState[] } | { status: "not_responding" };
+}

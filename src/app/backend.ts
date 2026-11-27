@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { MOCK_DEVICES } from "./mock.ts";
-import type { Device, ServiceStatus } from "./types.ts";
+import { MOCK_DEVICES, mockControls, mockSet } from "./mock.ts";
+import type { CapabilityValue, Device, DeviceControls, ServiceStatus } from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -20,6 +20,16 @@ export async function listDevices(): Promise<Device[]> {
 export async function serviceStatus(): Promise<ServiceStatus> {
   if (useMock) return { version: "0.1.0" };
   return invoke<ServiceStatus>("service_status");
+}
+
+export async function deviceControls(d: Device): Promise<DeviceControls | null> {
+  if (useMock) return mockControls(d, new URLSearchParams(location.search).get("mock"));
+  return invoke<DeviceControls | null>("device_controls", { vendorId: d.vendor_id, productId: d.product_id });
+}
+
+export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {
+  if (useMock) return mockSet(d, value);
+  return invoke<DeviceControls>("device_set", { vendorId: d.vendor_id, productId: d.product_id, value });
 }
 
 /** Tauri rejects with the Rust error string; anything else is turned into one. */

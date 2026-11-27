@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Settings } from "./Settings.tsx";
 import { errorText, listDevices, serviceStatus } from "./backend.ts";
 import { deviceKind, kindRank } from "./deviceKind.ts";
 import { deviceKey, deviceName, formatId, hex4, type Device } from "./types.ts";
@@ -121,6 +122,9 @@ export function App() {
 }
 
 function DeviceDetail({ device }: { device: Device }) {
+  // A receiver's own name is "USB Receiver"; once its paired device is known, show that instead.
+  const [controlsName, setControlsName] = useState<string | null>(null);
+  const shownName = controlsName ?? deviceName(device);
   return (
     <div className="detail">
       <header className="panel panel-marked device-header">
@@ -131,21 +135,17 @@ function DeviceDetail({ device }: { device: Device }) {
           </span>
           <span className="mono device-id">{formatId(device)}</span>
         </div>
-        <h1>{deviceName(device)}</h1>
+        <h1>{shownName}</h1>
         <p className="device-meta">
           {device.manufacturer?.trim() || "Unknown maker"}
           <span className="meta-sep" aria-hidden="true" />
-          {deviceKind(device)}
+          {controlsName && controlsName !== deviceName(device)
+            ? `Through ${deviceName(device)}`
+            : deviceKind(device)}
         </p>
       </header>
 
-      <section className="panel section" aria-labelledby="settings-title">
-        <h2 id="settings-title">Settings</h2>
-        <p className="quiet">
-          AnyGear can see this device but can’t change its settings yet. Support is
-          being added one device family at a time.
-        </p>
-      </section>
+      <Settings device={device} onName={setControlsName} />
 
       <section className="panel section" aria-labelledby="interfaces-title">
         <h2 id="interfaces-title">Interfaces</h2>

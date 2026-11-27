@@ -17,7 +17,8 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 
 | Path | What it is |
 | --- | --- |
-| `crates/anygear-core` | Device model, discovery; later protocol families, definitions, profiles |
+| `crates/anygear-core` | Device model, discovery, `transport` (hidapi + scripted mock), `hidpp` + `logitech` (HID++ 2.0 family), `definitions` (bundled TOML gate), `controls` |
+| `definitions/` | Device definition files; every file must be listed in `BUNDLED` in `definitions.rs` |
 | `crates/anygear-ipc` | JSON-RPC 2.0 messages, the per-user endpoint, the client |
 | `crates/anygear-daemon` | The service, binary `anygeard` |
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
@@ -34,7 +35,7 @@ Planned, mirroring the owner's Absolute Chess repository: `src-tauri/` (desktop 
 
 ## IPC
 
-One JSON-RPC 2.0 message per line. Windows: named pipe `anygear-<username>`. Linux: `$XDG_RUNTIME_DIR/anygear/anygeard.sock`. macOS: `~/Library/Application Support/AnyGear/anygeard.sock`. Methods so far: `devices.list`, `service.status`.
+One JSON-RPC 2.0 message per line. Windows: named pipe `anygear-<username>`. Linux: `$XDG_RUNTIME_DIR/anygear/anygeard.sock`. macOS: `~/Library/Application Support/AnyGear/anygeard.sock`. Methods so far: `devices.list`, `service.status`, `device.controls` and `device.set` (params `vendor_id`, `product_id`, and for set a `value` like `{"kind":"dpi","value":800}`). Device errors use code -32000 with a message written for people.
 
 ## Checks
 
@@ -46,5 +47,5 @@ Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhe
 
 ## State
 
-Desktop app shell done (2026-11-27, moved ahead of the Superlight work by the owner): device list and details, refreshed every 2 seconds. 
+Logitech HID++ support (battery, DPI, polling rate, onboard memory) built and tested against scripted replies; the real Superlight was asleep during development, so reads and writes on real hardware are still unverified. Downloads: `.github/workflows/release.yml` builds installers for every platform into a GitHub prerelease, which `/download` reads. Desktop app shell done (2026-11-27, moved ahead of the Superlight work by the owner): device list and details, refreshed every 2 seconds. 
 Milestone 0 done on Windows: the service runs and `anygear list` shows real devices. Next: milestone 1, Logitech HID++ 2.0 (battery, DPI, polling rate on the G Pro X Superlight).

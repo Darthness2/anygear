@@ -1,11 +1,19 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
-use anygear_core::PhysicalDevice;
+use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
-    connect_or_start, find_daemon, Client, Endpoint, ServiceStatus, METHOD_DEVICES_LIST,
-    METHOD_SERVICE_STATUS,
+    connect_or_start, find_daemon, Client, ClientError, Endpoint, ServiceStatus,
+    METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS, METHOD_DEVICE_SET, METHOD_SERVICE_STATUS,
 };
-use serde_json::Value;
+use serde_json::{json, Value};
+
+/// Device errors from the service are already written for people; pass them through as-is.
+fn message(e: ClientError) -> String {
+    match e {
+        ClientError::Rpc { message, .. } => message,
+        other => other.to_string(),
+    }
+}
 
 /// Connects to the current user's service, starting it if it isn't running.
 async fn client() -> Result<Client, String> {
@@ -34,10 +42,40 @@ async fn service_status() -> Result<ServiceStatus, String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn device_controls(vendor_id: u16, product_id: u16) -> Result<Option<DeviceControls>, String> {
+    client()
+        .await?
+        .call(METHOD_DEVICE_CONTROLS, json!({ "vendor_id": vendor_id, "product_id": product_id }))
+        .await
+        .map_err(message)
+}
+
+#[tauri::command]
+async fn device_set(
+    vendor_id: u16,
+    product_id: u16,
+    value: CapabilityValue,
+) -> Result<DeviceControls, String> {
+    client()
+        .await?
+        .call(
+            METHOD_DEVICE_SET,
+            json!({ "vendor_id": vendor_id, "product_id": product_id, "value": value }),
+        )
+        .await
+        .map_err(message)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![list_devices, service_status])
+        .invoke_handler(tauri::generate_handler![
+            list_devices,
+            service_status,
+            device_controls,
+            device_set
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the AnyGear app");
 }
