@@ -60,7 +60,6 @@ dependencies = [
  "anygear-ipc",
  "clap",
  "serde_json",
- "thiserror",
  "tokio",
 ]
 
@@ -95,6 +94,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "tokio",
+ "windows-sys",
 ]
 
 [[package]]

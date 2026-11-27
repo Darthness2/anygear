@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use anygear_ipc::{Client, Endpoint};
+use crate::client::Client;
+use crate::endpoint::Endpoint;
 
 const START_TIMEOUT: Duration = Duration::from_secs(3);
 const RETRY_EVERY: Duration = Duration::from_millis(100);
@@ -67,6 +68,9 @@ pub fn find_daemon() -> Option<PathBuf> {
 
 /// Starts the service so that it outlives this program and shows no window.
 fn spawn_detached(daemon: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    stop_std_handle_inheritance();
+
     let mut command = Command::new(daemon);
     command
         .stdin(Stdio::null())
@@ -88,6 +92,30 @@ fn spawn_detached(daemon: &Path) -> std::io::Result<()> {
     }
 
     command.spawn().map(drop)
+}
+
+/// Windows children inherit every inheritable handle, including a pipe on this process's standard
+/// output. The service would then hold, say, `anygear list | more` open forever, so the caller
+/// never sees the output end. Clearing the flag on our own standard handles prevents that; the
+/// child still gets the null handles set up above.
+#[cfg(windows)]
+fn stop_std_handle_inheritance() {
+    use windows_sys::Win32::Foundation::{
+        SetHandleInformation, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::System::Console::{
+        GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+    };
+    for which in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: GetStdHandle and SetHandleInformation only read and flag this process's own
+        // handle table; a null or invalid handle is skipped.
+        unsafe {
+            let handle = GetStdHandle(which);
+            if !handle.is_null() && handle != INVALID_HANDLE_VALUE {
+                SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

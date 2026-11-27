@@ -1,12 +1,14 @@
 //! `anygear`: the command-line client for the AnyGear service.
 
-mod connect;
 mod render;
 
 use std::process::ExitCode;
 
 use anygear_core::PhysicalDevice;
-use anygear_ipc::{Endpoint, ServiceStatus, METHOD_DEVICES_LIST, METHOD_SERVICE_STATUS};
+use anygear_ipc::{
+    connect_or_start, find_daemon, Endpoint, ServiceStatus, METHOD_DEVICES_LIST,
+    METHOD_SERVICE_STATUS,
+};
 use clap::{Parser, Subcommand};
 use serde_json::Value;
 
@@ -50,7 +52,7 @@ async fn main() -> ExitCode {
 async fn run(cli: Cli) -> Result<String, String> {
     let endpoint = Endpoint::default_for_user()
         .map_err(|e| format!("Could not work out where the AnyGear service listens: {e}"))?;
-    let mut client = connect::connect_or_start(&endpoint, connect::find_daemon())
+    let mut client = connect_or_start(&endpoint, find_daemon())
         .await
         .map_err(|e| e.to_string())?;
 
