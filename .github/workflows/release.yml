@@ -1,0 +1,65 @@
+name: Release
+
+# Builds installers for every platform and attaches them to a GitHub release, which the
+# website's download page reads. Run it from the Actions tab, or push a tag like v0.1.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            args: ""
+          - name: macOS Apple silicon
+            os: macos-latest
+            args: "--target aarch64-apple-darwin"
+            rust_target: aarch64-apple-darwin
+          - name: macOS Intel
+            os: macos-latest
+            args: "--target x86_64-apple-darwin"
+            rust_target: x86_64-apple-darwin
+          - name: Linux x64
+            os: ubuntu-22.04
+            args: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Add the Rust target
+        if: matrix.rust_target
+        run: rustup target add ${{ matrix.rust_target }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "AnyGear __VERSION__ (preview)"
+          releaseBody: |
+            Preview build. AnyGear can list your connected devices; changing settings is coming next.
+
+            These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, open the app with right-click, Open, or allow it under System Settings, Privacy & Security.
+          releaseDraft: false
+          prerelease: true
+          args: ${{ matrix.args }}

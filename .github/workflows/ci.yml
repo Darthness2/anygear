@@ -26,8 +26,8 @@ jobs:
           node-version: 24
           cache: npm
       # The Tauri crate embeds the built app frontend, so it must exist before Rust builds.
-      - name: Build the app frontend
-        run: npm ci && npm run build:app
+      - name: Build the app frontend and bundled service
+        run: npm ci && npm run build:app && node scripts/prepare-sidecar.mjs
       - name: Show toolchain
         run: rustup show
       - name: Format

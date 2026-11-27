@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "cargo build -p anygear-daemon && npm run dev:app",
     "devUrl": "http://localhost:1421/app.html",
-    "beforeBuildCommand": "cargo build --release -p anygear-daemon && npm run build:app",
+    "beforeBuildCommand": "node scripts/prepare-sidecar.mjs && npm run build:app",
     "frontendDist": "../dist-app"
   },
   "app": {
@@ -34,6 +34,15 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "externalBin": [
+      "binaries/anygeard"
+    ],
+    "shortDescription": "Configure any plugged-in accessory",
+    "longDescription": "One open-source app to configure keyboards, mice, racing wheels and more, whatever the brand.",
+    "category": "Utility",
+    "copyright": "AnyGear contributors, GPL-3.0-or-later",
+    "license": "GPL-3.0-or-later",
+    "homepage": "https://anygear.app"
   }
 }

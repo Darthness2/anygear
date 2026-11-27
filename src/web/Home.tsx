@@ -1,8 +1,7 @@
 import type { CSSProperties } from "react";
+import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
 
-const REPO = "https://github.com/Darthness2/anygear";
-const DESIGN = `${REPO}/blob/main/docs/superpowers/specs/2026-11-27-anygear-design.md`;
 
 const PRINCIPLES = [
   {
@@ -22,7 +21,7 @@ const PRINCIPLES = [
 const MILESTONES = [
   { done: true, text: "Find every device that’s plugged in" },
   { done: false, text: "Logitech mice: battery, DPI and polling rate" },
-  { done: false, text: "The desktop app" },
+  { done: true, text: "The desktop app" },
   { done: false, text: "Logitech wheels: rotation, centring and rev lights" },
   { done: false, text: "Add an unsupported device from inside the app" },
   { done: false, text: "First release for Windows, macOS and Linux" },
@@ -33,16 +32,7 @@ export function Home() {
 
   return (
     <>
-      <header className="site-header">
-        <div className="wrap site-header-inner">
-          <a className="wordmark" href="/">
-            AnyGear
-          </a>
-          <a className="btn btn-secondary" href={REPO}>
-            GitHub
-          </a>
-        </div>
-      </header>
+      <SiteHeader page="home" />
 
       <main>
         <section className="hero">
@@ -60,11 +50,11 @@ export function Home() {
               Windows, macOS and Linux.
             </p>
             <div className="actions">
-              <a className="btn btn-primary" href={REPO}>
-                Follow on GitHub
+              <a className="btn btn-primary" href="/download">
+                Download the preview
               </a>
-              <a className="btn btn-secondary" href={DESIGN}>
-                Read the design
+              <a className="btn btn-secondary" href={REPO}>
+                Follow on GitHub
               </a>
             </div>
           </div>
@@ -141,18 +131,13 @@ export function Home() {
             ))}
           </ol>
           <p className="road-note">
-            There’s nothing to download yet. <a href={REPO}>Follow the project on GitHub</a>{" "}
-            to see it come together.
+            A preview that lists your devices is <a href="/download">ready to download</a>.{" "}
+            <a href={REPO}>Follow the project on GitHub</a> to see the rest come together.
           </p>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="wrap site-footer-inner">
-          <span>AnyGear is free software under the GPL 3.0 licence.</span>
-          <a href={REPO}>Source on GitHub</a>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
