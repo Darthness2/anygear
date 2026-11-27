@@ -14,6 +14,3 @@ rust-toolchain.toml
 .env*
 .DS_Store
 src-tauri
-src/app
-app.html
-vite.app.config.ts
