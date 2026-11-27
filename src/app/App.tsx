@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Settings } from "./Settings.tsx";
 import { errorText, listDevices, serviceStatus } from "./backend.ts";
 import { deviceKind, kindRank } from "./deviceKind.ts";
-import { deviceKey, deviceName, formatId, hex4, type Device } from "./types.ts";
+import { deviceKey, deviceName, formatId, hex4, type Device, type DeviceControls } from "./types.ts";
 
 /** The service has no change notifications yet, so the list is refreshed on a timer. */
 const REFRESH_MS = 2000;
@@ -123,8 +123,8 @@ export function App() {
 
 function DeviceDetail({ device }: { device: Device }) {
   // A receiver's own name is "USB Receiver"; once its paired device is known, show that instead.
-  const [controlsName, setControlsName] = useState<string | null>(null);
-  const shownName = controlsName ?? deviceName(device);
+  const [controls, setControls] = useState<DeviceControls | null>(null);
+  const shownName = controls?.name ?? deviceName(device);
   return (
     <div className="detail">
       <header className="panel panel-marked device-header">
@@ -139,13 +139,11 @@ function DeviceDetail({ device }: { device: Device }) {
         <p className="device-meta">
           {device.manufacturer?.trim() || "Unknown maker"}
           <span className="meta-sep" aria-hidden="true" />
-          {controlsName && controlsName !== deviceName(device)
-            ? `Through ${deviceName(device)}`
-            : deviceKind(device)}
+          {controls?.through_receiver ? `Through ${deviceName(device)}` : deviceKind(device)}
         </p>
       </header>
 
-      <Settings device={device} onName={setControlsName} />
+      <Settings device={device} onControls={setControls} />
 
       <section className="panel section" aria-labelledby="interfaces-title">
         <h2 id="interfaces-title">Interfaces</h2>

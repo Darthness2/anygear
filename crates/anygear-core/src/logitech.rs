@@ -223,6 +223,9 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
             let ms = (1000 / hz) as u8;
             dev.call(REPORT_RATE, 2, &[ms])?;
         }
+        CapabilityValue::WheelRange(_) | CapabilityValue::WheelCentering(_) => {
+            return Err(HidppError::Unsupported);
+        }
         CapabilityValue::OnboardMemory(enabled) => {
             if !dev.has(ONBOARD_PROFILES)? {
                 return Err(HidppError::Unsupported);

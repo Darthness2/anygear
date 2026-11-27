@@ -108,6 +108,18 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::OnboardMemory { enabled } => {
                         format!("Onboard memory   {}", if *enabled { "on" } else { "off" })
                     }
+                    CapabilityState::WheelRange { degrees, min, max } => format!(
+                        "Rotation range   {}  ({min}° to {max}°)",
+                        degrees.map_or("not set by AnyGear yet".to_string(), |d| format!("{d}°"))
+                    ),
+                    CapabilityState::WheelCentering { percent } => format!(
+                        "Centring spring  {}",
+                        match percent {
+                            None => "not set by AnyGear yet".to_string(),
+                            Some(0) => "off".to_string(),
+                            Some(p) => format!("{p}%"),
+                        }
+                    ),
                 });
             }
         }

@@ -45,7 +45,7 @@ enum Command {
         /// The device ID from `anygear list`, for example 046d:c547
         device: String,
         setting: Setting,
-        /// DPI or polling rate in Hz as a number; onboard memory as on or off
+        /// DPI, polling rate in Hz, wheel range in degrees or centring 0-100 as a number; onboard memory as on or off
         value: String,
     },
 }
@@ -55,6 +55,8 @@ enum Setting {
     Dpi,
     PollingRate,
     OnboardMemory,
+    WheelRange,
+    WheelCentering,
 }
 
 #[tokio::main]
@@ -93,6 +95,14 @@ fn parse_value(setting: Setting, text: &str) -> Result<CapabilityValue, String> 
     Ok(match setting {
         Setting::Dpi => CapabilityValue::Dpi(number()?),
         Setting::PollingRate => CapabilityValue::PollingRate(number()?),
+        Setting::WheelRange => CapabilityValue::WheelRange(number()?),
+        Setting::WheelCentering => {
+            let n = number()?;
+            if n > 100 {
+                return Err("Centring strength goes from 0 (off) to 100.".into());
+            }
+            CapabilityValue::WheelCentering(n as u8)
+        }
         Setting::OnboardMemory => CapabilityValue::OnboardMemory(match text {
             "on" | "true" => true,
             "off" | "false" => false,

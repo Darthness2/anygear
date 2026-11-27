@@ -40,17 +40,22 @@ export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
   | { kind: "dpi"; value: number; choices: number[]; changeable: boolean }
   | { kind: "polling_rate"; hz: number; choices: number[]; changeable: boolean }
-  | { kind: "onboard_memory"; enabled: boolean };
+  | { kind: "onboard_memory"; enabled: boolean }
+  | { kind: "wheel_range"; degrees: number | null; min: number; max: number }
+  | { kind: "wheel_centering"; percent: number | null };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
   | { kind: "dpi"; value: number }
   | { kind: "polling_rate"; value: number }
-  | { kind: "onboard_memory"; value: boolean };
+  | { kind: "onboard_memory"; value: boolean }
+  | { kind: "wheel_range"; value: number }
+  | { kind: "wheel_centering"; value: number };
 
 export interface DeviceControls {
   name: string;
   definition: string;
   experimental: boolean;
+  through_receiver: boolean;
   state: { status: "ready"; capabilities: CapabilityState[] } | { status: "not_responding" };
 }

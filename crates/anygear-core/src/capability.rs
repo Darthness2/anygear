@@ -27,6 +27,17 @@ pub enum CapabilityState {
     OnboardMemory {
         enabled: bool,
     },
+    /// Lock-to-lock rotation in degrees. `None` until AnyGear has set it, because the wheel
+    /// can't report it.
+    WheelRange {
+        degrees: Option<u16>,
+        min: u16,
+        max: u16,
+    },
+    /// Centring spring strength, 0 (off) to 100. `None` until AnyGear has set it.
+    WheelCentering {
+        percent: Option<u8>,
+    },
 }
 
 /// A change to make.
@@ -36,6 +47,8 @@ pub enum CapabilityValue {
     Dpi(u16),
     PollingRate(u16),
     OnboardMemory(bool),
+    WheelRange(u16),
+    WheelCentering(u8),
 }
 
 /// What the app shows in a device's Settings panel.
@@ -46,6 +59,9 @@ pub struct DeviceControls {
     pub definition: String,
     /// True for definitions not yet confirmed by several people.
     pub experimental: bool,
+    /// True when the device is reached through a wireless receiver.
+    #[serde(default)]
+    pub through_receiver: bool,
     pub state: ControlsState,
 }
 

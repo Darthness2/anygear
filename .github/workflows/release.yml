@@ -1,9 +1,15 @@
 name: Release
 
-# Builds installers for every platform and attaches them to a GitHub release, which the
-# website's download page reads. Run it from the Actions tab, or push a tag like v0.1.0.
+# Builds installers for every platform. Run from the Actions tab: with "publish" off it only
+# keeps the installers as a downloadable test build; with it on (or when a tag like v0.2.0 is
+# pushed) it attaches them to a GitHub release, which the website's download page reads.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release on the download page"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -50,7 +56,30 @@ jobs:
 
       - run: npm ci
 
-      - uses: tauri-apps/tauri-action@v1
+      - name: Build a test build (not published)
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: tauri-apps/tauri-action@v1
+        with:
+          args: ${{ matrix.args }}
+
+      - name: Keep the test build's installers
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: AnyGear test build, ${{ matrix.name }}
+          path: |
+            target/**/release/bundle/nsis/*.exe
+            target/**/release/bundle/msi/*.msi
+            target/**/release/bundle/dmg/*.dmg
+            target/**/release/bundle/appimage/*.AppImage
+            target/**/release/bundle/deb/*.deb
+            target/**/release/bundle/rpm/*.rpm
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build and publish the release
+        if: github.event_name == 'push' || inputs.publish
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

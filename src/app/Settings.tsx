@@ -5,6 +5,9 @@ import type { CapabilityState, CapabilityValue, Device, DeviceControls } from ".
 /** Battery and similar values change slowly; refresh the panel on this interval. */
 const REFRESH_MS = 5000;
 const DPI_PRESETS = [400, 800, 1600, 3200];
+/** Common lock-to-lock angles: F1 and karting, GT, rally and drift, road cars and trucks. */
+const RANGE_PRESETS = [270, 360, 540, 900];
+const UNREPORTED = "The wheel doesn’t report this setting, so AnyGear shows the last value it set.";
 
 type Load =
   | { state: "loading" }
@@ -14,7 +17,7 @@ type Load =
 type Notice = { tone: "ok" | "fail"; text: string } | null;
 
 /** The Settings panel for one device. Remount it (with a key) when the device changes. */
-export function Settings({ device, onName }: { device: Device; onName: (name: string | null) => void }) {
+export function Settings({ device, onControls }: { device: Device; onControls: (c: DeviceControls | null) => void }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -23,11 +26,11 @@ export function Settings({ device, onName }: { device: Device; onName: (name: st
     try {
       const controls = await deviceControls(device);
       setLoad({ state: "ready", controls });
-      onName(controls?.name ?? null);
+      onControls(controls);
     } catch (error) {
       setLoad({ state: "error", message: errorText(error) });
     }
-  }, [device, onName]);
+  }, [device, onControls]);
 
   useEffect(() => {
     void refresh();
@@ -158,6 +161,39 @@ function Control({
           {!cap.changeable && <LockedNote />}
         </div>
       );
+    case "wheel_range":
+      return (
+        <StepControl
+          id="wheel-range"
+          label="Rotation range"
+          current={cap.degrees}
+          min={cap.min}
+          max={cap.max}
+          step={10}
+          presets={RANGE_PRESETS.filter((p) => p >= cap.min && p <= cap.max)}
+          format={(v) => `${v}°`}
+          fallback={900}
+          busy={busy}
+          onCommit={(v) => onApply({ kind: "wheel_range", value: v })}
+        />
+      );
+    case "wheel_centering":
+      return (
+        <StepControl
+          id="wheel-centering"
+          label="Centring spring"
+          current={cap.percent}
+          min={0}
+          max={100}
+          step={5}
+          presets={[0, 25, 50, 100]}
+          format={(v) => (v === 0 ? "Off" : `${v}%`)}
+          fallback={0}
+          busy={busy}
+          onCommit={(v) => onApply({ kind: "wheel_centering", value: v })}
+          help="Pulls the wheel back to the middle when you let go. Most games set their own force feedback and work best with this off."
+        />
+      );
     case "onboard_memory":
       return (
         <div className="control">
@@ -265,6 +301,102 @@ function DpiControl({
         )}
       </div>
       {!cap.changeable && <LockedNote />}
+    </div>
+  );
+}
+
+/** A slider with presets and Apply, for values the device may not report (shown as “Not set”). */
+function StepControl({
+  id,
+  label,
+  current,
+  min,
+  max,
+  step,
+  presets,
+  format,
+  fallback,
+  busy,
+  onCommit,
+  help,
+}: {
+  id: string;
+  label: string;
+  current: number | null;
+  min: number;
+  max: number;
+  step: number;
+  presets: number[];
+  format: (v: number) => string;
+  fallback: number;
+  busy: boolean;
+  onCommit: (v: number) => void;
+  help?: string;
+}) {
+  const [value, setValue] = useState(current ?? fallback);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setValue(current ?? fallback);
+  }, [current, fallback, editing]);
+
+  const commit = (v: number) => {
+    setEditing(false);
+    if (v !== current) onCommit(v);
+  };
+
+  return (
+    <div className="control">
+      <div className="control-row">
+        <label className="control-name" htmlFor={id}>
+          {label}
+        </label>
+        <span className="mono control-value">
+          {editing || current !== null ? format(value) : <span className="control-unset">Not set</span>}
+        </span>
+      </div>
+      <input
+        id={id}
+        className="slider"
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={busy}
+        aria-valuetext={format(value)}
+        onChange={(e) => {
+          setEditing(true);
+          setValue(Number(e.target.value));
+        }}
+      />
+      <div className="control-row">
+        <div className="presets">
+          {presets.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="chip mono"
+              aria-pressed={p === current}
+              disabled={busy}
+              onClick={() => commit(p)}
+            >
+              {format(p)}
+            </button>
+          ))}
+        </div>
+        {editing && value !== current && (
+          <div className="presets">
+            <button type="button" className="btn btn-secondary" onClick={() => { setEditing(false); setValue(current ?? fallback); }}>
+              Cancel
+            </button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => commit(value)}>
+              Apply
+            </button>
+          </div>
+        )}
+      </div>
+      {help && <p className="control-help">{help}</p>}
+      {current === null && <p className="control-help">{UNREPORTED}</p>}
     </div>
   );
 }

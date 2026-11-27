@@ -496,3 +496,9 @@ body {
 .notice-line.fail {
   color: var(--fail);
 }
+
+.control-unset {
+  color: var(--fg-faint);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}

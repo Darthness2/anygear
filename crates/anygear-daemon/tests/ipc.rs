@@ -61,6 +61,7 @@ fn superlight_controls(state: ControlsState) -> DeviceControls {
         name: "Logitech G Pro X Superlight".into(),
         definition: "logitech-g-pro-x-superlight".into(),
         experimental: true,
+        through_receiver: true,
         state,
     }
 }

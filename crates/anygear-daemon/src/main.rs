@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
 use anygear_daemon::{serve, Context, ServeError};
 use anygear_ipc::Endpoint;
@@ -17,7 +18,12 @@ async fn main() -> ExitCode {
         }
     };
 
-    let ctx = Context::new(Arc::new(HidDiscovery), Arc::new(HidControls));
+    let Some(settings) = store::default_path() else {
+        eprintln!("anygeard: could not work out where to keep settings");
+        return ExitCode::from(1);
+    };
+    let controls = HidControls::new(Store::new(settings));
+    let ctx = Context::new(Arc::new(HidDiscovery), Arc::new(controls));
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {

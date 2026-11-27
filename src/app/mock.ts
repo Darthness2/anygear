@@ -32,6 +32,7 @@ function superlightControls(): DeviceControls {
     name: "Logitech G Pro X Superlight",
     definition: "logitech-g-pro-x-superlight",
     experimental: true,
+    through_receiver: true,
     state: {
       status: "ready",
       capabilities: [
@@ -44,13 +45,37 @@ function superlightControls(): DeviceControls {
   };
 }
 
+const wheel: { degrees: number | null; centering: number | null } = { degrees: null, centering: null };
+
+function g29Controls(): DeviceControls {
+  return {
+    name: "Logitech G29 Driving Force",
+    definition: "logitech-g29",
+    experimental: true,
+    through_receiver: false,
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "wheel_range", degrees: wheel.degrees, min: 40, max: 900 },
+        { kind: "wheel_centering", percent: wheel.centering },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
   if (d.vendor_id !== 0x046d || d.product_id !== 0xc547) return null;
   if (mode === "asleep") return { ...superlightControls(), state: { status: "not_responding" } };
   return superlightControls();
 }
 
-export function mockSet(_d: Device, value: CapabilityValue): DeviceControls {
+export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
+  if (d.product_id === 0xc24f) {
+    if (value.kind === "wheel_range") wheel.degrees = value.value;
+    if (value.kind === "wheel_centering") wheel.centering = value.value;
+    return g29Controls();
+  }
   if (value.kind !== "onboard_memory" && superlight.onboard) {
     throw "Onboard memory is on, so the device uses the settings saved in it. Turn onboard memory off to change this.";
   }

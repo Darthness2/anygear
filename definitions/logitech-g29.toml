@@ -1,0 +1,19 @@
+# Logitech G29 Driving Force racing wheel, in its native (PC) mode.
+# Commands follow the Linux kernel's hid-lg4ff driver, which lists the G29's range as 40 to 900
+# degrees. The wheel's HID++ interface only offers factory, reset and firmware-update functions,
+# which AnyGear never uses.
+id = "logitech-g29"
+name = "Logitech G29 Driving Force"
+kind = "wheel"
+family = "logitech-wheel"
+status = "experimental"
+
+capabilities = ["wheel_range", "wheel_centering"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc24f
+
+[wheel_range]
+min = 40
+max = 900

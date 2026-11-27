@@ -1,0 +1,103 @@
+//! The Logitech wheel family (G29 and relatives): rotation range and centring spring.
+//!
+//! These wheels take 7-byte output reports on their joystick interface and never report the
+//! settings back, so the service remembers what it last set. Command layouts follow the Linux
+//! kernel's hid-lg4ff driver (checked 2026-11-27); this is an independent implementation.
+
+use std::io;
+
+use crate::transport::Transport;
+
+/// The joystick interface the commands go to: (usage page, usage, report ID).
+pub const COLLECTION: [(u16, u16, Option<u8>); 1] = [(0x0001, 0x0004, Some(0x00))];
+
+/// Prefixes the "no report ID" byte hidapi expects.
+fn report(body: [u8; 7]) -> [u8; 8] {
+    let mut r = [0u8; 8];
+    r[1..].copy_from_slice(&body);
+    r
+}
+
+/// Sets how far the wheel turns, lock to lock, in degrees.
+pub fn range_report(degrees: u16) -> [u8; 8] {
+    let [lo, hi] = degrees.to_le_bytes();
+    report([0xf8, 0x81, lo, hi, 0, 0, 0])
+}
+
+/// The reports that set the centring spring to `percent` (0 turns it off).
+pub fn centering_reports(percent: u8) -> Vec<[u8; 8]> {
+    let percent = u32::from(percent.min(100));
+    if percent == 0 {
+        return vec![report([0xf5, 0, 0, 0, 0, 0, 0])];
+    }
+    let magnitude = percent * 0xffff / 100;
+    let (mut a, b) = if magnitude <= 0xaaaa {
+        (0x0c * magnitude, 0x80 * magnitude)
+    } else {
+        (
+            0x0c * 0xaaaa + 0x06 * (magnitude - 0xaaaa),
+            0x80 * 0xaaaa + 0xff * (magnitude - 0xaaaa),
+        )
+    };
+    a >>= 1; // Every wheel except the old MOMO uses half the first coefficient.
+    let byte = |v: u32| (v / 0xaaaa).min(255) as u8;
+    vec![
+        report([0xfe, 0x0d, byte(a), byte(a), byte(b), 0, 0]),
+        report([0x14, 0, 0, 0, 0, 0, 0]),
+    ]
+}
+
+pub fn set_range<T: Transport>(t: &T, degrees: u16) -> io::Result<()> {
+    t.write(&range_report(degrees))
+}
+
+pub fn set_centering<T: Transport>(t: &T, percent: u8) -> io::Result<()> {
+    for r in centering_reports(percent) {
+        t.write(&r)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::MockTransport;
+
+    #[test]
+    fn range_is_little_endian_degrees() {
+        assert_eq!(range_report(900), [0, 0xf8, 0x81, 0x84, 0x03, 0, 0, 0]);
+        assert_eq!(range_report(40), [0, 0xf8, 0x81, 40, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn centering_off_is_one_report() {
+        assert_eq!(centering_reports(0), vec![[0, 0xf5, 0, 0, 0, 0, 0, 0]]);
+    }
+
+    #[test]
+    fn centering_matches_the_kernel_formula() {
+        // 50%: magnitude 32767 (below 0xaaaa): a = (12 * 32767) >> 1 = 196602, b = 128 * 32767.
+        let r = centering_reports(50);
+        assert_eq!(r[0], [0, 0xfe, 0x0d, 4, 4, 95, 0, 0]);
+        assert_eq!(r[1], [0, 0x14, 0, 0, 0, 0, 0, 0]);
+        // 100%: magnitude 0xffff, above 0xaaaa.
+        assert_eq!(centering_reports(100)[0], [0, 0xfe, 0x0d, 7, 7, 255, 0, 0]);
+    }
+
+    #[test]
+    fn centering_above_100_is_capped() {
+        assert_eq!(centering_reports(250), centering_reports(100));
+    }
+
+    #[test]
+    fn sends_reports_in_order() {
+        let mock = MockTransport::new(vec![
+            (centering_reports(50)[0].to_vec(), vec![]),
+            (centering_reports(50)[1].to_vec(), vec![]),
+            (range_report(540).to_vec(), vec![]),
+        ]);
+        set_centering(&mock, 50).unwrap();
+        set_range(&mock, 540).unwrap();
+        assert!(mock.finished());
+    }
+}
