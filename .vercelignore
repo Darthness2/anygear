@@ -1,0 +1,15 @@
+.git
+.vercel
+.local
+node_modules
+dist
+target
+crates
+docs
+definitions
+.github
+Cargo.toml
+Cargo.lock
+rust-toolchain.toml
+.env*
+.DS_Store

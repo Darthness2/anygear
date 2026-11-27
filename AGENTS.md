@@ -21,9 +21,12 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | `crates/anygear-ipc` | JSON-RPC 2.0 messages, the per-user endpoint, the client |
 | `crates/anygear-daemon` | The service, binary `anygeard` |
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
+| `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/` |
+| `tests/` | Website tests, `node --test` |
+| `index.html`, `vite.config.ts`, `vercel.json`, `.vercelignore` | Website build and Vercel config |
 | `docs/` | Design and plans |
 
-Planned, mirroring the owner's Absolute Chess repository: `src/` (React and TypeScript UI), `src/web/` (website pages), `src-tauri/` (desktop shell), `definitions/`, `api/` (Vercel functions), `deploy/` (VPS files), `tests/`, `scripts/`. See design section 5.8.
+Planned, mirroring the owner's Absolute Chess repository: `src-tauri/` (desktop shell), `definitions/`, `api/` (Vercel functions), `deploy/` (VPS files), `tests/`, `scripts/`. See design section 5.8.
 
 ## IPC
 
@@ -31,7 +34,7 @@ One JSON-RPC 2.0 message per line. Windows: named pipe `anygear-<username>`. Lin
 
 ## Checks
 
-`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`. CI runs all three on Windows, Linux and macOS. Family drivers are tested against a mock transport; real-device checks are manual and recorded per milestone.
+Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; CI runs all three on Windows, Linux and macOS. Website: `npm ci`, `npm test`, `npm run build` (Node 24+); `npm run dev` serves it on port 1420. Family drivers are tested against a mock transport; real-device checks are manual and recorded per milestone.
 
 ## Hosting (from milestone 4 on)
 
