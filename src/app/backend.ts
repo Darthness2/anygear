@@ -1,0 +1,30 @@
+import { invoke } from "@tauri-apps/api/core";
+import { MOCK_DEVICES } from "./mock.ts";
+import type { Device, ServiceStatus } from "./types.ts";
+
+/** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
+const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const useMock = !inTauri && import.meta.env.DEV;
+
+export async function listDevices(): Promise<Device[]> {
+  if (useMock) {
+    // ?mock=empty and ?mock=error let the other states be checked too.
+    const mode = new URLSearchParams(location.search).get("mock");
+    if (mode === "error") throw "Could not start the AnyGear service: anygeard was not found.";
+    if (mode === "empty") return [];
+    return MOCK_DEVICES;
+  }
+  return invoke<Device[]>("list_devices");
+}
+
+export async function serviceStatus(): Promise<ServiceStatus> {
+  if (useMock) return { version: "0.1.0" };
+  return invoke<ServiceStatus>("service_status");
+}
+
+/** Tauri rejects with the Rust error string; anything else is turned into one. */
+export function errorText(error: unknown): string {
+  if (typeof error === "string") return error;
+  if (error instanceof Error) return error.message;
+  return "Something went wrong talking to the AnyGear service.";
+}

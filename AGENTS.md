@@ -23,6 +23,8 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
 | `DESIGN.md` | The design language for the website and the desktop app |
 | `src/styles/` | Shared design tokens and base components; never hard-code colours or sizes |
+| `src-tauri/` | The Tauri 2 desktop shell (`anygear-app`); commands `list_devices`, `service_status` |
+| `src/app/` | The desktop app UI, built by `vite.app.config.ts` into `dist-app/` (never shipped with the website) |
 | `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/styles/` |
 | `tests/` | Website tests, `node --test` |
 | `index.html`, `vite.config.ts`, `vercel.json`, `.vercelignore` | Website build and Vercel config |
@@ -36,7 +38,7 @@ One JSON-RPC 2.0 message per line. Windows: named pipe `anygear-<username>`. Lin
 
 ## Checks
 
-Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; CI runs all three on Windows, Linux and macOS. Website: `npm ci`, `npm test`, `npm run build` (Node 24+); `npm run dev` serves it on port 1420. Family drivers are tested against a mock transport; real-device checks are manual and recorded per milestone.
+Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; CI runs all three on Windows, Linux and macOS. Website: `npm ci`, `npm test`, `npm run build` (Node 24+); `npm run dev` serves it on port 1420. Desktop app: `npm run tauri dev` (builds `anygeard`, serves the UI on 1421); in a plain browser during development `src/app/backend.ts` uses mock data (`?mock=empty`, `?mock=error`). Family drivers are tested against a mock transport; real-device checks are manual and recorded per milestone.
 
 ## Hosting (from milestone 4 on)
 
@@ -44,4 +46,5 @@ Domain: `anygear.app`, registered by the owner on 2026-11-27. Not pointed anywhe
 
 ## State
 
+Desktop app shell done (2026-11-27, moved ahead of the Superlight work by the owner): device list and details, refreshed every 2 seconds. 
 Milestone 0 done on Windows: the service runs and `anygear list` shows real devices. Next: milestone 1, Logitech HID++ 2.0 (battery, DPI, polling rate on the G Pro X Superlight).

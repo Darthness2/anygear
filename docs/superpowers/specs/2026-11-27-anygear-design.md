@@ -237,7 +237,7 @@ Hosted as described in section 5.8: Vercel for the site, the owner's VPS for ins
 
 ## 12. Milestones
 
-This is several projects in sequence. Each milestone ends with something usable and gets its own implementation plan.
+This is several projects in sequence. Each milestone ends with something usable and gets its own implementation plan. On 2026-11-27 the owner chose to start the desktop app (the device list part of milestone 2) before milestone 1.
 
 | # | Milestone | Done when |
 |---|---|---|
