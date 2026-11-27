@@ -329,6 +329,61 @@ mod tests {
         assert!(dev.transport().finished());
     }
 
+    /// Mirrors the owner's real Superlight on 2026-11-27: HID++ 4.2, unified battery at
+    /// index 6 (91%), onboard profiles at 7 (on), report rate at 9 (1 ms), DPI at 10 (800,
+    /// 100 to 25600 in steps of 50).
+    #[test]
+    fn reads_the_real_superlight_layout() {
+        let mock = MockTransport::new(vec![
+            root(1, UNIFIED_BATTERY, 6),
+            (req(1, 6, 1, &[]), vec![rep(1, 6, 1, &[91, 8, 0, 0])]),
+            root(1, ONBOARD_PROFILES, 7),
+            (req(1, 7, 2, &[]), vec![rep(1, 7, 2, &[ONBOARD_MODE])]),
+            root(1, ADJUSTABLE_DPI, 10),
+            (
+                req(1, 10, 1, &[0, 0, 0]),
+                vec![rep(
+                    1,
+                    10,
+                    1,
+                    &[0, 0x00, 0x64, 0xe0, 0x32, 0x64, 0x00, 0, 0],
+                )],
+            ),
+            (
+                req(1, 10, 2, &[0]),
+                vec![rep(1, 10, 2, &[0, 0x03, 0x20, 0x03, 0x20])],
+            ),
+            root(1, REPORT_RATE, 9),
+            (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
+            (req(1, 9, 1, &[]), vec![rep(1, 9, 1, &[1])]),
+        ]);
+        let caps = read_all(&mut Hidpp::new(mock, 1)).unwrap();
+        assert_eq!(
+            caps[0],
+            CapabilityState::Battery {
+                percent: Some(91),
+                charging: false
+            }
+        );
+        assert!(matches!(
+            &caps[1],
+            CapabilityState::Dpi {
+                value: 800,
+                changeable: false,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &caps[2],
+            CapabilityState::PollingRate {
+                hz: 1000,
+                changeable: false,
+                ..
+            }
+        ));
+        assert_eq!(caps[3], CapabilityState::OnboardMemory { enabled: true });
+    }
+
     #[test]
     fn onboard_memory_locks_dpi_and_rate() {
         let mock = MockTransport::new(superlight_reads(ONBOARD_MODE));

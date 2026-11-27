@@ -140,3 +140,47 @@ impl Transport for MockTransport {
         Ok(self.pending.lock().unwrap().pop_front())
     }
 }
+
+/// Wraps a transport and remembers every report sent and received, in order. Used to record
+/// real devices so tests can replay exactly what the hardware sends.
+pub struct RecordingTransport<T: Transport> {
+    inner: T,
+    pub log: Mutex<Vec<(bool, Vec<u8>)>>,
+}
+
+impl<T: Transport> RecordingTransport<T> {
+    pub fn new(inner: T) -> Self {
+        Self {
+            inner,
+            log: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The recording as scripted exchanges: each write with the reports that followed it.
+    pub fn exchanges(&self) -> Vec<Exchange> {
+        let mut out: Vec<Exchange> = Vec::new();
+        for (sent, report) in self.log.lock().unwrap().iter() {
+            if *sent {
+                out.push((report.clone(), Vec::new()));
+            } else if let Some(last) = out.last_mut() {
+                last.1.push(report.clone());
+            }
+        }
+        out
+    }
+}
+
+impl<T: Transport> Transport for RecordingTransport<T> {
+    fn write(&self, report: &[u8]) -> io::Result<()> {
+        self.log.lock().unwrap().push((true, report.to_vec()));
+        self.inner.write(report)
+    }
+
+    fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+        let report = self.inner.read(timeout)?;
+        if let Some(r) = &report {
+            self.log.lock().unwrap().push((false, r.clone()));
+        }
+        Ok(report)
+    }
+}

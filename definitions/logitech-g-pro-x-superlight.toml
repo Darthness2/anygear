@@ -1,5 +1,7 @@
 # Logitech G Pro X Superlight (first generation), through its Lightspeed receiver.
 # The wireless ID 0x4093 was read from the owner's receiver pairing register on 2026-11-27.
+# Verified on real hardware the same day: battery, DPI, polling rate and onboard memory read
+# correctly, and DPI, polling rate and onboard memory changed and were restored.
 id = "logitech-g-pro-x-superlight"
 name = "Logitech G Pro X Superlight"
 kind = "mouse"
