@@ -1,0 +1,9 @@
+AnyGear 0.4.1 fixes updating on Windows.
+
+Fixed
+- Updating could stop with "Error opening file for writing: anygeard.exe", because AnyGear's background service was still running. The installer now stops the service before copying files, and the app no longer restarts it while an update is in progress.
+- Uninstalling now stops the background service first, so its file is removed too.
+
+If an update ever shows that error again, choose Retry: the installer will close the service and continue.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

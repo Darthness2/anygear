@@ -8,6 +8,7 @@ use anygear_ipc::{
     METHOD_SERVICE_STATUS,
 };
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Device errors from the service are already written for people; pass them through as-is.
 fn message(e: ClientError) -> String {
@@ -17,8 +18,16 @@ fn message(e: ClientError) -> String {
     }
 }
 
+/// Set once an update starts. From then on the app must not start the service again: the
+/// installer needs to replace its program file, and the app's regular refreshes would otherwise
+/// restart it within a couple of seconds (the cause of "Error opening file for writing").
+static UPDATING: AtomicBool = AtomicBool::new(false);
+
 /// Connects to the current user's service, starting it if it isn't running.
 async fn client() -> Result<Client, String> {
+    if UPDATING.load(Ordering::SeqCst) {
+        return Err("AnyGear is updating.".into());
+    }
     let endpoint = Endpoint::default_for_user()
         .map_err(|e| format!("Could not work out where the AnyGear service listens: {e}"))?;
     connect_or_start(&endpoint, find_daemon())
@@ -94,17 +103,30 @@ async fn audio_set(id: String, value: AudioValue) -> Result<Vec<AudioDevice>, St
 }
 
 /// Stops the background service before an update, so the installer can replace its program
-/// file. If the service isn't running there's nothing to stop. The app starts it again after it
-/// restarts.
+/// file, and keeps it stopped until the app restarts.
 #[tauri::command]
 async fn prepare_update() -> Result<(), String> {
+    UPDATING.store(true, Ordering::SeqCst);
     let endpoint = Endpoint::default_for_user().map_err(|e| e.to_string())?;
     if let Ok(mut client) = Client::connect(&endpoint).await {
         let _: Result<bool, _> = client.call(METHOD_SERVICE_SHUTDOWN, Value::Null).await;
-        // Give it a moment to exit and release its file.
-        tokio_sleep(std::time::Duration::from_millis(600)).await;
     }
+    // Wait until nothing answers any more (the process has exited), for up to five seconds.
+    for _ in 0..50 {
+        if Client::connect(&endpoint).await.is_err() {
+            break;
+        }
+        tokio_sleep(std::time::Duration::from_millis(100)).await;
+    }
+    // A little longer for Windows to release the file.
+    tokio_sleep(std::time::Duration::from_millis(400)).await;
     Ok(())
+}
+
+/// Lets the app use the service again if an update failed or was cancelled.
+#[tauri::command]
+fn cancel_update() {
+    UPDATING.store(false, Ordering::SeqCst);
 }
 
 async fn tokio_sleep(d: std::time::Duration) {
@@ -122,6 +144,7 @@ pub fn run() {
             device_controls,
             device_set,
             prepare_update,
+            cancel_update,
             audio_list,
             audio_set
         ])

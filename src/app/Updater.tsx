@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { errorText, inTauri, prepareUpdate, useMock } from "./backend.ts";
+import { cancelUpdate, errorText, inTauri, prepareUpdate, useMock } from "./backend.ts";
 
 /** Check again this often while the app is open. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -91,6 +91,8 @@ export function Updater({ version }: { version: string | null }) {
       setState({ step: "restarting", version: v });
       await restart();
     } catch (error) {
+      // The app keeps working: let it start the service again.
+      await cancelUpdate().catch(() => {});
       setState({ step: "error", message: errorText(error) });
     }
   };

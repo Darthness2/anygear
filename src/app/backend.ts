@@ -54,3 +54,9 @@ export async function audioSet(id: string, value: AudioValue): Promise<AudioDevi
   if (useMock) return mockAudioSet(id, value);
   return invoke<AudioDevice[]>("audio_set", { id, value });
 }
+
+/** After a failed update, lets the app start the service again. */
+export async function cancelUpdate(): Promise<void> {
+  if (useMock) return;
+  await invoke("cancel_update");
+}
