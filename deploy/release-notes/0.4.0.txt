@@ -1,0 +1,16 @@
+AnyGear 0.4.0 adds audio devices and keeps sleeping mice editable.
+
+New
+- Audio for every brand: headphones, IEMs, DACs, speakers, monitors and microphones. See each device's format, change its volume, mute it, adjust balance, and make it the default, with Undo.
+- Sound output and Microphones sections in the sidebar, with the default device marked.
+- Volume and balance follow the slider as you drag, so you hear the change straight away.
+
+Improved
+- A wireless mouse that falls asleep (for example while you type) keeps its settings on screen. You can still change them: AnyGear applies the change as soon as the mouse wakes up.
+- Devices that Windows names generically, like "Microphone", now show their real hardware name.
+
+Good to know
+- Audio controls work on Windows and Linux (PulseAudio or PipeWire). macOS support is coming.
+- If you're on 0.3.0, AnyGear offers this update inside the app. On 0.2.0 or earlier, install it by hand once.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
