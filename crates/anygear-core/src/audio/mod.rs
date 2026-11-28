@@ -43,6 +43,16 @@ pub struct AudioDevice {
     /// Sound is passing through it right now (something is playing or recording).
     #[serde(default)]
     pub active: bool,
+    /// The physical device this endpoint belongs to. A headset's output and microphone share it.
+    #[serde(default)]
+    pub container: Option<String>,
+}
+
+/// A live level reading for one endpoint.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AudioLevel {
+    pub id: String,
+    pub peak: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +70,11 @@ pub enum AudioValue {
 pub trait Audio: Send + Sync {
     fn list(&self) -> Result<Vec<AudioDevice>, String>;
     fn set(&self, id: &str, value: AudioValue) -> Result<(), String>;
+    /// How loud the sound through each active endpoint is right now, 0.0 to 1.0. Cheap enough to
+    /// call many times a second.
+    fn levels(&self) -> Result<Vec<AudioLevel>, String> {
+        Ok(Vec::new())
+    }
     /// The formats this device can run at, lowest first.
     fn formats(&self, _id: &str) -> Result<Vec<AudioFormat>, String> {
         Err("Changing sound quality isn't available on this system yet.".into())
@@ -254,6 +269,7 @@ mod tests {
             balance: Some(0),
             format: None,
             active: false,
+            container: None,
         };
         let audio = MockAudio(std::sync::Mutex::new(vec![
             dev("a", Direction::Output, true),

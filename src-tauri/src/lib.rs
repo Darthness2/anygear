@@ -2,7 +2,7 @@
 
 mod tray;
 
-use anygear_core::audio::{AudioDevice, AudioFormat, AudioValue};
+use anygear_core::audio::{AudioDevice, AudioFormat, AudioLevel, AudioValue};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
     connect_or_start, find_daemon, Client, ClientError, Endpoint, ServiceStatus,
@@ -105,6 +105,15 @@ async fn audio_set(id: String, value: AudioValue) -> Result<Vec<AudioDevice>, St
 }
 
 #[tauri::command]
+async fn audio_levels() -> Result<Vec<AudioLevel>, String> {
+    client()
+        .await?
+        .call("audio.levels", Value::Null)
+        .await
+        .map_err(message)
+}
+
+#[tauri::command]
 async fn audio_formats(id: String) -> Result<Vec<AudioFormat>, String> {
     client()
         .await?
@@ -149,6 +158,17 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        // Remember the window's size and place. Whether it is visible is decided at start-up
+        // (hidden when started at sign-in), so that part is not restored.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--minimized"]),
@@ -172,6 +192,7 @@ pub fn run() {
             audio_list,
             audio_set,
             audio_formats,
+            audio_levels,
             tray::set_close_to_tray,
             tray::update_tray_outputs
         ])

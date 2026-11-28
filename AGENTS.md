@@ -18,7 +18,7 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | Path | What it is |
 | --- | --- |
 | `crates/anygear-core` | Device model, discovery, `transport` (hidapi + scripted mock), `hidpp` + `logitech` (HID++ 2.0 family), `definitions` (bundled TOML gate), `controls` |
-| `crates/anygear-core/src/audio/` | Audio devices through the OS audio system: Windows Core Audio (`windows.rs`, including the undocumented IPolicyConfig for default devices), Linux `pactl` (`linux.rs`); macOS not yet. Methods `audio.list`, `audio.set`. These change OS settings, not hardware, so they need no definition. |
+| `crates/anygear-core/src/audio/` | Audio devices through the OS audio system: Windows Core Audio (`windows.rs`, including the undocumented IPolicyConfig for default devices), Linux `pactl` (`linux.rs`); macOS not yet. Methods `audio.list`, `audio.set`, `audio.formats`, `audio.levels` (live peaks, cheap enough for the app to poll about 12 times a second while an audio page is open). Each endpoint carries a `container` id; the app shows a device's output and microphone on one page when they share it. Container ids are stable per device, so treat them like serial numbers: local only, never in device reports. These change OS settings, not hardware, so they need no definition. |
 | `crates/anygear-core/src/remembering.rs` | Keeps sleeping wireless devices editable: last known settings plus queued changes applied on wake |
 | `definitions/` | Device definition files; every file must be listed in `BUNDLED` in `definitions.rs` |
 | `crates/anygear-ipc` | JSON-RPC 2.0 messages, the per-user endpoint, the client |
@@ -26,7 +26,7 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
 | `DESIGN.md` | The design language for the website and the desktop app |
 | `src/styles/` | Shared design tokens and base components; never hard-code colours or sizes |
-| `src-tauri/` | The Tauri 2 desktop shell (`anygear-app`): frameless window (own title bar), tray icon with Sound output menu and close-to-tray (`tray.rs`), start at sign-in (autostart plugin, launches with `--minimized`), updater |
+| `src-tauri/` | The Tauri 2 desktop shell (`anygear-app`): frameless window (own title bar), tray icon with Sound output menu and close-to-tray (`tray.rs`), start at sign-in (autostart plugin, launches with `--minimized`), updater, window size and place remembered (window-state plugin, visibility excluded) |
 | `src/app/` | The desktop app UI, built by `vite.app.config.ts` into `dist-app/` (never shipped with the website) |
 | `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/styles/` |
 | `tests/` | Website tests, `node --test` |

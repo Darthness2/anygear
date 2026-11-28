@@ -79,3 +79,31 @@ export function visibility(key: string, inUse: boolean, prefs: { pinned: string[
 
 /** Audio that played or recorded this recently still counts as in use, so it doesn't flicker away between songs. */
 export const RECENT_MS = 10 * 60 * 1000;
+
+/** One entry in the app for audio: a single endpoint, or a device that both plays and records. */
+export interface AudioUnit {
+  key: string;
+  /** Outputs first, then inputs. */
+  endpoints: AudioDevice[];
+}
+
+/**
+ * Groups endpoints that belong to the same physical device when it has both an output and an
+ * input (a headset, IEMs on a DAC with a mic), so one page controls both. Devices with several
+ * outputs and no input (two monitors on one graphics card) stay separate.
+ */
+export function audioUnits(list: AudioDevice[]): AudioUnit[] {
+  const byContainer = new Map<string, AudioDevice[]>();
+  for (const a of list) if (a.container) byContainer.set(a.container, [...(byContainer.get(a.container) ?? []), a]);
+  const merged = new Set<string>();
+  const units: AudioUnit[] = [];
+  for (const [container, members] of byContainer) {
+    if (members.some((m) => m.direction === "output") && members.some((m) => m.direction === "input")) {
+      members.forEach((m) => merged.add(m.id));
+      const endpoints = [...members].sort((a, b) => Number(a.direction === "input") - Number(b.direction === "input"));
+      units.push({ key: `audio:dev:${container}`, endpoints });
+    }
+  }
+  for (const a of list) if (!merged.has(a.id)) units.push({ key: `audio:${a.id}`, endpoints: [a] });
+  return units;
+}

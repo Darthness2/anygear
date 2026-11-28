@@ -1,6 +1,6 @@
-import { Check, Volume2, VolumeX } from "lucide-react";
+import { Check, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { audioFormats, audioSet, errorText } from "./backend.ts";
+import { audioFormats, audioLevels, audioSet, errorText } from "./backend.ts";
 import { Card, Readout, Ruler } from "./cards.tsx";
 import { audioIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -131,33 +131,49 @@ function QualityCard({ device, onPick }: { device: AudioDevice; onPick: (f: Audi
   );
 }
 
-export function AudioPage({
+/** A live level meter: how loud the sound passing through the endpoint is right now. */
+function LevelMeter({ peak, muted }: { peak: number; muted: boolean }) {
+  // Peaks are 0..1 amplitude; a square-root curve reads closer to how loud it sounds.
+  const width = Math.min(100, Math.sqrt(Math.max(0, peak)) * 100);
+  return (
+    <div className="level" data-muted={muted || undefined} aria-hidden="true">
+      <span style={{ transform: `scaleX(${width / 100})` }} />
+    </div>
+  );
+}
+
+type Notify = (t: Omit<ToastMessage, "id">) => void;
+
+/** Volume, sound quality, balance and default for one endpoint (an output or a microphone). */
+function EndpointSection({
   device,
   devices,
   onDevices,
-  show,
+  notify,
+  peak,
+  titled,
 }: {
   device: AudioDevice;
   devices: AudioDevice[];
   onDevices: (d: AudioDevice[]) => void;
-  show: ShowControls;
+  notify: Notify;
+  peak: number;
+  /** Show a section heading (when one page holds both an output and a microphone). */
+  titled: boolean;
 }) {
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-  const toastId = useRef(0);
-  const closeToast = useCallback(() => setToast(null), []);
-  const { label, hardware } = splitAudioName(device.name);
   const output = device.direction === "output";
+  const { label } = splitAudioName(device.name);
 
   const send = useCallback(
     async (value: AudioValue, done?: string, undo?: () => void) => {
       try {
         onDevices(await audioSet(device.id, value));
-        if (done) setToast({ id: ++toastId.current, tone: "ok", text: done, undo });
+        if (done) notify({ tone: "ok", text: done, undo });
       } catch (error) {
-        setToast({ id: ++toastId.current, tone: "fail", text: errorText(error) });
+        notify({ tone: "fail", text: errorText(error) });
       }
     },
-    [device.id, onDevices],
+    [device.id, onDevices, notify],
   );
 
   // Volume and balance follow the slider live, so people hear the change as they drag.
@@ -187,7 +203,7 @@ export function AudioPage({
         (() =>
           void audioSet(previousDefault.id, { kind: "make_default" })
             .then(onDevices)
-            .catch((e) => setToast({ id: ++toastId.current, tone: "fail", text: errorText(e) }))),
+            .catch((e) => notify({ tone: "fail", text: errorText(e) }))),
     );
 
   const setQuality = (f: AudioFormat) => {
@@ -200,43 +216,29 @@ export function AudioPage({
   };
 
   const balanceText = balance === 0 ? "Centre" : balance < 0 ? `${-balance}% left` : `${balance}% right`;
+  const defaultControl = device.is_default ? (
+    <span className="badge">
+      <Check size={13} aria-hidden="true" />
+      Default {output ? "output" : "microphone"}
+    </span>
+  ) : (
+    <button type="button" className="btn btn-secondary btn-small" onClick={makeDefault}>
+      Make default {output ? "output" : "microphone"}
+    </button>
+  );
 
   return (
-    <div className="device-page">
-      <header className="device-head">
-        <span className="head-icon">
-          <DeviceIcon kind={audioIcon(device)} size={26} />
-        </span>
-        <div className="head-text">
-          <h1>{label}</h1>
-          <p className="device-meta">
-            <span className="head-status">
-              <span className="status-dot" data-state={device.muted ? undefined : "ok"} />
-              {device.muted ? "Muted" : "Connected"}
-            </span>
-            <span className="meta-sep" aria-hidden="true" />
-            <span>{audioKindLabel(device)}</span>
-            {hardware && (
-              <>
-                <span className="meta-sep" aria-hidden="true" />
-                <span>{hardware}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="head-side">
-          <ShowButtons show={show} />
-          {device.is_default ? (
-            <span className="badge">
-              <Check size={13} aria-hidden="true" />
-              Default {output ? "output" : "microphone"}
-            </span>
-          ) : (
-            <button type="button" className="btn btn-primary btn-small" onClick={makeDefault}>
-              Make default
-            </button>
-          )}
-        </div>
+    <section className="endpoint" aria-label={output ? "Sound output" : "Microphone"}>
+      <header className="endpoint-head">
+        {titled ? (
+          <h2>
+            {output ? <Volume2 size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+            {output ? "Sound output" : "Microphone"}
+          </h2>
+        ) : (
+          <span />
+        )}
+        {defaultControl}
       </header>
 
       <div className="cards">
@@ -251,7 +253,9 @@ export function AudioPage({
                 title={device.muted ? "Unmute" : "Mute"}
                 onClick={() => void send({ kind: "muted", value: !device.muted })}
               >
-                {device.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                <span key={String(device.muted)} className="icon-pop">
+                  {device.muted ? (output ? <VolumeX size={20} /> : <MicOff size={20} />) : output ? <Volume2 size={20} /> : <Mic size={20} />}
+                </span>
               </button>
               <Readout value={volume} unit="%" muted={device.muted} />
             </div>
@@ -289,9 +293,15 @@ export function AudioPage({
                 sendVolume(volume, true);
               }}
             />
-            <Ruler />
+            <LevelMeter peak={peak} muted={device.muted} />
           </div>
-          {device.muted && <p className="card-hint">Muted. Press the speaker button to turn {output ? "sound" : "the microphone"} back on.</p>}
+          <p className="card-hint">
+            {device.muted
+              ? `Muted. Press the ${output ? "speaker" : "microphone"} button to turn it back on.`
+              : output
+                ? "The bar under the slider shows what’s playing right now."
+                : "Speak and the bar under the slider moves when an app is listening."}
+          </p>
         </Card>
 
         <QualityCard device={device} onPick={setQuality} />
@@ -340,6 +350,104 @@ export function AudioPage({
           </Card>
         )}
       </div>
+    </section>
+  );
+}
+
+/** How often the level meters update while an audio page is open. */
+const LEVELS_EVERY_MS = 80;
+
+/** One audio device: a single endpoint, or a headset's output and microphone together. */
+export function AudioPage({
+  endpoints,
+  devices,
+  onDevices,
+  show,
+}: {
+  endpoints: AudioDevice[];
+  devices: AudioDevice[];
+  onDevices: (d: AudioDevice[]) => void;
+  show: ShowControls;
+}) {
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastId = useRef(0);
+  const closeToast = useCallback(() => setToast(null), []);
+  const notify = useCallback<Notify>((t) => setToast({ ...t, id: ++toastId.current }), []);
+  const primary = endpoints[0];
+  const both = endpoints.some((e) => e.direction === "output") && endpoints.some((e) => e.direction === "input");
+  const { label, hardware } = splitAudioName(primary.name);
+
+  // Live levels for this page's endpoints, only while it's open and visible.
+  const [peaks, setPeaks] = useState<Record<string, number>>({});
+  const ids = endpoints.map((e) => e.id).join("|");
+  useEffect(() => {
+    let stopped = false;
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        const all = await audioLevels();
+        if (stopped) return;
+        const latest = new Map(all.map((l) => [l.id, l.peak]));
+        // Rise at once, fall away gently, like a real meter.
+        setPeaks((prev) =>
+          Object.fromEntries(ids.split("|").map((id) => [id, Math.max(latest.get(id) ?? 0, (prev[id] ?? 0) * 0.72)])),
+        );
+      } catch {
+        // Levels are a nicety; ignore failures.
+      } finally {
+        busy = false;
+      }
+    };
+    const timer = window.setInterval(() => void tick(), LEVELS_EVERY_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [ids]);
+
+  const muted = endpoints.every((e) => e.muted);
+
+  return (
+    <div className="device-page">
+      <header className="device-head">
+        <span className="head-icon">
+          <DeviceIcon kind={both ? "headphones" : audioIcon(primary)} size={26} />
+        </span>
+        <div className="head-text">
+          <h1>{label}</h1>
+          <p className="device-meta">
+            <span className="head-status">
+              <span className="status-dot" data-state={muted ? undefined : "ok"} />
+              {muted ? "Muted" : "Connected"}
+            </span>
+            <span className="meta-sep" aria-hidden="true" />
+            <span>{both ? "Sound output and microphone" : audioKindLabel(primary)}</span>
+            {hardware && (
+              <>
+                <span className="meta-sep" aria-hidden="true" />
+                <span>{hardware}</span>
+              </>
+            )}
+          </p>
+        </div>
+        <div className="head-side">
+          <ShowButtons show={show} />
+        </div>
+      </header>
+
+      {endpoints.map((e) => (
+        <EndpointSection
+          key={e.id}
+          device={e}
+          devices={devices}
+          onDevices={onDevices}
+          notify={notify}
+          peak={peaks[e.id] ?? 0}
+          titled={both}
+        />
+      ))}
 
       <Toast toast={toast} onClose={closeToast} />
     </div>

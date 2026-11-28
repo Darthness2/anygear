@@ -4,7 +4,8 @@ import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, s
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { Eye, EyeOff } from "lucide-react";
-import { GROUPS, RECENT_MS, audioGroup, audioIcon, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
+import { installSegmentedThumbs } from "./motion.ts";
+import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
@@ -24,6 +25,10 @@ import {
 
 /** The service has no change notifications yet, so lists are refreshed on a timer. */
 const REFRESH_MS = 2000;
+/** Devices found this soon after the first list are what was already plugged in, not new. */
+const SETTLE_MS = 3000;
+/** How long a newly plugged-in device stays highlighted. */
+const FRESH_MS = 2500;
 
 type Load = { state: "loading" } | { state: "ready"; devices: Device[] } | { state: "error"; message: string };
 
@@ -66,6 +71,10 @@ export function App() {
   /** When each audio device last had sound passing through it. */
   const lastActive = useRef(new Map<string, number>());
   const searchRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
+  /** When each device was first seen, and when the first list arrived. */
+  const firstSeen = useRef(new Map<string, number>());
+  const readyAt = useRef<number | null>(null);
 
   const updatePrefs = useCallback((p: Prefs) => {
     setPrefs(p);
@@ -73,6 +82,12 @@ export function App() {
   }, []);
 
   useEffect(() => applyTheme(prefs.theme), [prefs.theme]);
+  useEffect(() => installSegmentedThumbs(document.body), []);
+  // Each page starts at its top.
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise from scrollTo, and React rejects that.
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [selected]);
   useEffect(() => {
     if (!inTauri) return;
     void import("@tauri-apps/api/core").then(({ invoke }) =>
@@ -138,6 +153,18 @@ export function App() {
 
   const now = Date.now();
   for (const a of audio) if (a.active) lastActive.current.set(audioKey(a), now);
+  const units = audioUnits(audio);
+  if (load.state === "ready" && readyAt.current === null) readyAt.current = now;
+  for (const k of [...devices.map(deviceKey), ...units.map((u) => u.key)]) {
+    if (!firstSeen.current.has(k)) firstSeen.current.set(k, now);
+  }
+  const fresh = (key: string) => {
+    const seen = firstSeen.current.get(key) ?? 0;
+    return readyAt.current !== null && seen - readyAt.current > SETTLE_MS && now - seen < FRESH_MS;
+  };
+  /** Any endpoint is the default, or is (or recently was) playing or recording. */
+  const unitInUse = (u: AudioUnit) =>
+    u.endpoints.some((e) => e.is_default || e.active || now - (lastActive.current.get(audioKey(e)) ?? 0) < RECENT_MS);
   const searching = query.trim() !== "";
   let hiddenCount = 0;
 
@@ -175,23 +202,27 @@ export function App() {
         meta: hidMeta(c),
         quiet: c === null,
         sleeping,
+        fresh: fresh(deviceKey(d)),
       };
       const placed = place(item, !!c);
       if (placed && matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(placed);
     }
-    for (const a of audio) {
+    for (const u of units) {
+      const a = u.endpoints[0];
+      const both = u.endpoints.length > 1;
       const { label, hardware } = splitAudioName(a.name);
       const item: SidebarItem = {
-        key: audioKey(a),
+        key: u.key,
         name: label,
-        sub: hardware ?? audioKindLabel(a),
-        icon: audioIcon(a),
+        sub: both ? `${hardware ?? audioKindLabel(a)}, with microphone` : hardware ?? audioKindLabel(a),
+        icon: both ? "headphones" : audioIcon(a),
         meta: a.muted ? "Muted" : `${a.volume}%`,
-        tags: a.is_default ? ["Default"] : undefined,
+        tags: u.endpoints.some((e) => e.is_default) ? ["Default"] : undefined,
+        live: u.endpoints.some((e) => e.active && !e.muted),
+        fresh: fresh(u.key),
       };
-      const recent = now - (lastActive.current.get(item.key) ?? 0) < RECENT_MS;
-      const placed = place(item, a.is_default || a.active || recent);
-      if (placed && matches(query, label, hardware, audioKindLabel(a))) items[audioGroup(a)].push(placed);
+      const placed = place(item, unitInUse(u));
+      if (placed && matches(query, label, hardware, audioKindLabel(a), both ? "microphone" : null)) items[audioGroup(a)].push(placed);
     }
     for (const list of Object.values(items)) {
       // Configurable first, then the default audio device, then by name.
@@ -203,7 +234,7 @@ export function App() {
     return GROUPS.map((g) => ({ ...g, items: items[g.id] }));
   })();
 
-  const currentAudio = selected.startsWith("audio:") ? audio.find((a) => audioKey(a) === selected) ?? null : null;
+  const currentAudio = selected.startsWith("audio:") ? units.find((u) => u.key === selected) ?? null : null;
   const currentDevice = devices.find((d) => deviceKey(d) === selected) ?? null;
   // A device that was unplugged while open falls back to the overview.
   const page = selected === "settings" ? "settings" : currentAudio ? "audio" : currentDevice ? "device" : "overview";
@@ -218,8 +249,8 @@ export function App() {
   const stateOf = (key: string): Visibility => {
     if (prefs.hidden.includes(key)) return "hidden";
     if (prefs.pinned.includes(key)) return "shown";
-    const a = audio.find((x) => audioKey(x) === key);
-    const inUse = a ? a.is_default || a.active || now - (lastActive.current.get(key) ?? 0) < RECENT_MS : !!known[key];
+    const u = units.find((x) => x.key === key);
+    const inUse = u ? unitInUse(u) : !!known[key];
     return inUse ? "shown" : "unused";
   };
   const without = (list: string[], key: string) => list.filter((k) => k !== key);
@@ -252,7 +283,7 @@ export function App() {
     });
 
   const muteFromTile = (key: string) => {
-    const a = audio.find((x) => audioKey(x) === key);
+    const a = units.find((x) => x.key === key)?.endpoints[0];
     if (a) void audioSet(a.id, { kind: "muted", value: !a.muted }).then(setAudio).catch(() => {});
   };
 
@@ -302,7 +333,7 @@ export function App() {
           extra={hiddenToggle}
         />
 
-        <main className="content">
+        <main className="content" ref={contentRef}>
           {load.state === "loading" && <p className="quiet">Looking for devices…</p>}
 
           {load.state === "error" && (
@@ -320,17 +351,17 @@ export function App() {
               groups={groups}
               onOpen={open}
               onMute={muteFromTile}
-              muted={(k) => audio.find((a) => audioKey(a) === k)?.muted ?? null}
+              muted={(k) => units.find((u) => u.key === k)?.endpoints[0].muted ?? null}
             />
           )}
           {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}
           {page === "audio" && currentAudio && (
             <AudioPage
-              key={audioKey(currentAudio)}
-              device={currentAudio}
+              key={currentAudio.key}
+              endpoints={currentAudio.endpoints}
               devices={audio}
               onDevices={setAudio}
-              show={showControls(audioKey(currentAudio))}
+              show={showControls(currentAudio.key)}
             />
           )}
           {page === "device" && currentDevice && (

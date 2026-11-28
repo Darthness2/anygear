@@ -4,7 +4,9 @@
 use std::ffi::c_void;
 
 use windows::core::{GUID, PCWSTR, PWSTR};
-use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
+use windows::Win32::Devices::FunctionDiscovery::{
+    PKEY_Device_ContainerId, PKEY_Device_FriendlyName,
+};
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
@@ -15,7 +17,7 @@ use windows::Win32::Media::Audio::{
 };
 use windows::Win32::Media::KernelStreaming::KSDATAFORMAT_SUBTYPE_PCM;
 use windows::Win32::System::Com::StructuredStorage::{
-    PropVariantClear, PropVariantToStringAlloc, PropVariantToUInt32, PROPVARIANT,
+    PropVariantClear, PropVariantToGUID, PropVariantToStringAlloc, PropVariantToUInt32, PROPVARIANT,
 };
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
@@ -23,14 +25,16 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Variant::VT_BLOB;
 
 use super::{
-    balance_from, channels_for, parse_wave_format, Audio, AudioDevice, AudioFormat, AudioValue,
-    Direction,
+    balance_from, channels_for, parse_wave_format, Audio, AudioDevice, AudioFormat, AudioLevel,
+    AudioValue, Direction,
 };
 
 /// The sample rates Windows' Sound settings offer.
 const RATES: [u32; 8] = [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000];
-/// (valid bits, container bits): 24-bit audio may sit in a 24- or a 32-bit container.
-const DEPTHS: [(u16, u16); 4] = [(16, 16), (24, 24), (24, 32), (32, 32)];
+/// (valid bits, container bits). 24-bit audio is tried in a 32-bit container first: that is how
+/// USB DACs and Windows' own format list describe it, and Windows' Settings app doesn't
+/// recognise 24-bit-in-24 as one of its options (it kept showing the old format).
+const DEPTHS: [(u16, u16); 4] = [(16, 16), (24, 32), (24, 24), (32, 32)];
 
 /// Integer PCM in the extensible form Windows stores as a device's format.
 fn pcm_format(channels: u16, rate: u32, valid: u16, container: u16) -> WAVEFORMATEXTENSIBLE {
@@ -242,6 +246,10 @@ unsafe fn describe(
             .Activate::<IAudioMeterInformation>(CLSCTX_ALL, None)
             .and_then(|m| m.GetPeakValue())
             .is_ok_and(|peak| peak > 0.0001),
+        container: with_property(device, &PKEY_Device_ContainerId, |v| {
+            PropVariantToGUID(v).ok()
+        })
+        .map(|g| format!("{g:?}")),
         volume: (level * 100.0).round().clamp(0.0, 100.0) as u8,
         muted,
         balance,
@@ -381,5 +389,32 @@ impl Audio for WindowsAudio {
             }
             Ok(out)
         }
+    }
+
+    fn levels(&self) -> Result<Vec<AudioLevel>, String> {
+        let enumerator = enumerator()?;
+        let mut out = Vec::new();
+        // SAFETY: plain Core Audio calls on interfaces released at the end of each iteration.
+        unsafe {
+            for flow in [eRender, eCapture] {
+                let collection = enumerator
+                    .EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)
+                    .map_err(err("Couldn't list audio devices"))?;
+                for i in 0..collection.GetCount().unwrap_or(0) {
+                    let Ok(device) = collection.Item(i) else {
+                        continue;
+                    };
+                    let Ok(id) = device_id(&device) else { continue };
+                    let peak = device
+                        .Activate::<IAudioMeterInformation>(CLSCTX_ALL, None)
+                        .and_then(|m| m.GetPeakValue())
+                        .unwrap_or(0.0);
+                    if peak > 0.0 {
+                        out.push(AudioLevel { id, peak });
+                    }
+                }
+            }
+        }
+        Ok(out)
     }
 }

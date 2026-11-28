@@ -8,7 +8,7 @@ const hid = (usages: [number, number][]): Device => ({
   interfaces: usages.map(([usage_page, usage], i) => ({ usage_page, usage, interface_number: i, path: `p${i}` })),
 });
 const audio = (direction: "output" | "input", form_factor: string | null): AudioDevice => ({
-  id: "x", name: "x", direction, form_factor, is_default: false, volume: 50, muted: false, balance: 0, format: null, active: false,
+  id: "x", name: "x", direction, form_factor, is_default: false, volume: 50, muted: false, balance: 0, format: null, active: false, container: null,
 });
 
 test("devices land in the group people expect", () => {
@@ -47,4 +47,21 @@ test("devices in use show; others tuck away; hand-made choices win", () => {
   assert.equal(visibility("a", false, none), "unused");
   assert.equal(visibility("a", false, { pinned: ["a"], hidden: [] }), "shown");
   assert.equal(visibility("a", true, { pinned: [], hidden: ["a"] }), "hidden", "hiding wins even when in use");
+});
+
+test("a device that plays and records becomes one entry; monitors stay apart", async () => {
+  const { audioUnits } = await import("../src/app/groups.ts");
+  const ep = (id: string, direction: "output" | "input", container: string | null): AudioDevice => ({
+    ...audio(direction, null), id, container,
+  });
+  const units = audioUnits([
+    ep("iem-in", "input", "km"), ep("iem-out", "output", "km"),
+    ep("x27", "output", "gpu"), ep("f22", "output", "gpu"),
+    ep("cam", "input", "cam"), ep("loose", "output", null),
+  ]);
+  const iem = units.find((u) => u.key === "audio:dev:km");
+  assert.deepEqual(iem?.endpoints.map((e) => e.id), ["iem-out", "iem-in"], "output first");
+  assert.ok(units.some((u) => u.key === "audio:x27") && units.some((u) => u.key === "audio:f22"));
+  assert.ok(units.some((u) => u.key === "audio:cam") && units.some((u) => u.key === "audio:loose"));
+  assert.equal(units.length, 5);
 });

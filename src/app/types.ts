@@ -79,6 +79,8 @@ export interface AudioDevice {
   format: AudioFormat | null;
   /** Sound is passing through it right now. */
   active: boolean;
+  /** The physical device it belongs to; a headset's output and microphone share it. */
+  container: string | null;
 }
 
 export interface AudioFormat {

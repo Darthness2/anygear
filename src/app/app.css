@@ -59,10 +59,54 @@ button:not(:disabled):active {
 }
 
 .device-list {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 0 var(--space-3) var(--space-3);
+}
+
+.selection-mark {
+  position: absolute;
+  top: 0;
+  left: var(--space-3);
+  right: var(--space-3);
+  height: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 280ms var(--ease),
+    height 280ms var(--ease),
+    opacity var(--dur-med) var(--ease);
+}
+
+.selection-mark[data-shown] {
+  opacity: 1;
+}
+
+.selection-mark[data-still] {
+  transition: opacity var(--dur-med) var(--ease);
+}
+
+/* The bar on the left grows in once the highlight is there. */
+.selection-mark::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--fg);
+  transform: translateY(-50%);
+  transition: height var(--dur-med) var(--ease) 80ms;
+}
+
+.selection-mark[data-shown]::before {
+  height: 60%;
 }
 
 .sidebar-heading {
@@ -96,24 +140,6 @@ button:not(:disabled):active {
     transform var(--dur-fast) var(--ease);
 }
 
-/* The selection bar grows in from the middle. */
-.device-item::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: 50%;
-  width: 2px;
-  height: 0;
-  border-radius: 2px;
-  background: var(--fg);
-  transform: translateY(-50%);
-  transition: height var(--dur-med) var(--ease);
-}
-
-.device-item[aria-current="true"]::before {
-  height: 60%;
-}
-
 .device-item .status-dot {
   margin-top: 7px;
 }
@@ -123,9 +149,10 @@ button:not(:disabled):active {
   color: var(--fg);
 }
 
-.device-item[aria-current="true"] {
-  background: var(--bg);
-  border-color: var(--line);
+/* The selection itself is drawn by .selection-mark, which slides between items. */
+.device-item[aria-current="true"],
+.device-item[aria-current="true"]:hover {
+  background: transparent;
   color: var(--fg);
 }
 
@@ -285,16 +312,20 @@ button:not(:disabled):active {
   animation: rise var(--dur-slow) var(--ease) both;
 }
 
+.cards > .card:nth-child(1) {
+  animation-delay: var(--stagger, 0ms);
+}
+
 .cards > .card:nth-child(2) {
-  animation-delay: 50ms;
+  animation-delay: calc(var(--stagger, 0ms) + 50ms);
 }
 
 .cards > .card:nth-child(3) {
-  animation-delay: 100ms;
+  animation-delay: calc(var(--stagger, 0ms) + 100ms);
 }
 
 .cards > .card:nth-child(4) {
-  animation-delay: 150ms;
+  animation-delay: calc(var(--stagger, 0ms) + 150ms);
 }
 
 @keyframes rise {
@@ -720,6 +751,8 @@ button:not(:disabled):active {
 }
 
 .segmented {
+  position: relative;
+  isolation: isolate;
   display: flex;
   padding: 3px;
   border: 1px solid var(--line);
@@ -751,6 +784,31 @@ button:not(:disabled):active {
 .segmented button[aria-checked="true"] {
   background: var(--fg);
   color: var(--bg);
+}
+
+/* With motion.ts running, one thumb slides between the options instead. */
+.segmented[data-thumb]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: var(--thumb-w);
+  border-radius: 4px;
+  background: var(--fg);
+  transform: translateX(var(--thumb-x));
+  transition:
+    transform 260ms var(--ease),
+    width 260ms var(--ease);
+}
+
+.segmented[data-still]::before {
+  transition: none;
+}
+
+.segmented[data-thumb] button[aria-checked="true"] {
+  background: transparent;
 }
 
 .segmented button:disabled:not([aria-checked="true"]),
@@ -996,11 +1054,95 @@ button:not(:disabled):active {
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
   font-size: var(--text-sm);
   pointer-events: auto;
+  position: relative;
+  overflow: hidden;
   animation: toast-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
 .toast[data-tone="fail"] {
   border-color: color-mix(in srgb, var(--fail) 50%, var(--line));
+  animation:
+    toast-in 320ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both,
+    shake 360ms ease-in-out 300ms;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+/* The mark pops in, then its check draws itself. */
+.toast-mark {
+  flex: none;
+  animation: pop 320ms cubic-bezier(0.175, 0.885, 0.32, 1.275) 60ms both;
+}
+
+.toast-mark circle {
+  fill: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.toast-mark[data-tone="fail"] circle {
+  fill: color-mix(in srgb, var(--fail) 16%, transparent);
+}
+
+.toast-mark path {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 280ms var(--ease) 220ms forwards;
+}
+
+.toast-mark[data-tone="fail"] path {
+  stroke: var(--fail);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* How long the toast stays. Linear on purpose: it is a clock. */
+.toast-timer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--fg-faint);
+  opacity: 0.6;
+  transform-origin: left;
+  animation: toast-timer linear forwards;
+}
+
+.toast[data-tone="fail"] .toast-timer {
+  background: var(--fail);
+}
+
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 @keyframes toast-in {
@@ -1286,9 +1428,41 @@ button:not(:disabled):active {
   margin-left: auto;
 }
 
+/* Groups open and close by animating their height (grid rows from 0fr to 1fr). */
+.group-body {
+  display: grid;
+  /* minmax(0, …) so long names shorten with an ellipsis instead of widening the list. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-med) var(--ease);
+}
+
+.group[data-open] .group-body {
+  grid-template-rows: 1fr;
+}
+
 .group-items {
+  min-height: 0;
+  overflow: clip;
+  /* Room for focus rings, which would otherwise be clipped. */
+  overflow-clip-margin: 4px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-med) var(--ease);
+}
+
+.group[data-open] .group-items {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--dur-med) var(--ease) 40ms,
+    transform var(--dur-med) var(--ease);
+}
+
+.group-items > :first-child {
   margin-top: var(--space-1);
-  animation: rise var(--dur-med) var(--ease) both;
 }
 
 .device-item {
@@ -1442,6 +1616,10 @@ button:not(:disabled):active {
   transform: translateY(-1px);
 }
 
+.tile {
+  animation-delay: calc(min(var(--i, 0), 12) * 25ms);
+}
+
 .tile-main {
   display: flex;
   flex: 1;
@@ -1560,6 +1738,70 @@ button:not(:disabled):active {
   color: var(--warn);
 }
 
+/* Icons that swap (mute, unmute) pop in rather than blink. */
+.icon-pop {
+  display: grid;
+  place-items: center;
+  animation: pop 240ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+
+/* Output and microphone of one device, each in its own section. */
+.endpoint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.endpoint ~ .endpoint {
+  --stagger: 120ms;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+  animation-delay: 80ms;
+}
+
+.endpoint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 30px;
+}
+
+.endpoint-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.endpoint-head h2 svg {
+  color: var(--fg-muted);
+}
+
+/* Live level under the volume slider. Linear: it follows a signal, it doesn't travel. */
+.level {
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+}
+
+.level span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 90ms linear;
+}
+
+.level[data-muted] span {
+  background: var(--fg-faint);
+}
+
 .quality-grid {
   display: flex;
   flex-direction: column;
@@ -1667,4 +1909,54 @@ button:not(:disabled):active {
 
 .icon-button[aria-pressed="true"] {
   color: var(--fg);
+}
+
+/* ---------- Live and fresh ---------- */
+
+.device-icon,
+.tile-icon {
+  position: relative;
+}
+
+/* Sound is passing through it: a status dot with its live halo (DESIGN.md), popping in once. */
+.device-icon[data-live]::after,
+.tile-icon[data-live]::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--bg-raised);
+  border-radius: var(--radius-full);
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent);
+  animation: pop 240ms cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+}
+
+/* Just plugged in: slides in and glows once. */
+.device-item[data-fresh],
+.tile[data-fresh] {
+  animation: arrive 1.8s var(--ease) both;
+}
+
+@keyframes arrive {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+    box-shadow: 0 0 0 1px var(--fg-muted);
+  }
+  18% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    box-shadow: 0 0 0 1px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-timer {
+    display: none;
+  }
 }

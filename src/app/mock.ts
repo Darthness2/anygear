@@ -105,11 +105,11 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
 
 /** The owner's real audio devices on 2026-11-28, for checking the audio screens. */
 let audio: AudioDevice[] = [
-  { id: "out-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "output", form_factor: "speakers", is_default: true, volume: 9, muted: false, balance: 0, format: { sample_rate: 384000, bits: 32, channels: 2 }, active: true },
-  { id: "out-x27", name: "X27U X2 (NVIDIA High Definition Audio)", direction: "output", form_factor: "display", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false },
-  { id: "out-spdif", name: "Realtek Digital Output (Realtek(R) Audio)", direction: "output", form_factor: "spdif", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false },
-  { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 }, active: false },
-  { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 }, active: false },
+  { id: "out-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "output", form_factor: "speakers", is_default: true, volume: 9, muted: false, balance: 0, format: { sample_rate: 384000, bits: 32, channels: 2 }, active: true, container: "km-hifi" },
+  { id: "out-x27", name: "X27U X2 (NVIDIA High Definition Audio)", direction: "output", form_factor: "display", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false, container: "out-x27" },
+  { id: "out-spdif", name: "Realtek Digital Output (Realtek(R) Audio)", direction: "output", form_factor: "spdif", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false, container: "out-spdif" },
+  { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 }, active: false, container: "km-hifi" },
+  { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 }, active: false, container: "in-cam" },
 ];
 
 export function mockAudioList(): AudioDevice[] {
@@ -137,4 +137,10 @@ export function mockAudioFormats(id: string): AudioFormat[] {
   const out: AudioFormat[] = [];
   for (const bits of [16, 24, 32]) for (const sample_rate of [44100, 48000, 96000, 192000, 384000]) out.push({ sample_rate, bits, channels });
   return out;
+}
+
+/** A slowly varying fake level for the active endpoints, so meters can be seen moving. */
+export function mockAudioLevels(): { id: string; peak: number }[] {
+  const t = performance.now() / 1000;
+  return audio.filter((d) => d.active && !d.muted).map((d) => ({ id: d.id, peak: 0.25 + 0.2 * Math.sin(t * 3.1) * Math.sin(t * 1.7) }));
 }

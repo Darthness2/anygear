@@ -15,6 +15,8 @@ export function Overview({
   muted: (key: string) => boolean | null;
 }) {
   const shown = groups.filter((g) => g.items.length > 0);
+  // Tiles arrive one after another, quickly, across all groups.
+  let order = 0;
   return (
     <div className="overview">
       <header className="page-head">
@@ -29,9 +31,15 @@ export function Overview({
             {g.items.map((it) => {
               const isMuted = muted(it.key);
               return (
-                <div key={it.key} className="tile" data-quiet={it.quiet || undefined}>
+                <div
+                  key={it.key}
+                  className="tile"
+                  data-quiet={it.quiet || undefined}
+                  data-fresh={it.fresh || undefined}
+                  style={{ "--i": order++ } as React.CSSProperties}
+                >
                   <button type="button" className="tile-main" onClick={() => onOpen(it.key)}>
-                    <span className="tile-icon" data-sleeping={it.sleeping || undefined}>
+                    <span className="tile-icon" data-sleeping={it.sleeping || undefined} data-live={it.live || undefined}>
                       <DeviceIcon kind={it.icon} size={20} />
                     </span>
                     <span className="tile-text">
@@ -49,7 +57,9 @@ export function Overview({
                       title={isMuted ? "Unmute" : "Mute"}
                       onClick={() => onMute(it.key)}
                     >
-                      {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                      <span key={String(isMuted)} className="icon-pop">
+                        {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                      </span>
                     </button>
                   )}
                 </div>

@@ -133,6 +133,12 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             })
             .await
         }
+        "audio.levels" => {
+            blocking(id, ctx, |ctx| {
+                ctx.audio.levels().map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
         "audio.formats" => {
             let Some(device) = request
                 .params

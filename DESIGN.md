@@ -67,6 +67,10 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 - Easing `cubic-bezier(0.2, 0.7, 0.2, 1)`.
 - Motion answers an action or marks one moment, such as devices being detected. No looping decoration.
 - `prefers-reduced-motion` turns every non-essential animation off.
+- One highlight moves between choices instead of each choice switching on and off: the sidebar selection and segmented controls slide to the new choice.
+- Groups open and close by height, never by popping. A device plugged in while the app is open slides in and glows once.
+- Live readings, such as the level meter under a volume slider, follow the signal linearly. They are data, not decoration. Peaks rise at once and fall away gently.
+- A toast shows how long it stays with a thin bar along its bottom edge; pointing at it holds it open. Success draws a check, failure gives one small shake.
 
 ## Writing
 

@@ -92,6 +92,8 @@ fn devices(kind: &str, direction: Direction) -> Result<Vec<AudioDevice>, String>
             balance,
             format: d["sample_specification"].as_str().and_then(parse_spec),
             active: d["state"].as_str() == Some("RUNNING"),
+            // A sound card's outputs and inputs share its device name.
+            container: d["properties"]["device.name"].as_str().map(str::to_string),
         });
     }
     Ok(out)
