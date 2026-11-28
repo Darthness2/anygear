@@ -18,6 +18,8 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | Path | What it is |
 | --- | --- |
 | `crates/anygear-core` | Device model, discovery, `transport` (hidapi + scripted mock), `hidpp` + `logitech` (HID++ 2.0 family), `definitions` (bundled TOML gate), `controls` |
+| `crates/anygear-core/src/audio/` | Audio devices through the OS audio system: Windows Core Audio (`windows.rs`, including the undocumented IPolicyConfig for default devices), Linux `pactl` (`linux.rs`); macOS not yet. Methods `audio.list`, `audio.set`. These change OS settings, not hardware, so they need no definition. |
+| `crates/anygear-core/src/remembering.rs` | Keeps sleeping wireless devices editable: last known settings plus queued changes applied on wake |
 | `definitions/` | Device definition files; every file must be listed in `BUNDLED` in `definitions.rs` |
 | `crates/anygear-ipc` | JSON-RPC 2.0 messages, the per-user endpoint, the client |
 | `crates/anygear-daemon` | The service, binary `anygeard` |

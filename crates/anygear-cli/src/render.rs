@@ -127,6 +127,32 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
     lines.join("\n")
 }
 
+/// Audio devices as plain text, outputs then inputs.
+pub fn render_audio(devices: &[anygear_core::audio::AudioDevice]) -> String {
+    use anygear_core::audio::Direction;
+    let mut lines = Vec::new();
+    for (direction, title) in [(Direction::Output, "Outputs"), (Direction::Input, "Inputs")] {
+        lines.push(title.to_string());
+        for d in devices.iter().filter(|d| d.direction == direction) {
+            let format = d
+                .format
+                .map(|f| format!("  {}-bit {} kHz", f.bits, f.sample_rate as f32 / 1000.0))
+                .unwrap_or_default();
+            lines.push(format!(
+                "  {} {}  {}%{}{}",
+                if d.is_default { "*" } else { " " },
+                d.name,
+                d.volume,
+                if d.muted { " muted" } else { "" },
+                format
+            ));
+        }
+        lines.push(String::new());
+    }
+    lines.push("* default device".to_string());
+    lines.join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

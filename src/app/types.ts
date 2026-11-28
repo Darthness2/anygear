@@ -65,3 +65,38 @@ export interface DeviceControls {
   pending: CapabilityValue[];
   state: { status: "ready"; capabilities: CapabilityState[] } | { status: "not_responding" };
 }
+
+/** Mirrors `anygear_core::audio::AudioDevice`. */
+export interface AudioDevice {
+  id: string;
+  name: string;
+  direction: "output" | "input";
+  form_factor: string | null;
+  is_default: boolean;
+  volume: number;
+  muted: boolean;
+  balance: number | null;
+  format: { sample_rate: number; bits: number; channels: number } | null;
+}
+
+export type AudioValue =
+  | { kind: "volume"; value: number }
+  | { kind: "muted"; value: boolean }
+  | { kind: "balance"; value: number }
+  | { kind: "make_default" };
+
+/** Names Windows gives every device of a kind; on their own they don't tell devices apart. */
+const GENERIC = new Set(["microphone", "speakers", "headphones", "headset", "line", "line in", "line out", "digital output", "microphone array"]);
+
+/**
+ * Windows names endpoints "IEMs (3- KM-HIFI-384KHZ)": the part people chose, then the hardware.
+ * When the chosen part is generic ("Microphone"), the hardware name leads instead.
+ */
+export function splitAudioName(name: string): { label: string; hardware: string | null } {
+  const m = /^(.*?)\s*\((?:\d+-\s*)?(.+)\)$/.exec(name.trim());
+  if (!m) return { label: name, hardware: null };
+  const [chosen, hardware] = [m[1], m[2]];
+  if (!chosen) return { label: hardware, hardware: null };
+  if (GENERIC.has(chosen.toLowerCase())) return { label: hardware, hardware: chosen };
+  return { label: chosen, hardware };
+}

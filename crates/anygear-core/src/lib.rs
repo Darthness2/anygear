@@ -1,5 +1,6 @@
 //! Device discovery and the device model shared by the AnyGear service and its clients.
 
+pub mod audio;
 pub mod capability;
 pub mod controls;
 pub mod definitions;

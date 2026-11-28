@@ -277,13 +277,16 @@ async fn shutdown_replies_then_calls_the_shutdown_hook() {
     let flag = Arc::clone(&called);
     let endpoint = Endpoint::for_test(&format!("shutdown-{}", std::process::id()));
     let server = bind(&endpoint).await.unwrap();
-    let ctx = Context::with_shutdown(
+    let ctx = Context::full(
         Arc::new(MockDiscovery(vec![])),
         Arc::new(MockControls {
             controls: None,
             set_result: Err("x".into()),
         }),
-        Arc::new(move || flag.store(true, Ordering::SeqCst)),
+        Arc::new(anygear_core::audio::MockAudio(std::sync::Mutex::new(
+            vec![],
+        ))),
+        Some(Arc::new(move || flag.store(true, Ordering::SeqCst))),
     );
     tokio::spawn(server.run(ctx));
     let mut client = Client::connect(&endpoint).await.unwrap();
@@ -294,4 +297,46 @@ async fn shutdown_replies_then_calls_the_shutdown_hook() {
     assert!(ok);
     tokio::time::sleep(std::time::Duration::from_millis(400)).await;
     assert!(called.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn audio_list_and_set() {
+    use anygear_core::audio::{AudioDevice, AudioValue, Direction, MockAudio};
+    let iem = AudioDevice {
+        id: "iem".into(),
+        name: "IEMs (KM-HIFI-384KHZ)".into(),
+        direction: Direction::Output,
+        form_factor: Some("headphones".into()),
+        is_default: true,
+        volume: 9,
+        muted: false,
+        balance: Some(0),
+        format: None,
+    };
+    let endpoint = Endpoint::for_test(&format!("audio-{}", std::process::id()));
+    let server = bind(&endpoint).await.unwrap();
+    let ctx = Context::full(
+        Arc::new(MockDiscovery(vec![])),
+        Arc::new(MockControls {
+            controls: None,
+            set_result: Err("x".into()),
+        }),
+        Arc::new(MockAudio(std::sync::Mutex::new(vec![iem]))),
+        None,
+    );
+    tokio::spawn(server.run(ctx));
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let list: Vec<AudioDevice> = client.call("audio.list", Value::Null).await.unwrap();
+    assert_eq!(list[0].volume, 9);
+    let value = serde_json::to_value(AudioValue::Volume(20)).unwrap();
+    let after: Vec<AudioDevice> = client
+        .call("audio.set", json!({"id": "iem", "value": value}))
+        .await
+        .unwrap();
+    assert_eq!(after[0].volume, 20);
+    let gone = client
+        .call::<Value>("audio.set", json!({"id": "nope", "value": value}))
+        .await
+        .unwrap_err();
+    assert!(matches!(gone, ClientError::Rpc { code, .. } if code == DEVICE_ERROR));
 }

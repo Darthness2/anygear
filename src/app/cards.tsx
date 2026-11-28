@@ -18,7 +18,7 @@ const CENTERING_PRESETS: [number, string][] = [
 ];
 const UNREPORTED = "The wheel doesn’t report this, so AnyGear shows the last value it set.";
 
-function Card({
+export function Card({
   title,
   children,
   aside,
@@ -41,7 +41,7 @@ function Card({
 }
 
 /** A large instrument-style number that glides to new values. */
-function Readout({ value, unit, muted }: { value: number | null; unit?: string; muted?: boolean }) {
+export function Readout({ value, unit, muted }: { value: number | null; unit?: string; muted?: boolean }) {
   const shown = useTween(value ?? 0);
   return (
     <div className="readout" data-muted={muted || undefined}>
@@ -58,7 +58,7 @@ function Readout({ value, unit, muted }: { value: number | null; unit?: string; 
 }
 
 /** Ruler ticks under a slider; `marks` are 0..1 positions that get a taller tick. */
-function Ruler({ marks = [] }: { marks?: number[] }) {
+export function Ruler({ marks = [] }: { marks?: number[] }) {
   return (
     <div className="ruler" aria-hidden="true">
       {Array.from({ length: 41 }, (_, i) => (

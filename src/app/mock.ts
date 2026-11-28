@@ -1,4 +1,4 @@
-import type { CapabilityValue, Device, DeviceControls } from "./types.ts";
+import type { AudioDevice, AudioValue, CapabilityValue, Device, DeviceControls } from "./types.ts";
 
 /** Real readings from the owner's desk, for checking the UI in a browser without Tauri. */
 const i = (interface_number: number, usage_page: number, usage: number) => ({
@@ -101,4 +101,31 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   if (value.kind === "polling_rate") superlight.hz = value.value;
   if (value.kind === "onboard_memory") superlight.onboard = value.value;
   return superlightControls();
+}
+
+/** The owner's real audio devices on 2026-11-28, for checking the audio screens. */
+let audio: AudioDevice[] = [
+  { id: "out-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "output", form_factor: "speakers", is_default: true, volume: 9, muted: false, balance: 0, format: { sample_rate: 384000, bits: 32, channels: 2 } },
+  { id: "out-x27", name: "X27U X2 (NVIDIA High Definition Audio)", direction: "output", form_factor: "display", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 } },
+  { id: "out-spdif", name: "Realtek Digital Output (Realtek(R) Audio)", direction: "output", form_factor: "spdif", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 } },
+  { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 } },
+  { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 } },
+];
+
+export function mockAudioList(): AudioDevice[] {
+  return audio.map((d) => ({ ...d }));
+}
+
+export function mockAudioSet(id: string, value: AudioValue): AudioDevice[] {
+  const target = audio.find((d) => d.id === id);
+  if (!target) throw "That audio device isn't connected any more.";
+  audio = audio.map((d) => {
+    if (value.kind === "make_default" && d.direction === target.direction) return { ...d, is_default: d.id === id };
+    if (d.id !== id) return d;
+    if (value.kind === "volume") return { ...d, volume: value.value };
+    if (value.kind === "muted") return { ...d, muted: value.value };
+    if (value.kind === "balance") return { ...d, balance: value.value };
+    return d;
+  });
+  return mockAudioList();
 }

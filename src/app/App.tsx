@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deviceControls, errorText, listDevices, serviceStatus } from "./backend.ts";
+import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
+import { audioList, deviceControls, errorText, listDevices, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind, kindRank } from "./deviceKind.ts";
 import { Updater } from "./Updater.tsx";
-import { deviceKey, deviceName, type Device, type DeviceControls } from "./types.ts";
+import { deviceKey, deviceName, splitAudioName, type AudioDevice, type Device, type DeviceControls } from "./types.ts";
+
+const audioKey = (d: AudioDevice) => `audio:${d.id}`;
 
 /** The service has no change notifications yet, so the list is refreshed on a timer. */
 const REFRESH_MS = 2000;
@@ -31,12 +34,15 @@ export function App() {
   const [version, setVersion] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [known, setKnown] = useState<Known>({});
+  const [audio, setAudio] = useState<AudioDevice[]>([]);
   const asking = useRef(new Set<string>());
 
   const refresh = useCallback(async () => {
     try {
       const devices = await listDevices();
       setLoad({ state: "ready", devices });
+      // Audio is optional: a system without audio support still shows its other devices.
+      audioList().then(setAudio).catch(() => setAudio([]));
       if (version === null) setVersion((await serviceStatus()).version);
     } catch (error) {
       setLoad({ state: "error", message: errorText(error) });
@@ -70,13 +76,24 @@ export function App() {
     setKnown((k) => ({ ...k, [key]: c }));
   }, []);
 
+  // A USB DAC also shows up as a media-key device; its audio entry covers it, so hide the duplicate.
+  const coveredByAudio = (d: Device) =>
+    deviceKind(d) === "Media controls" &&
+    !!d.product &&
+    audio.some((a) => a.name.toLowerCase().includes(d.product!.trim().toLowerCase()));
+  const visible = devices.filter((d) => !coveredByAudio(d));
+
   const sort = byKindThenName(known);
-  const configurable = devices.filter((d) => known[deviceKey(d)]).sort(sort);
-  const others = devices.filter((d) => !known[deviceKey(d)]).sort(sort);
+  const configurable = visible.filter((d) => known[deviceKey(d)]).sort(sort);
+  const others = visible.filter((d) => !known[deviceKey(d)]).sort(sort);
+  const outputs = audio.filter((a) => a.direction === "output").sort((a, b) => Number(b.is_default) - Number(a.is_default));
+  const inputs = audio.filter((a) => a.direction === "input").sort((a, b) => Number(b.is_default) - Number(a.is_default));
   const ordered = [...configurable, ...others];
-  // If the selected device was unplugged, fall back to the first one.
-  const current = ordered.find((d) => deviceKey(d) === selected) ?? ordered[0] ?? null;
-  const currentKey = current ? deviceKey(current) : null;
+
+  // If the selection was unplugged, fall back to the first device.
+  const currentAudio = selected?.startsWith("audio:") ? audio.find((a) => audioKey(a) === selected) ?? null : null;
+  const current = currentAudio ? null : ordered.find((d) => deviceKey(d) === selected) ?? ordered[0] ?? null;
+  const currentKey = currentAudio ? audioKey(currentAudio) : current ? deviceKey(current) : null;
   const onControls = useCallback(
     (c: DeviceControls | null) => {
       if (currentKey) learn(currentKey, c);
@@ -106,6 +123,36 @@ export function App() {
     );
   };
 
+  const audioItem = (a: AudioDevice) => {
+    const key = audioKey(a);
+    const { label, hardware } = splitAudioName(a.name);
+    return (
+      <button
+        key={key}
+        type="button"
+        className="device-item"
+        aria-current={key === currentKey ? "true" : undefined}
+        onClick={() => setSelected(key)}
+      >
+        <span className="status-dot" data-state={a.muted ? undefined : "ok"} title={a.muted ? "Muted" : undefined} />
+        <span className="device-item-text">
+          <span className="device-item-name">
+            {label}
+            {a.is_default && <span className="default-mark">Default</span>}
+          </span>
+          <span className="device-item-kind">{hardware ?? audioKindLabel(a)}</span>
+        </span>
+      </button>
+    );
+  };
+
+  const heading = (title: string, count: number) => (
+    <div className="sidebar-heading">
+      <span>{title}</span>
+      <span className="mono count">{count}</span>
+    </div>
+  );
+
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -121,12 +168,21 @@ export function App() {
               {configurable.map(item)}
             </>
           )}
+          {outputs.length > 0 && (
+            <>
+              {heading("Sound output", outputs.length)}
+              {outputs.map(audioItem)}
+            </>
+          )}
+          {inputs.length > 0 && (
+            <>
+              {heading("Microphones", inputs.length)}
+              {inputs.map(audioItem)}
+            </>
+          )}
           {others.length > 0 && (
             <>
-              <div className="sidebar-heading">
-                <span>{configurable.length > 0 ? "Other devices" : "Devices"}</span>
-                <span className="mono count">{others.length}</span>
-              </div>
+              {heading(configurable.length > 0 || audio.length > 0 ? "Other devices" : "Devices", others.length)}
               {others.map(item)}
             </>
           )}
@@ -165,13 +221,16 @@ export function App() {
           </div>
         )}
 
-        {load.state === "ready" && current === null && (
+        {load.state === "ready" && current === null && currentAudio === null && (
           <div className="notice panel">
             <h2>No devices found</h2>
             <p>Plug in a keyboard, mouse, wheel or controller and it will appear here.</p>
           </div>
         )}
 
+        {currentAudio !== null && (
+          <AudioPage key={audioKey(currentAudio)} device={currentAudio} devices={audio} onDevices={setAudio} />
+        )}
         {current !== null && (
           <DevicePage key={deviceKey(current)} device={current} onControls={onControls} />
         )}

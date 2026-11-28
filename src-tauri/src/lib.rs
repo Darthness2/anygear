@@ -1,5 +1,6 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
+use anygear_core::audio::{AudioDevice, AudioValue};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
     connect_or_start, find_daemon, Client, ClientError, Endpoint, ServiceStatus,
@@ -74,6 +75,24 @@ async fn device_set(
         .map_err(message)
 }
 
+#[tauri::command]
+async fn audio_list() -> Result<Vec<AudioDevice>, String> {
+    client()
+        .await?
+        .call("audio.list", Value::Null)
+        .await
+        .map_err(message)
+}
+
+#[tauri::command]
+async fn audio_set(id: String, value: AudioValue) -> Result<Vec<AudioDevice>, String> {
+    client()
+        .await?
+        .call("audio.set", json!({ "id": id, "value": value }))
+        .await
+        .map_err(message)
+}
+
 /// Stops the background service before an update, so the installer can replace its program
 /// file. If the service isn't running there's nothing to stop. The app starts it again after it
 /// restarts.
@@ -102,7 +121,9 @@ pub fn run() {
             service_status,
             device_controls,
             device_set,
-            prepare_update
+            prepare_update,
+            audio_list,
+            audio_set
         ])
         .run(tauri::generate_context!())
         .expect("error while running the AnyGear app");

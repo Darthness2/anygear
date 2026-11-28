@@ -4,6 +4,7 @@ mod render;
 
 use std::process::ExitCode;
 
+use anygear_core::audio::{AudioDevice, AudioValue, Direction};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
     connect_or_start, find_daemon, Client, ClientError, DeviceRef, Endpoint, ServiceStatus,
@@ -40,6 +41,19 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// List audio outputs and inputs with their volume and format
+    Audio,
+    /// Change an audio device: volume 0-100, mute on/off, balance -100..100, or default
+    AudioSet {
+        /// Part of the device's name, for example "IEMs" or "EMEET"
+        name: String,
+        setting: AudioSetting,
+        /// The new value (not needed for default)
+        value: Option<String>,
+        /// Pick the input (microphone) when an output and an input share a name
+        #[arg(long)]
+        input: bool,
+    },
     /// Change one of a device's settings
     Set {
         /// The device ID from `anygear list`, for example 046d:c547
@@ -48,6 +62,14 @@ enum Command {
         /// DPI, polling rate in Hz, wheel range in degrees or centring 0-100 as a number; onboard memory as on or off
         value: String,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum AudioSetting {
+    Volume,
+    Mute,
+    Balance,
+    Default,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -159,6 +181,88 @@ async fn run(cli: Cli) -> Result<String, String> {
                 Some(c) if json => serde_json::to_string_pretty(&c).unwrap(),
                 Some(c) => render::render_controls(&c),
             })
+        }
+        Command::Audio => {
+            let devices: Vec<AudioDevice> = client
+                .call("audio.list", Value::Null)
+                .await
+                .map_err(message)?;
+            Ok(render::render_audio(&devices))
+        }
+        Command::AudioSet {
+            name,
+            setting,
+            value,
+            input,
+        } => {
+            let devices: Vec<AudioDevice> = client
+                .call("audio.list", Value::Null)
+                .await
+                .map_err(message)?;
+            let needle = name.to_lowercase();
+            let wanted = if input {
+                Direction::Input
+            } else {
+                Direction::Output
+            };
+            let named: Vec<&AudioDevice> = devices
+                .iter()
+                .filter(|d| d.name.to_lowercase().contains(&needle))
+                .collect();
+            // With --input only microphones count; otherwise an output wins over a same-named input.
+            let matches: Vec<&AudioDevice> = if input || named.iter().any(|d| d.direction == wanted)
+            {
+                named
+                    .into_iter()
+                    .filter(|d| d.direction == wanted)
+                    .collect()
+            } else {
+                named
+            };
+            let device = match matches.as_slice() {
+                [one] => *one,
+                [] => {
+                    return Err(format!(
+                        "No audio device matches “{name}”. Run `anygear audio` to see them."
+                    ))
+                }
+                // An output and an input often share a name (a headset); prefer the output.
+                many => {
+                    let names: Vec<&str> = many.iter().map(|d| d.name.as_str()).collect();
+                    return Err(format!(
+                        "“{name}” matches more than one device: {}. Use more of the name.",
+                        names.join(", ")
+                    ));
+                }
+            };
+            let number = |text: &Option<String>| -> Result<i32, String> {
+                text.as_deref()
+                    .ok_or("Give a value.")?
+                    .parse::<i32>()
+                    .map_err(|_| "That isn't a number.".to_string())
+            };
+            let audio_value = match setting {
+                AudioSetting::Volume => AudioValue::Volume(number(&value)?.clamp(0, 100) as u8),
+                AudioSetting::Balance => {
+                    AudioValue::Balance(number(&value)?.clamp(-100, 100) as i8)
+                }
+                AudioSetting::Mute => {
+                    AudioValue::Muted(matches!(value.as_deref(), Some("on" | "true" | "1")))
+                }
+                AudioSetting::Default => AudioValue::MakeDefault,
+            };
+            let after: Vec<AudioDevice> = client
+                .call(
+                    "audio.set",
+                    json!({ "id": device.id, "value": audio_value }),
+                )
+                .await
+                .map_err(message)?;
+            Ok(format!(
+                "Applied to {}.\n\n{}",
+                device.name,
+                render::render_audio(&after)
+            ))
         }
         Command::Set {
             device,

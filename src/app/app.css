@@ -1048,3 +1048,32 @@ button:not(:disabled):active {
 .waiting {
   color: var(--fg);
 }
+
+/* Audio */
+
+.default-mark {
+  margin-left: var(--space-2);
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  color: var(--fg-muted);
+  font-size: 10px;
+  font-weight: 500;
+  vertical-align: 1px;
+}
+
+.device-format {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.readout-small {
+  font-size: var(--text-xl);
+}
+
+/* Balance fills outward from the centre. */
+.slider-centred::-webkit-slider-runnable-track {
+  background:
+    linear-gradient(var(--fg-faint), var(--fg-faint)) 50% 50% / 1px 9px no-repeat,
+    var(--line-strong);
+}

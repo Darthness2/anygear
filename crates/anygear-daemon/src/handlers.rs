@@ -2,12 +2,13 @@
 
 use std::sync::{Arc, Mutex};
 
+use anygear_core::audio::{Audio, AudioValue, MockAudio};
 use anygear_core::{group_devices, CapabilityValue, Controls, Discovery, PhysicalDevice};
 use anygear_ipc::{
     DeviceRef, Request, Response, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR,
-    INVALID_PARAMS, INVALID_REQUEST, METHOD_DEVICES_LIST, METHOD_DEVICE_CONTROLS,
-    METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_SHUTDOWN, METHOD_SERVICE_STATUS,
-    PARSE_ERROR,
+    INVALID_PARAMS, INVALID_REQUEST, METHOD_AUDIO_LIST, METHOD_AUDIO_SET, METHOD_DEVICES_LIST,
+    METHOD_DEVICE_CONTROLS, METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_SHUTDOWN,
+    METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,6 +17,8 @@ use serde_json::Value;
 pub struct Context {
     pub discovery: Arc<dyn Discovery>,
     pub controls: Arc<dyn Controls>,
+    /// Audio devices, through the OS's audio system.
+    pub audio: Arc<dyn Audio>,
     /// One device conversation at a time, so two clients never interleave reports.
     pub device_lock: Mutex<()>,
     /// What `service.shutdown` does. `None` ignores it (tests).
@@ -23,28 +26,36 @@ pub struct Context {
 }
 
 impl Context {
+    /// For tests: no audio devices, and `service.shutdown` does nothing.
     pub fn new(discovery: Arc<dyn Discovery>, controls: Arc<dyn Controls>) -> Arc<Self> {
-        Arc::new(Self {
+        Self::full(
             discovery,
             controls,
-            device_lock: Mutex::new(()),
-            shutdown: None,
-        })
+            Arc::new(MockAudio(Mutex::new(Vec::new()))),
+            None,
+        )
     }
 
-    /// Like [`Context::new`], with the function `service.shutdown` calls to end the process.
-    pub fn with_shutdown(
+    pub fn full(
         discovery: Arc<dyn Discovery>,
         controls: Arc<dyn Controls>,
-        shutdown: Arc<dyn Fn() + Send + Sync>,
+        audio: Arc<dyn Audio>,
+        shutdown: Option<Arc<dyn Fn() + Send + Sync>>,
     ) -> Arc<Self> {
         Arc::new(Self {
             discovery,
             controls,
+            audio,
             device_lock: Mutex::new(()),
-            shutdown: Some(shutdown),
+            shutdown,
         })
     }
+}
+
+#[derive(Deserialize)]
+struct AudioSetParams {
+    id: String,
+    value: AudioValue,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +123,24 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                 let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
                 ctx.controls
                     .set(&found, params.value)
+                    .map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
+        METHOD_AUDIO_LIST => {
+            blocking(id, ctx, |ctx| {
+                ctx.audio.list().map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
+        METHOD_AUDIO_SET => {
+            let Ok(params) = serde_json::from_value::<AudioSetParams>(request.params) else {
+                return Response::err(Some(id), INVALID_PARAMS, "expected id and value");
+            };
+            blocking(id, ctx, move |ctx| {
+                ctx.audio
+                    .set(&params.id, params.value)
+                    .and_then(|()| ctx.audio.list())
                     .map_err(|e| (DEVICE_ERROR, e))
             })
             .await

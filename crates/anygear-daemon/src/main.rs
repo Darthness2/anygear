@@ -25,10 +25,11 @@ async fn main() -> ExitCode {
     };
     // Remembering keeps sleeping wireless devices editable (see remembering.rs).
     let controls = Remembering::new(HidControls::new(Store::new(settings)));
-    let ctx = Context::with_shutdown(
+    let ctx = Context::full(
         Arc::new(HidDiscovery),
         Arc::new(controls),
-        Arc::new(|| std::process::exit(0)),
+        Arc::from(anygear_core::audio::system()),
+        Some(Arc::new(|| std::process::exit(0))),
     );
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
