@@ -1,0 +1,13 @@
+AnyGear 0.5.0 is a new layout, with a tray icon and sound quality controls.
+
+New
+- A new layout: AnyGear draws its own title bar with search (Ctrl+K), devices are grouped by type with icons, and All devices shows everything at a glance.
+- Only devices you're using are listed: the ones AnyGear can configure, your default output and microphone, and audio that's playing or recording. Everything else is one click away under "Show hidden devices". Hide any device, or keep one always showing, from its page.
+- Sound quality: choose the bit depth and sample rate for headphones, DACs and microphones (Windows).
+- AnyGear lives in the tray. Closing the window keeps it running; the tray menu reopens it, switches your sound output, or quits.
+- Settings: start AnyGear when you sign in, keep it in the tray, and choose a light, dark or system theme.
+
+Improved
+- Mute is a speaker button, and "Make default" sits at the top of each audio device.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
