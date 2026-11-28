@@ -54,6 +54,27 @@ pub fn render_json(devices: &[PhysicalDevice]) -> String {
     serde_json::to_string_pretty(devices).expect("devices are always serialisable")
 }
 
+/// Micrometres as millimetres, trimmed: 500 -> "0.5", 1 -> "0.001".
+fn mm(um: u16) -> String {
+    let text = format!("{:.3}", f64::from(um) / 1000.0);
+    let text = text.trim_end_matches('0');
+    text.strip_suffix('.').unwrap_or(text).to_string()
+}
+
+/// The value that appears most often in a sorted list.
+fn most_common(sorted: &[u16]) -> u16 {
+    let mut best = (0, 0);
+    let mut i = 0;
+    while i < sorted.len() {
+        let run = sorted[i..].iter().take_while(|v| **v == sorted[i]).count();
+        if run > best.1 {
+            best = (sorted[i], run);
+        }
+        i += run;
+    }
+    best.0
+}
+
 /// A device's settings as plain text.
 pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
     use anygear_core::{CapabilityState, ControlsState};
@@ -119,6 +140,40 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                             Some(0) => "off".to_string(),
                             Some(p) => format!("{p}%"),
                         }
+                    ),
+                    CapabilityState::Actuation { keys, min, max } => {
+                        let mut depths: Vec<u16> = keys.iter().map(|k| k.depth).collect();
+                        depths.sort_unstable();
+                        format!(
+                            "Actuation        {} keys, {} to {} mm, most at {} mm  ({} to {} mm)",
+                            keys.len(),
+                            mm(depths.first().copied().unwrap_or(0)),
+                            mm(depths.last().copied().unwrap_or(0)),
+                            mm(most_common(&depths)),
+                            mm(*min),
+                            mm(*max)
+                        )
+                    }
+                    CapabilityState::RapidTrigger { keys, .. } => format!(
+                        "Rapid trigger    on for {} of {} keys",
+                        keys.iter().filter(|k| k.enabled).count(),
+                        keys.len()
+                    ),
+                    CapabilityState::DeadZone { top, bottom, .. } => format!(
+                        "Dead zones       top {} mm, bottom {} mm",
+                        mm(*top),
+                        mm(*bottom)
+                    ),
+                    CapabilityState::KeyPairs { pairs, slots } => format!(
+                        "Key pairs        {} of {slots} in use{}",
+                        pairs.len(),
+                        pairs
+                            .iter()
+                            .map(|p| format!(
+                                "\n                 row {} key {} with row {} key {}: {:?}",
+                                p.first.row, p.first.col, p.second.row, p.second.col, p.mode
+                            ))
+                            .collect::<String>()
                     ),
                 });
             }

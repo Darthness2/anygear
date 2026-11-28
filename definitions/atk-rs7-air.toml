@@ -1,0 +1,33 @@
+# ATK RS7 Air, a Hall effect keyboard (magnetic switches with adjustable travel).
+# Protocol: ATK's own commands on the VIA raw HID collection (usage page 0xFF60), see
+# crates/anygear-core/src/atk.rs. The keyboard reports its travel limits itself (0.05 to 3.3 mm
+# actuation, 0.001 to 3.3 mm rapid trigger on firmware 2.02); the ranges below cap what AnyGear
+# will ever send. Distances are in micrometres (1000 = 1 mm).
+id = "atk-rs7-air"
+name = "ATK RS7 Air"
+kind = "keyboard"
+family = "atk-he"
+status = "experimental"
+
+capabilities = ["actuation", "rapid_trigger", "dead_zone", "key_pairs"]
+key_pair_slots = 20
+
+[[match]]
+vendor_id = 0x373b
+product_id = 0x1220
+
+[matrix]
+rows = 6
+cols = 15
+
+[actuation]
+min = 50
+max = 3300
+
+[rapid_trigger]
+min = 1
+max = 3300
+
+[dead_zone]
+min = 0
+max = 1000

@@ -88,8 +88,14 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
                 }
             }
         }
-        CapabilityValue::WheelRange(_) | CapabilityValue::WheelCentering(_) => {
-            // Wired wheels never sleep; there is nothing to remember these against.
+        CapabilityValue::WheelRange(_)
+        | CapabilityValue::WheelCentering(_)
+        | CapabilityValue::Actuation { .. }
+        | CapabilityValue::RapidTrigger { .. }
+        | CapabilityValue::DeadZone { .. }
+        | CapabilityValue::KeyPair(_)
+        | CapabilityValue::ClearKeyPair(_) => {
+            // Wired wheels and keyboards never sleep; there is nothing to remember these against.
             return Err(refused());
         }
     }
@@ -150,7 +156,15 @@ impl<C: Controls> Controls for Remembering<C> {
         value: CapabilityValue,
     ) -> Result<DeviceControls, String> {
         let k = key(device);
-        let remembered = self.last.lock().unwrap().get(&k).cloned();
+        // Only wireless devices behind a receiver sleep. Asking a wired one whether it's awake
+        // would mean reading every setting (a whole keyboard) before each change.
+        let remembered = self
+            .last
+            .lock()
+            .unwrap()
+            .get(&k)
+            .filter(|c| c.through_receiver)
+            .cloned();
         if let Some(mut known) = remembered {
             // Only devices that can sleep need the check; ask whether it's awake.
             let awake = match self.inner.controls(device)? {
@@ -161,7 +175,7 @@ impl<C: Controls> Controls for Remembering<C> {
                 let ControlsState::Ready { capabilities } = &mut known.state else {
                     return Err("AnyGear doesn't know this device's settings yet.".into());
                 };
-                apply_to(capabilities, value)?;
+                apply_to(capabilities, value.clone())?;
                 self.last.lock().unwrap().insert(k.clone(), known);
                 let mut pending = self.pending.lock().unwrap();
                 let queue = pending.entry(k.clone()).or_default();
@@ -238,7 +252,7 @@ mod tests {
             if *self.asleep.lock().unwrap() {
                 return Err("not responding".into());
             }
-            self.writes.lock().unwrap().push(value);
+            self.writes.lock().unwrap().push(value.clone());
             if let CapabilityValue::Dpi(d) = value {
                 *self.dpi.lock().unwrap() = d;
             }

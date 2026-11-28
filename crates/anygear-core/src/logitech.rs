@@ -223,7 +223,13 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
             let ms = (1000 / hz) as u8;
             dev.call(REPORT_RATE, 2, &[ms])?;
         }
-        CapabilityValue::WheelRange(_) | CapabilityValue::WheelCentering(_) => {
+        CapabilityValue::WheelRange(_)
+        | CapabilityValue::WheelCentering(_)
+        | CapabilityValue::Actuation { .. }
+        | CapabilityValue::RapidTrigger { .. }
+        | CapabilityValue::DeadZone { .. }
+        | CapabilityValue::KeyPair(_)
+        | CapabilityValue::ClearKeyPair(_) => {
             return Err(HidppError::Unsupported);
         }
         CapabilityValue::OnboardMemory(enabled) => {

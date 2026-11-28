@@ -6,7 +6,7 @@
 
 use serde::Deserialize;
 
-use crate::capability::{CapabilityState, CapabilityValue};
+use crate::capability::{CapabilityState, CapabilityValue, KeyPos, PairMode};
 
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
@@ -18,9 +18,13 @@ const BUNDLED: &[(&str, &str)] = &[
         "logitech-g29.toml",
         include_str!("../../../definitions/logitech-g29.toml"),
     ),
+    (
+        "atk-rs7-air.toml",
+        include_str!("../../../definitions/atk-rs7-air.toml"),
+    ),
 ];
 
-pub const FAMILIES: &[&str] = &["logitech-hidpp20", "logitech-wheel"];
+pub const FAMILIES: &[&str] = &["logitech-hidpp20", "logitech-wheel", "atk-he"];
 pub const CAPABILITIES: &[&str] = &[
     "battery",
     "dpi",
@@ -28,7 +32,14 @@ pub const CAPABILITIES: &[&str] = &[
     "onboard_memory",
     "wheel_range",
     "wheel_centering",
+    "actuation",
+    "rapid_trigger",
+    "dead_zone",
+    "key_pairs",
 ];
+
+/// Capabilities that address single keys, so need the key matrix.
+const PER_KEY: &[&str] = &["actuation", "rapid_trigger", "key_pairs"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +65,20 @@ pub struct Range {
     pub max: u16,
 }
 
+/// The key matrix of a keyboard.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Matrix {
+    pub rows: u8,
+    pub cols: u8,
+}
+
+impl Matrix {
+    fn holds(&self, k: &KeyPos) -> bool {
+        k.row < self.rows && k.col < self.cols
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
@@ -67,6 +92,15 @@ pub struct Definition {
     pub matches: Vec<Match>,
     pub dpi: Option<Range>,
     pub wheel_range: Option<Range>,
+    pub matrix: Option<Matrix>,
+    /// Actuation points allowed, in micrometres.
+    pub actuation: Option<Range>,
+    /// Rapid trigger distances allowed, in micrometres.
+    pub rapid_trigger: Option<Range>,
+    /// Dead zones allowed, in micrometres.
+    pub dead_zone: Option<Range>,
+    /// How many key pairs the keyboard holds.
+    pub key_pair_slots: Option<u8>,
 }
 
 impl Definition {
@@ -83,7 +117,26 @@ impl Definition {
             CapabilityState::OnboardMemory { .. } => "onboard_memory",
             CapabilityState::WheelRange { .. } => "wheel_range",
             CapabilityState::WheelCentering { .. } => "wheel_centering",
+            CapabilityState::Actuation { .. } => "actuation",
+            CapabilityState::RapidTrigger { .. } => "rapid_trigger",
+            CapabilityState::DeadZone { .. } => "dead_zone",
+            CapabilityState::KeyPairs { .. } => "key_pairs",
         })
+    }
+
+    /// Every key is on the matrix, and there is at least one.
+    fn keys_ok(&self, keys: &[KeyPos]) -> bool {
+        !keys.is_empty() && self.matrix.is_some_and(|m| keys.iter().all(|k| m.holds(k)))
+    }
+
+    fn within(range: &Option<Range>, value: u16) -> bool {
+        range
+            .as_ref()
+            .is_some_and(|r| (r.min..=r.max).contains(&value))
+    }
+
+    fn slot_ok(&self, slot: u8) -> bool {
+        self.key_pair_slots.is_some_and(|n| slot < n)
     }
 
     /// Whether this definition lets the given change be made.
@@ -108,6 +161,37 @@ impl Definition {
             CapabilityValue::WheelCentering(percent) => {
                 self.allows_name("wheel_centering") && *percent <= 100
             }
+            CapabilityValue::Actuation { keys, depth } => {
+                self.allows_name("actuation")
+                    && self.keys_ok(keys)
+                    && Self::within(&self.actuation, *depth)
+            }
+            CapabilityValue::RapidTrigger {
+                keys,
+                press,
+                release,
+                ..
+            } => {
+                self.allows_name("rapid_trigger")
+                    && self.keys_ok(keys)
+                    && Self::within(&self.rapid_trigger, *press)
+                    && Self::within(&self.rapid_trigger, *release)
+            }
+            CapabilityValue::DeadZone { top, bottom } => {
+                self.allows_name("dead_zone")
+                    && Self::within(&self.dead_zone, *top)
+                    && Self::within(&self.dead_zone, *bottom)
+            }
+            CapabilityValue::KeyPair(p) => {
+                self.allows_name("key_pairs")
+                    && self.slot_ok(p.slot)
+                    && p.first != p.second
+                    && p.mode != PairMode::Other
+                    && self.keys_ok(&[p.first, p.second])
+            }
+            CapabilityValue::ClearKeyPair(slot) => {
+                self.allows_name("key_pairs") && self.slot_ok(*slot)
+            }
         }
     }
 }
@@ -123,6 +207,17 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
         .find(|c| !CAPABILITIES.contains(&c.as_str()))
     {
         return Err(format!("{name}: unknown capability {bad}"));
+    }
+    if def.matrix.is_none()
+        && def
+            .capabilities
+            .iter()
+            .any(|c| PER_KEY.contains(&c.as_str()))
+    {
+        return Err(format!("{name}: per-key capabilities need a [matrix]"));
+    }
+    if def.capabilities.iter().any(|c| c == "key_pairs") && def.key_pair_slots.is_none() {
+        return Err(format!("{name}: key_pairs needs key_pair_slots"));
     }
     if def.matches.is_empty()
         || def
@@ -219,6 +314,60 @@ mod tests {
         assert!(!def.allows_value(&CapabilityValue::WheelRange(30)));
         assert!(def.allows_value(&CapabilityValue::WheelCentering(0)));
         assert!(!def.allows_value(&CapabilityValue::WheelCentering(101)));
+        assert!(!def.allows_value(&CapabilityValue::Dpi(800)));
+    }
+
+    #[test]
+    fn rs7_air_limits_keys_and_depths() {
+        let def = for_wired(0x373b, 0x1220).unwrap();
+        assert_eq!(def.family, "atk-he");
+        let w = KeyPos { row: 2, col: 2 };
+        let off_matrix = KeyPos { row: 6, col: 0 };
+        let depth = |keys: Vec<KeyPos>, depth| CapabilityValue::Actuation { keys, depth };
+        assert!(def.allows_value(&depth(vec![w], 50)));
+        assert!(def.allows_value(&depth(vec![w], 3300)));
+        assert!(
+            !def.allows_value(&depth(vec![w], 49)),
+            "below the switch's range"
+        );
+        assert!(!def.allows_value(&depth(vec![w], 3301)));
+        assert!(!def.allows_value(&depth(vec![off_matrix], 500)));
+        assert!(!def.allows_value(&depth(vec![], 500)));
+        let rapid = |press, release| CapabilityValue::RapidTrigger {
+            keys: vec![w],
+            enabled: true,
+            press,
+            release,
+        };
+        assert!(def.allows_value(&rapid(1, 1)));
+        assert!(!def.allows_value(&rapid(0, 1)));
+        let pair = |slot, second, mode| {
+            CapabilityValue::KeyPair(crate::capability::KeyPair {
+                slot,
+                first: w,
+                second,
+                mode,
+            })
+        };
+        let s = KeyPos { row: 3, col: 2 };
+        assert!(def.allows_value(&pair(0, s, PairMode::LastPressed)));
+        assert!(
+            !def.allows_value(&pair(20, s, PairMode::LastPressed)),
+            "slot 20 doesn't exist"
+        );
+        assert!(
+            !def.allows_value(&pair(0, w, PairMode::LastPressed)),
+            "a key can't pair with itself"
+        );
+        assert!(!def.allows_value(&pair(0, s, PairMode::Other)));
+        assert!(def.allows_value(&CapabilityValue::DeadZone {
+            top: 0,
+            bottom: 300
+        }));
+        assert!(!def.allows_value(&CapabilityValue::DeadZone {
+            top: 0,
+            bottom: 1001
+        }));
         assert!(!def.allows_value(&CapabilityValue::Dpi(800)));
     }
 

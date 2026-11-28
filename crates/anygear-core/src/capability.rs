@@ -38,10 +38,89 @@ pub enum CapabilityState {
     WheelCentering {
         percent: Option<u8>,
     },
+    /// How far each key of a Hall effect keyboard goes down before it counts as pressed.
+    /// Distances are in micrometres (1000 = 1 mm).
+    Actuation {
+        keys: Vec<KeyDepth>,
+        min: u16,
+        max: u16,
+    },
+    /// Rapid trigger: a key lets go as soon as it starts rising and presses again as soon as it
+    /// moves down, instead of at a fixed point. `press` and `release` are how far it must move.
+    RapidTrigger {
+        keys: Vec<KeyRapid>,
+        min: u16,
+        max: u16,
+    },
+    /// Travel ignored at the very top and bottom of every key, in micrometres.
+    DeadZone {
+        top: u16,
+        bottom: u16,
+        max: u16,
+    },
+    /// Pairs of opposite keys (A and D, say) that never count as held together. Also called
+    /// SOCD or snap tap.
+    KeyPairs {
+        pairs: Vec<KeyPair>,
+        /// How many pairs the keyboard can hold.
+        slots: u8,
+    },
+}
+
+/// Where a key sits in the keyboard's matrix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct KeyPos {
+    pub row: u8,
+    pub col: u8,
+}
+
+/// One key's actuation point, with what it types (a USB HID usage; above 0xFF for the
+/// keyboard's own keys such as Fn) so it can be labelled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyDepth {
+    pub row: u8,
+    pub col: u8,
+    pub code: u16,
+    pub depth: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyRapid {
+    pub row: u8,
+    pub col: u8,
+    pub enabled: bool,
+    pub press: u16,
+    pub release: u16,
+}
+
+/// What happens when both keys of a pair are held.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PairMode {
+    /// The key pressed last wins (snap tap).
+    LastPressed,
+    /// The first key of the pair always wins.
+    FirstWins,
+    /// The second key of the pair always wins.
+    SecondWins,
+    /// Neither counts while both are held.
+    Neither,
+    /// Whichever key is pressed further down wins.
+    Deeper,
+    /// A mode AnyGear doesn't offer yet, set in the maker's app. Shown, never written.
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyPair {
+    pub slot: u8,
+    pub first: KeyPos,
+    pub second: KeyPos,
+    pub mode: PairMode,
 }
 
 /// A change to make.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum CapabilityValue {
     Dpi(u16),
@@ -49,6 +128,26 @@ pub enum CapabilityValue {
     OnboardMemory(bool),
     WheelRange(u16),
     WheelCentering(u8),
+    /// Sets the actuation point of these keys.
+    Actuation {
+        keys: Vec<KeyPos>,
+        depth: u16,
+    },
+    /// Sets rapid trigger for these keys.
+    RapidTrigger {
+        keys: Vec<KeyPos>,
+        enabled: bool,
+        press: u16,
+        release: u16,
+    },
+    DeadZone {
+        top: u16,
+        bottom: u16,
+    },
+    /// Puts a pair in a slot (`Other` is refused).
+    KeyPair(KeyPair),
+    /// Empties a pair slot.
+    ClearKeyPair(u8),
 }
 
 /// What the app shows in a device's Settings panel.

@@ -9,7 +9,7 @@ use crate::device::PhysicalDevice;
 use crate::hidpp::{self, Hidpp, HidppError};
 use crate::store::{self, Store};
 use crate::transport::HidTransport;
-use crate::{logitech, logitech_wheel};
+use crate::{atk, logitech, logitech_wheel};
 
 pub trait Controls: Send + Sync {
     /// The device's controls, or `None` when AnyGear has no definition for it.
@@ -92,6 +92,55 @@ fn hidpp_state(def: &Definition, dev: &mut Hidpp<HidTransport>) -> Result<Contro
     }
 }
 
+/// Lets the definition narrow what the keyboard says it can do.
+fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
+    let clamp = |min: u16, max: u16, range: &Option<definitions::Range>| match range {
+        Some(r) => (min.max(r.min), max.min(r.max)),
+        None => (min, max),
+    };
+    match cap {
+        CapabilityState::Actuation { keys, min, max } => {
+            let (min, max) = clamp(min, max, &def.actuation);
+            CapabilityState::Actuation { keys, min, max }
+        }
+        CapabilityState::RapidTrigger { keys, min, max } => {
+            let (min, max) = clamp(min, max, &def.rapid_trigger);
+            CapabilityState::RapidTrigger { keys, min, max }
+        }
+        CapabilityState::DeadZone { top, bottom, .. } => CapabilityState::DeadZone {
+            top,
+            bottom,
+            max: def.dead_zone.as_ref().map_or(0, |r| r.max),
+        },
+        other => other,
+    }
+}
+
+fn open_atk(device: &PhysicalDevice) -> Result<atk::Atk<HidTransport>, String> {
+    HidTransport::open(device, &atk::COLLECTION)
+        .map(atk::Atk::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let m = def
+        .matrix
+        .ok_or("This keyboard's definition has no key matrix.")?;
+    let matrix = atk::Matrix {
+        rows: m.rows,
+        cols: m.cols,
+    };
+    let caps = atk::read_all(&open_atk(device)?, matrix, def.key_pair_slots.unwrap_or(0))
+        .map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps
+            .into_iter()
+            .filter(|c| def.allows_state(c))
+            .map(|c| narrow(def, c))
+            .collect(),
+    })
+}
+
 impl HidControls {
     fn wheel_state(&self, def: &Definition, device: &PhysicalDevice) -> ControlsState {
         let remembered = self
@@ -126,6 +175,9 @@ impl HidControls {
         match resolved {
             Resolved::Wired(def) if def.family == "logitech-wheel" => {
                 Ok(wrap(def, false, self.wheel_state(def, device)))
+            }
+            Resolved::Wired(def) if def.family == "atk-he" => {
+                Ok(wrap(def, false, atk_state(def, device)?))
             }
             Resolved::Wired(def) => {
                 let t =
@@ -190,6 +242,11 @@ impl Controls for HidControls {
                 self.store
                     .set(&key, name, stored)
                     .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "atk-he" => {
+                atk::apply(&open_atk(device)?, &value).map_err(|e| {
+                    format!("{} Nothing else was changed.", capitalise(&e.to_string()))
+                })?;
             }
             (Resolved::Wired(_), value) => {
                 let t =

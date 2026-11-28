@@ -35,6 +35,33 @@ export function hex4(n: number): string {
   return `0x${n.toString(16).padStart(4, "0")}`;
 }
 
+/** A key's place in the keyboard matrix. */
+export interface KeyPos {
+  row: number;
+  col: number;
+}
+
+/** Distances are micrometres (1000 = 1 mm). `code` is the USB HID usage the key types. */
+export interface KeyDepth extends KeyPos {
+  code: number;
+  depth: number;
+}
+
+export interface KeyRapid extends KeyPos {
+  enabled: boolean;
+  press: number;
+  release: number;
+}
+
+export type PairMode = "last_pressed" | "first_wins" | "second_wins" | "neither" | "deeper" | "other";
+
+export interface KeyPair {
+  slot: number;
+  first: KeyPos;
+  second: KeyPos;
+  mode: PairMode;
+}
+
 /** Mirrors `anygear_core::CapabilityState`. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
@@ -42,7 +69,11 @@ export type CapabilityState =
   | { kind: "polling_rate"; hz: number; choices: number[]; changeable: boolean }
   | { kind: "onboard_memory"; enabled: boolean }
   | { kind: "wheel_range"; degrees: number | null; min: number; max: number }
-  | { kind: "wheel_centering"; percent: number | null };
+  | { kind: "wheel_centering"; percent: number | null }
+  | { kind: "actuation"; keys: KeyDepth[]; min: number; max: number }
+  | { kind: "rapid_trigger"; keys: KeyRapid[]; min: number; max: number }
+  | { kind: "dead_zone"; top: number; bottom: number; max: number }
+  | { kind: "key_pairs"; pairs: KeyPair[]; slots: number };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -50,7 +81,12 @@ export type CapabilityValue =
   | { kind: "polling_rate"; value: number }
   | { kind: "onboard_memory"; value: boolean }
   | { kind: "wheel_range"; value: number }
-  | { kind: "wheel_centering"; value: number };
+  | { kind: "wheel_centering"; value: number }
+  | { kind: "actuation"; value: { keys: KeyPos[]; depth: number } }
+  | { kind: "rapid_trigger"; value: { keys: KeyPos[]; enabled: boolean; press: number; release: number } }
+  | { kind: "dead_zone"; value: { top: number; bottom: number } }
+  | { kind: "key_pair"; value: KeyPair }
+  | { kind: "clear_key_pair"; value: number };
 
 export interface DeviceControls {
   name: string;

@@ -1,4 +1,4 @@
-import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls } from "./types.ts";
+import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, KeyDepth, KeyPair, KeyRapid } from "./types.ts";
 
 /** Real readings from the owner's desk, for checking the UI in a browser without Tauri. */
 const i = (interface_number: number, usage_page: number, usage: number) => ({
@@ -69,8 +69,67 @@ function g29Controls(): DeviceControls {
   };
 }
 
+/** The owner's RS7 Air as read on 2026-11-28: base layer, depths (um) and rapid trigger. */
+const RS7_KEYMAP = [
+  [0x29, 0x3a, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x49, 0x4c],
+  [0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a, 0x4d],
+  [0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31, 0x4b],
+  [0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0x00, 0x28, 0x4e],
+  [0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x00, 0x52, 0x00],
+  [0xe0, 0xe3, 0xe2, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0xe6, 0x5221, 0x00, 0x50, 0x51, 0x4f],
+];
+const RS7_DEPTH: Record<string, number> = { "2:1": 50, "2:2": 50, "2:3": 50, "3:0": 3300, "3:1": 50, "3:2": 50, "3:3": 50, "3:4": 2000, "5:1": 3300 };
+const RS7_RT_OFF = new Set(["3:4", "4:0", "4:3", "5:0", "5:1", "5:2"]);
+
+const rs7 = {
+  depths: RS7_KEYMAP.flatMap((row, r) =>
+    row.flatMap((code, c) => (code ? [{ row: r, col: c, code, depth: RS7_DEPTH[`${r}:${c}`] ?? 500 }] : [])),
+  ) as KeyDepth[],
+  rapid: RS7_KEYMAP.flatMap((row, r) =>
+    row.flatMap((code, c) => (code ? [{ row: r, col: c, enabled: !RS7_RT_OFF.has(`${r}:${c}`), press: 1, release: 1 }] : [])),
+  ) as KeyRapid[],
+  dead: { top: 0, bottom: 0 },
+  pairs: [
+    { slot: 0, first: { row: 3, col: 1 }, second: { row: 3, col: 3 }, mode: "last_pressed" },
+    { slot: 1, first: { row: 2, col: 1 }, second: { row: 2, col: 3 }, mode: "last_pressed" },
+  ] as KeyPair[],
+};
+
+function rs7Controls(): DeviceControls {
+  return {
+    name: "ATK RS7 Air",
+    definition: "atk-rs7-air",
+    kind: "keyboard",
+    experimental: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "actuation", keys: rs7.depths.map((k) => ({ ...k })), min: 50, max: 3300 },
+        { kind: "rapid_trigger", keys: rs7.rapid.map((k) => ({ ...k })), min: 1, max: 3300 },
+        { kind: "dead_zone", ...rs7.dead, max: 1000 },
+        { kind: "key_pairs", pairs: rs7.pairs.map((p) => ({ ...p })), slots: 20 },
+      ],
+    },
+  };
+}
+
+function rs7Set(value: CapabilityValue): DeviceControls {
+  const has = (keys: { row: number; col: number }[], k: { row: number; col: number }) => keys.some((x) => x.row === k.row && x.col === k.col);
+  if (value.kind === "actuation") for (const k of rs7.depths) if (has(value.value.keys, k)) k.depth = value.value.depth;
+  if (value.kind === "rapid_trigger")
+    for (const k of rs7.rapid) if (has(value.value.keys, k)) Object.assign(k, { enabled: value.value.enabled, press: value.value.press, release: value.value.release });
+  if (value.kind === "dead_zone") rs7.dead = { ...value.value };
+  if (value.kind === "key_pair") rs7.pairs = [...rs7.pairs.filter((p) => p.slot !== value.value.slot), value.value].sort((a, b) => a.slot - b.slot);
+  if (value.kind === "clear_key_pair") rs7.pairs = rs7.pairs.filter((p) => p.slot !== value.value);
+  return rs7Controls();
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
+  if (d.vendor_id === 0x373b && d.product_id === 0x1220) return rs7Controls();
   if (d.vendor_id !== 0x046d || d.product_id !== 0xc547) return null;
   if (mode === "asleep") return { ...superlightControls(), state: { status: "not_responding" } };
   if (mode === "sleeping") return { ...superlightControls(), asleep: true, pending: sleepingQueue };
@@ -89,6 +148,7 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "onboard_memory") superlight.onboard = value.value;
     return { ...superlightControls(), asleep: true, pending: [...sleepingQueue] };
   }
+  if (d.product_id === 0x1220) return rs7Set(value);
   if (d.product_id === 0xc24f) {
     if (value.kind === "wheel_range") wheel.degrees = value.value;
     if (value.kind === "wheel_centering") wheel.centering = value.value;

@@ -60,6 +60,7 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 - **Badge**: pill with a `--line` border and `--fg-muted` text; tinted only when it shows a state, such as "Experimental" in `--warn`.
 - **Device row**: name in Sans 600, maker in `--fg-muted`, ID in Mono `--fg-faint`.
 - **Value control**: setting name on the left, current value in Mono on the right, slider or stepper beneath.
+- **Keyboard map**: the keyboard drawn from its own key matrix. Each key carries its label and its value in Mono, and fills from the bottom as deep as its actuation point (the fill glides when it changes). Selected keys get a `--fg` outline; click to select, drag to paint a selection. Settings for the selection sit underneath, never in a pop-up.
 
 ## Motion
 

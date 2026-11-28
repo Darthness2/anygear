@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deviceControls, deviceSet, errorText } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
+import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
@@ -49,7 +50,9 @@ export function DevicePage({
       setLoad({ state: "ready", controls });
       onControls(controls);
     } catch (error) {
-      setLoad({ state: "error", message: errorText(error) });
+      // A background refresh that fails (another app talking to the device at the same moment,
+      // say) keeps the settings on screen; the next refresh or change will tell.
+      setLoad((prev) => (prev.state === "ready" && prev.controls ? prev : { state: "error", message: errorText(error) }));
     }
   }, [device, onControls]);
 
@@ -81,6 +84,8 @@ export function DevicePage({
   const controls = load.state === "ready" ? load.controls : null;
   const caps = controls?.state.status === "ready" ? controls.state.capabilities : [];
   const battery = caps.find((c): c is Extract<CapabilityState, { kind: "battery" }> => c.kind === "battery");
+  const actuation = caps.find((c): c is Extract<CapabilityState, { kind: "actuation" }> => c.kind === "actuation");
+  const rapid = caps.find((c): c is Extract<CapabilityState, { kind: "rapid_trigger" }> => c.kind === "rapid_trigger");
   // Never reached yet while asleep: there are no settings to show.
   const unreachable = controls?.state.status === "not_responding";
   // Asleep but known: settings stay on screen and editable.
@@ -182,8 +187,14 @@ export function DevicePage({
                 return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
               case "wheel_centering":
                 return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "actuation":
+                return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} busy={busy} apply={apply} />;
+              case "dead_zone":
+                return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+              case "key_pairs":
+                return actuation ? <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} busy={busy} apply={apply} /> : null;
               default:
-                return null; // Battery lives in the header.
+                return null; // Battery lives in the header; rapid trigger in the key travel card.
             }
           })}
         </div>
