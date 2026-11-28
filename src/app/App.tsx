@@ -1,41 +1,93 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
-import { audioList, deviceControls, errorText, listDevices, serviceStatus } from "./backend.ts";
+import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
-import { deviceKind, kindRank } from "./deviceKind.ts";
+import { deviceKind } from "./deviceKind.ts";
+import { GROUPS, audioGroup, audioIcon, hidGroup, hidIcon, matches, type GroupId } from "./groups.ts";
+import { Overview } from "./Overview.tsx";
+import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
+import { SettingsPage } from "./SettingsPage.tsx";
+import { Sidebar, type SidebarGroup, type SidebarItem } from "./Sidebar.tsx";
+import { TitleBar } from "./TitleBar.tsx";
 import { Updater } from "./Updater.tsx";
-import { deviceKey, deviceName, splitAudioName, type AudioDevice, type Device, type DeviceControls } from "./types.ts";
+import {
+  deviceKey,
+  deviceName,
+  splitAudioName,
+  type AudioDevice,
+  type CapabilityState,
+  type Device,
+  type DeviceControls,
+} from "./types.ts";
 
-const audioKey = (d: AudioDevice) => `audio:${d.id}`;
-
-/** The service has no change notifications yet, so the list is refreshed on a timer. */
+/** The service has no change notifications yet, so lists are refreshed on a timer. */
 const REFRESH_MS = 2000;
 
-type Load =
-  | { state: "loading" }
-  | { state: "ready"; devices: Device[] }
-  | { state: "error"; message: string };
+type Load = { state: "loading" } | { state: "ready"; devices: Device[] } | { state: "error"; message: string };
 
 /** What AnyGear knows about each device's settings: missing = not asked yet, null = none. */
 type Known = Record<string, DeviceControls | null>;
 
-function shownName(d: Device, known: Known): string {
-  return known[deviceKey(d)]?.name ?? deviceName(d);
+const audioKey = (d: AudioDevice) => `audio:${d.id}`;
+
+function capability<K extends CapabilityState["kind"]>(c: DeviceControls | null | undefined, kind: K) {
+  if (c?.state.status !== "ready") return undefined;
+  return c.state.capabilities.find((x): x is Extract<CapabilityState, { kind: K }> => x.kind === kind);
 }
 
-function byKindThenName(known: Known) {
-  return (a: Device, b: Device) =>
-    kindRank(deviceKind(a)) - kindRank(deviceKind(b)) ||
-    shownName(a, known).localeCompare(shownName(b, known));
+/** The one number worth showing next to a device: battery or rotation. */
+function hidMeta(c: DeviceControls | null | undefined): string | undefined {
+  const battery = capability(c, "battery");
+  if (battery?.percent != null) return `${battery.percent}%`;
+  const range = capability(c, "wheel_range");
+  if (range?.degrees != null) return `${range.degrees}°`;
+  return undefined;
+}
+
+async function syncTray(outputs: AudioDevice[]) {
+  if (!inTauri) return;
+  const { invoke } = await import("@tauri-apps/api/core");
+  await invoke("update_tray_outputs", {
+    outputs: outputs.map((o) => ({ id: o.id, label: splitAudioName(o.name).label, is_default: o.is_default })),
+  }).catch(() => {});
 }
 
 export function App() {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [version, setVersion] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState("overview");
   const [known, setKnown] = useState<Known>({});
   const [audio, setAudio] = useState<AudioDevice[]>([]);
+  const [query, setQuery] = useState("");
+  const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const asking = useRef(new Set<string>());
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const updatePrefs = useCallback((p: Prefs) => {
+    setPrefs(p);
+    savePrefs(p);
+  }, []);
+
+  useEffect(() => applyTheme(prefs.theme), [prefs.theme]);
+  useEffect(() => {
+    if (!inTauri) return;
+    void import("@tauri-apps/api/core").then(({ invoke }) =>
+      invoke("set_close_to_tray", { enabled: prefs.closeToTray }).catch(() => {}),
+    );
+  }, [prefs.closeToTray]);
+
+  // Ctrl+K or Ctrl+F jumps to search, as in most apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "f")) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -56,10 +108,18 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [refresh]);
 
+  // Keep the tray's Sound output menu in step with the outputs and the default.
+  const outputs = audio.filter((a) => a.direction === "output");
+  const traySignature = outputs.map((a) => `${a.id}:${a.is_default}:${a.name}`).join("|");
+  useEffect(() => {
+    void syncTray(audio.filter((a) => a.direction === "output"));
+    // Only when the outputs or the default change, not on every volume refresh.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [traySignature]);
+
   const devices = load.state === "ready" ? load.devices : [];
 
-  // Ask once about each newly seen device, so the sidebar can show real names (a receiver
-  // shows the mouse paired to it) and put configurable devices first.
+  // Ask once about each newly seen device, so the sidebar can show real names and live values.
   useEffect(() => {
     for (const d of devices) {
       const key = deviceKey(d);
@@ -72,169 +132,145 @@ export function App() {
     }
   }, [devices, known]);
 
-  const learn = useCallback((key: string, c: DeviceControls | null) => {
-    setKnown((k) => ({ ...k, [key]: c }));
-  }, []);
+  const groups: SidebarGroup[] = useMemo(() => {
+    // A USB DAC also shows up as a media-key device; its audio entry covers it.
+    const coveredByAudio = (d: Device) =>
+      deviceKind(d) === "Media controls" &&
+      !!d.product &&
+      audio.some((a) => a.name.toLowerCase().includes(d.product!.trim().toLowerCase()));
+    const items: Record<GroupId, SidebarItem[]> = { input: [], racing: [], output: [], mic: [], other: [] };
+    for (const d of devices) {
+      if (coveredByAudio(d)) continue;
+      const c = known[deviceKey(d)];
+      const name = c?.name ?? deviceName(d);
+      const sleeping = !!c && (c.asleep || c.state.status === "not_responding");
+      const kind = kindLabel(d, c);
+      const item: SidebarItem = {
+        key: deviceKey(d),
+        name,
+        sub: c === null ? `${kind}, no settings yet` : sleeping ? `${kind}, sleeping` : kind,
+        icon: hidIcon(d, c),
+        meta: hidMeta(c),
+        quiet: c === null,
+        sleeping,
+      };
+      if (matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(item);
+    }
+    for (const a of audio) {
+      const { label, hardware } = splitAudioName(a.name);
+      const item: SidebarItem = {
+        key: audioKey(a),
+        name: label,
+        sub: hardware ?? audioKindLabel(a),
+        icon: audioIcon(a),
+        meta: a.muted ? "Muted" : `${a.volume}%`,
+        tags: a.is_default ? ["Default"] : undefined,
+      };
+      if (matches(query, label, hardware, audioKindLabel(a))) items[audioGroup(a)].push(item);
+    }
+    for (const list of Object.values(items)) {
+      // Configurable first, then the default audio device, then by name.
+      list.sort(
+        (x, y) =>
+          Number(!!x.quiet) - Number(!!y.quiet) || Number(!!y.tags) - Number(!!x.tags) || x.name.localeCompare(y.name),
+      );
+    }
+    return GROUPS.map((g) => ({ ...g, items: items[g.id] }));
+  }, [devices, audio, known, query]);
 
-  // A USB DAC also shows up as a media-key device; its audio entry covers it, so hide the duplicate.
-  const coveredByAudio = (d: Device) =>
-    deviceKind(d) === "Media controls" &&
-    !!d.product &&
-    audio.some((a) => a.name.toLowerCase().includes(d.product!.trim().toLowerCase()));
-  const visible = devices.filter((d) => !coveredByAudio(d));
-
-  const sort = byKindThenName(known);
-  const configurable = visible.filter((d) => known[deviceKey(d)]).sort(sort);
-  const others = visible.filter((d) => !known[deviceKey(d)]).sort(sort);
-  const outputs = audio.filter((a) => a.direction === "output").sort((a, b) => Number(b.is_default) - Number(a.is_default));
-  const inputs = audio.filter((a) => a.direction === "input").sort((a, b) => Number(b.is_default) - Number(a.is_default));
-  const ordered = [...configurable, ...others];
-
-  // If the selection was unplugged, fall back to the first device.
-  const currentAudio = selected?.startsWith("audio:") ? audio.find((a) => audioKey(a) === selected) ?? null : null;
-  const current = currentAudio ? null : ordered.find((d) => deviceKey(d) === selected) ?? ordered[0] ?? null;
-  const currentKey = currentAudio ? audioKey(currentAudio) : current ? deviceKey(current) : null;
+  const currentAudio = selected.startsWith("audio:") ? audio.find((a) => audioKey(a) === selected) ?? null : null;
+  const currentDevice = devices.find((d) => deviceKey(d) === selected) ?? null;
+  // A device that was unplugged while open falls back to the overview.
+  const page = selected === "settings" ? "settings" : currentAudio ? "audio" : currentDevice ? "device" : "overview";
+  const currentKey = currentDevice ? deviceKey(currentDevice) : null;
   const onControls = useCallback(
     (c: DeviceControls | null) => {
-      if (currentKey) learn(currentKey, c);
+      if (currentKey) setKnown((k) => ({ ...k, [currentKey]: c }));
     },
-    [currentKey, learn],
+    [currentKey],
   );
 
-  const item = (d: Device) => {
-    const key = deviceKey(d);
-    const active = key === currentKey;
-    const controls = known[key];
-    const sleeping = controls?.asleep || controls?.state.status === "not_responding";
-    return (
-      <button
-        key={key}
-        type="button"
-        className="device-item"
-        aria-current={active ? "true" : undefined}
-        onClick={() => setSelected(key)}
-      >
-        <span className="status-dot" data-state={sleeping ? undefined : "ok"} title={sleeping ? "Sleeping" : undefined} />
-        <span className="device-item-text">
-          <span className="device-item-name">{shownName(d, known)}</span>
-          <span className="device-item-kind">{kindLabel(d, controls)}</span>
-        </span>
-      </button>
-    );
+  const open = (key: string) => {
+    setSelected(key);
+    setQuery("");
   };
 
-  const audioItem = (a: AudioDevice) => {
-    const key = audioKey(a);
-    const { label, hardware } = splitAudioName(a.name);
-    return (
-      <button
-        key={key}
-        type="button"
-        className="device-item"
-        aria-current={key === currentKey ? "true" : undefined}
-        onClick={() => setSelected(key)}
-      >
-        <span className="status-dot" data-state={a.muted ? undefined : "ok"} title={a.muted ? "Muted" : undefined} />
-        <span className="device-item-text">
-          <span className="device-item-name">
-            {label}
-            {a.is_default && <span className="default-mark">Default</span>}
-          </span>
-          <span className="device-item-kind">{hardware ?? audioKindLabel(a)}</span>
-        </span>
-      </button>
-    );
+  const toggleGroup = (id: GroupId) =>
+    updatePrefs({
+      ...prefs,
+      collapsed: prefs.collapsed.includes(id) ? prefs.collapsed.filter((g) => g !== id) : [...prefs.collapsed, id],
+    });
+
+  const muteFromTile = (key: string) => {
+    const a = audio.find((x) => audioKey(x) === key);
+    if (a) void audioSet(a.id, { kind: "muted", value: !a.muted }).then(setAudio).catch(() => {});
   };
 
-  const heading = (title: string, count: number) => (
-    <div className="sidebar-heading">
-      <span>{title}</span>
-      <span className="mono count">{count}</span>
-    </div>
+  const footer = (
+    <>
+      <div className="service-line">
+        {load.state === "error" ? (
+          <>
+            <span className="status-dot" data-state="fail" /> Service not running
+          </>
+        ) : version ? (
+          <>
+            <span className="status-dot" data-state="ok" /> Running
+          </>
+        ) : (
+          <>
+            <span className="status-dot" /> Connecting…
+          </>
+        )}
+      </div>
+      <Updater version={version} />
+    </>
   );
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">AnyGear</div>
+    <div className="window">
+      <TitleBar query={query} onQuery={setQuery} searchRef={searchRef} />
+      <div className="shell">
+        <Sidebar
+          groups={groups}
+          selected={page === "overview" ? "overview" : selected}
+          onSelect={open}
+          collapsed={prefs.collapsed}
+          onToggle={toggleGroup}
+          searching={query.trim() !== ""}
+          footer={footer}
+        />
 
-        <nav className="device-list" aria-label="Connected devices">
-          {configurable.length > 0 && (
-            <>
-              <div className="sidebar-heading">
-                <span>Configurable</span>
-                <span className="mono count">{configurable.length}</span>
-              </div>
-              {configurable.map(item)}
-            </>
+        <main className="content">
+          {load.state === "loading" && <p className="quiet">Looking for devices…</p>}
+
+          {load.state === "error" && (
+            <div className="notice panel">
+              <h2>AnyGear can’t reach its service</h2>
+              <p>{load.message}</p>
+              <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
+                Try again
+              </button>
+            </div>
           )}
-          {outputs.length > 0 && (
-            <>
-              {heading("Sound output", outputs.length)}
-              {outputs.map(audioItem)}
-            </>
+
+          {load.state === "ready" && page === "overview" && (
+            <Overview
+              groups={groups}
+              onOpen={open}
+              onMute={muteFromTile}
+              muted={(k) => audio.find((a) => audioKey(a) === k)?.muted ?? null}
+            />
           )}
-          {inputs.length > 0 && (
-            <>
-              {heading("Microphones", inputs.length)}
-              {inputs.map(audioItem)}
-            </>
+          {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}
+          {page === "audio" && currentAudio && (
+            <AudioPage key={audioKey(currentAudio)} device={currentAudio} devices={audio} onDevices={setAudio} />
           )}
-          {others.length > 0 && (
-            <>
-              {heading(configurable.length > 0 || audio.length > 0 ? "Other devices" : "Devices", others.length)}
-              {others.map(item)}
-            </>
+          {page === "device" && currentDevice && (
+            <DevicePage key={deviceKey(currentDevice)} device={currentDevice} onControls={onControls} />
           )}
-        </nav>
-
-        <div className="sidebar-foot">
-          <div className="service-line">
-            {load.state === "error" ? (
-              <>
-                <span className="status-dot" data-state="fail" /> Service not running
-              </>
-            ) : version ? (
-              <>
-                <span className="status-dot" data-state="ok" /> Service running
-              </>
-            ) : (
-              <>
-                <span className="status-dot" /> Connecting…
-              </>
-            )}
-          </div>
-          <Updater version={version} />
-        </div>
-      </aside>
-
-      <main className="content">
-        {load.state === "loading" && <p className="quiet">Looking for devices…</p>}
-
-        {load.state === "error" && (
-          <div className="notice panel">
-            <h2>AnyGear can’t reach its service</h2>
-            <p>{load.message}</p>
-            <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
-              Try again
-            </button>
-          </div>
-        )}
-
-        {load.state === "ready" && current === null && currentAudio === null && (
-          <div className="notice panel">
-            <h2>No devices found</h2>
-            <p>Plug in a keyboard, mouse, wheel or controller and it will appear here.</p>
-          </div>
-        )}
-
-        {currentAudio !== null && (
-          <AudioPage key={audioKey(currentAudio)} device={currentAudio} devices={audio} onDevices={setAudio} />
-        )}
-        {current !== null && (
-          <DevicePage key={deviceKey(current)} device={current} onControls={onControls} />
-        )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

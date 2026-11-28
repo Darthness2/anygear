@@ -76,14 +76,21 @@ export interface AudioDevice {
   volume: number;
   muted: boolean;
   balance: number | null;
-  format: { sample_rate: number; bits: number; channels: number } | null;
+  format: AudioFormat | null;
+}
+
+export interface AudioFormat {
+  sample_rate: number;
+  bits: number;
+  channels: number;
 }
 
 export type AudioValue =
   | { kind: "volume"; value: number }
   | { kind: "muted"; value: boolean }
   | { kind: "balance"; value: number }
-  | { kind: "make_default" };
+  | { kind: "make_default" }
+  | { kind: "format"; value: AudioFormat };
 
 /** Names Windows gives every device of a kind; on their own they don't tell devices apart. */
 const GENERIC = new Set(["microphone", "speakers", "headphones", "headset", "line", "line in", "line out", "digital output", "microphone array"]);

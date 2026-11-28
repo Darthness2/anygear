@@ -1,0 +1,65 @@
+import { deviceKind } from "./deviceKind.ts";
+import type { AudioDevice, Device, DeviceControls } from "./types.ts";
+
+/** Sidebar groups, in display order. */
+export type GroupId = "input" | "racing" | "output" | "mic" | "other";
+
+export const GROUPS: { id: GroupId; title: string }[] = [
+  { id: "input", title: "Mice and keyboards" },
+  { id: "racing", title: "Racing and controllers" },
+  { id: "output", title: "Sound output" },
+  { id: "mic", title: "Microphones" },
+  { id: "other", title: "Other devices" },
+];
+
+/** The icon a device gets: what it is, as plainly as AnyGear can tell. */
+export type IconKind = "mouse" | "keyboard" | "wheel" | "controller" | "headphones" | "speaker" | "monitor" | "digital" | "mic" | "other";
+
+export function hidIcon(d: Device, c: DeviceControls | null | undefined): IconKind {
+  if (c?.kind === "mouse" || c?.kind === "keyboard" || c?.kind === "wheel") return c.kind;
+  switch (deviceKind(d)) {
+    case "Mouse":
+      return "mouse";
+    case "Keyboard":
+    case "Keyboard or mouse":
+      return "keyboard";
+    case "Wheel or joystick":
+      return "wheel";
+    case "Controller":
+      return "controller";
+    default:
+      return "other";
+  }
+}
+
+export function hidGroup(d: Device, c: DeviceControls | null | undefined): GroupId {
+  const icon = hidIcon(d, c);
+  if (icon === "mouse" || icon === "keyboard") return "input";
+  if (icon === "wheel" || icon === "controller") return "racing";
+  return "other";
+}
+
+export function audioIcon(a: AudioDevice): IconKind {
+  if (a.direction === "input") return "mic";
+  switch (a.form_factor) {
+    case "headphones":
+    case "headset":
+      return "headphones";
+    case "display":
+      return "monitor";
+    case "spdif":
+      return "digital";
+    default:
+      return "speaker";
+  }
+}
+
+export function audioGroup(a: AudioDevice): GroupId {
+  return a.direction === "output" ? "output" : "mic";
+}
+
+/** Case-insensitive match on any of the given texts, for the search box. */
+export function matches(query: string, ...texts: (string | null | undefined)[]): boolean {
+  const q = query.trim().toLowerCase();
+  return !q || texts.some((t) => t?.toLowerCase().includes(q));
+}

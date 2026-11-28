@@ -26,7 +26,7 @@ AnyGear configures any plugged-in accessory (keyboards, mice, wheels) regardless
 | `crates/anygear-cli` | The command-line tool, binary `anygear` |
 | `DESIGN.md` | The design language for the website and the desktop app |
 | `src/styles/` | Shared design tokens and base components; never hard-code colours or sizes |
-| `src-tauri/` | The Tauri 2 desktop shell (`anygear-app`); commands `list_devices`, `service_status` |
+| `src-tauri/` | The Tauri 2 desktop shell (`anygear-app`): frameless window (own title bar), tray icon with Sound output menu and close-to-tray (`tray.rs`), start at sign-in (autostart plugin, launches with `--minimized`), updater |
 | `src/app/` | The desktop app UI, built by `vite.app.config.ts` into `dist-app/` (never shipped with the website) |
 | `src/web/` | The website (Vite, React, TypeScript); the desktop UI will share `src/styles/` |
 | `tests/` | Website tests, `node --test` |

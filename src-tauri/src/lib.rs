@@ -1,5 +1,7 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
+mod tray;
+
 use anygear_core::audio::{AudioDevice, AudioFormat, AudioValue};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
@@ -24,7 +26,7 @@ fn message(e: ClientError) -> String {
 static UPDATING: AtomicBool = AtomicBool::new(false);
 
 /// Connects to the current user's service, starting it if it isn't running.
-async fn client() -> Result<Client, String> {
+pub(crate) async fn client() -> Result<Client, String> {
     if UPDATING.load(Ordering::SeqCst) {
         return Err("AnyGear is updating.".into());
     }
@@ -147,6 +149,19 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
+        .setup(|app| {
+            tray::install(app.handle())?;
+            // Started at sign-in: stay in the tray. Otherwise show the window (it starts hidden
+            // so it never flashes before the app has drawn).
+            if !std::env::args().any(|a| a == "--minimized") {
+                tray::show_main(app.handle());
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             list_devices,
             service_status,
@@ -156,7 +171,9 @@ pub fn run() {
             cancel_update,
             audio_list,
             audio_set,
-            audio_formats
+            audio_formats,
+            tray::set_close_to_tray,
+            tray::update_tray_outputs
         ])
         .run(tauri::generate_context!())
         .expect("error while running the AnyGear app");

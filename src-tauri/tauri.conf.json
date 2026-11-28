@@ -16,9 +16,13 @@
         "url": "app.html",
         "width": 1120,
         "height": 740,
-        "minWidth": 880,
-        "minHeight": 560,
-        "backgroundColor": "#000000"
+        "minWidth": 900,
+        "minHeight": 600,
+        "backgroundColor": "#000000",
+        "label": "main",
+        "decorations": false,
+        "visible": false,
+        "shadow": true
       }
     ],
     "security": {

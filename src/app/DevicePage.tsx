@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deviceControls, deviceSet, errorText } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
+import { hidIcon } from "./groups.ts";
+import { DeviceIcon } from "./icons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
 import { deviceName, formatId, hex4, type CapabilityState, type Device, type DeviceControls } from "./types.ts";
 
@@ -84,38 +86,44 @@ export function DevicePage({
 
   return (
     <div className="device-page">
-      <header className="panel panel-marked device-header">
-        <div className="device-header-top">
-          <span className="badge" title={sleeping ? "Settings shown are the last ones it reported. Changes apply when it wakes." : undefined}>
-            <span className="status-dot" data-state={sleeping || unreachable ? undefined : "ok"} />
-            {sleeping || unreachable ? "Sleeping" : "Connected"}
-          </span>
-          {battery && <BatteryPill cap={battery} />}
+      <header className="device-head">
+        <span className="head-icon" data-sleeping={sleeping || unreachable || undefined}>
+          <DeviceIcon kind={hidIcon(device, controls)} size={26} />
+        </span>
+        <div className="head-text">
+          <h1>{controls?.name ?? deviceName(device)}</h1>
+          <p className="device-meta">
+            <span className="head-status">
+              <span className="status-dot" data-state={sleeping || unreachable ? undefined : "ok"} />
+              {sleeping || unreachable ? "Sleeping" : "Connected"}
+            </span>
+            <span className="meta-sep" aria-hidden="true" />
+            <span>{kindLabel(device, controls)}</span>
+            {controls?.through_receiver && (
+              <>
+                <span className="meta-sep" aria-hidden="true" />
+                <span>Through {deviceName(device)}</span>
+              </>
+            )}
+            {waiting > 0 && (
+              <>
+                <span className="meta-sep" aria-hidden="true" />
+                <span className="waiting">
+                  {waiting === 1 ? "1 change" : `${waiting} changes`} waiting for it to wake
+                </span>
+              </>
+            )}
+          </p>
         </div>
-        <h1>{controls?.name ?? deviceName(device)}</h1>
-        <p className="device-meta">
-          <span>{kindLabel(device, controls)}</span>
-          {controls?.through_receiver && (
-            <>
-              <span className="meta-sep" aria-hidden="true" />
-              <span>Through {deviceName(device)}</span>
-            </>
-          )}
-          {waiting > 0 && (
-            <>
-              <span className="meta-sep" aria-hidden="true" />
-              <span className="waiting">
-                {waiting === 1 ? "1 change" : `${waiting} changes`} waiting for it to wake
-              </span>
-            </>
-          )}
+        <div className="head-side">
+          {battery && <BatteryPill cap={battery} />}
           {controls?.experimental && (
-            <>
-              <span className="meta-sep" aria-hidden="true" />
-              <span className="experimental">Experimental support</span>
-            </>
+            <span className="badge" title="Support for this device is new. It works, but hasn’t been confirmed by many people yet.">
+              <span className="status-dot" data-state="warn" />
+              Experimental
+            </span>
           )}
-        </p>
+        </div>
       </header>
 
       {load.state === "loading" && (

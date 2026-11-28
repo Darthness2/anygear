@@ -1,4 +1,4 @@
-import type { AudioDevice, AudioValue, CapabilityValue, Device, DeviceControls } from "./types.ts";
+import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls } from "./types.ts";
 
 /** Real readings from the owner's desk, for checking the UI in a browser without Tauri. */
 const i = (interface_number: number, usage_page: number, usage: number) => ({
@@ -125,7 +125,16 @@ export function mockAudioSet(id: string, value: AudioValue): AudioDevice[] {
     if (value.kind === "volume") return { ...d, volume: value.value };
     if (value.kind === "muted") return { ...d, muted: value.value };
     if (value.kind === "balance") return { ...d, balance: value.value };
+    if (value.kind === "format") return { ...d, format: value.value };
     return d;
   });
   return mockAudioList();
+}
+
+export function mockAudioFormats(id: string): AudioFormat[] {
+  const d = audio.find((x) => x.id === id);
+  const channels = d?.format?.channels ?? 2;
+  const out: AudioFormat[] = [];
+  for (const bits of [16, 24, 32]) for (const sample_rate of [44100, 48000, 96000, 192000, 384000]) out.push({ sample_rate, bits, channels });
+  return out;
 }

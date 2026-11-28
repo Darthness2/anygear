@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { MOCK_DEVICES, mockAudioList, mockAudioSet, mockControls, mockSet } from "./mock.ts";
-import type { AudioDevice, AudioValue, CapabilityValue, Device, DeviceControls, ServiceStatus } from "./types.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockAudioList, mockAudioSet, mockControls, mockSet } from "./mock.ts";
+import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, ServiceStatus } from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -59,4 +59,9 @@ export async function audioSet(id: string, value: AudioValue): Promise<AudioDevi
 export async function cancelUpdate(): Promise<void> {
   if (useMock) return;
   await invoke("cancel_update");
+}
+
+export async function audioFormats(id: string): Promise<AudioFormat[]> {
+  if (useMock) return mockAudioFormats(id);
+  return invoke<AudioFormat[]>("audio_formats", { id });
 }

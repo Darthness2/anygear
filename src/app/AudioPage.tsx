@@ -1,8 +1,11 @@
+import { Check, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { audioSet, errorText } from "./backend.ts";
+import { audioFormats, audioSet, errorText } from "./backend.ts";
 import { Card, Readout, Ruler } from "./cards.tsx";
+import { audioIcon } from "./groups.ts";
+import { DeviceIcon } from "./icons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
-import { splitAudioName, type AudioDevice, type AudioValue } from "./types.ts";
+import { splitAudioName, type AudioDevice, type AudioFormat, type AudioValue } from "./types.ts";
 
 /** While dragging, volume follows the hand at most this often. */
 const LIVE_EVERY_MS = 70;
@@ -23,11 +26,12 @@ export function audioKindLabel(d: AudioDevice): string {
   return d.direction === "output" ? "Audio output" : "Microphone";
 }
 
-function formatLabel(d: AudioDevice): string | null {
-  if (!d.format) return null;
-  const khz = d.format.sample_rate / 1000;
-  return `${d.format.bits}-bit, ${Number.isInteger(khz) ? khz : khz.toFixed(1)} kHz`;
+export function khz(rate: number): string {
+  const k = rate / 1000;
+  return `${Number.isInteger(k) ? k : k.toFixed(1)} kHz`;
 }
+
+const formatLabel = (f: AudioFormat) => `${f.bits}-bit, ${khz(f.sample_rate)}`;
 
 /** Sends live values while a slider moves, without flooding the service. */
 function useLiveSend(send: (v: number) => void) {
@@ -52,6 +56,77 @@ function useLiveSend(send: (v: number) => void) {
       }
     },
     [send],
+  );
+}
+
+/** Sample rate and bit depth, chosen from what the device itself reports it supports. */
+function QualityCard({ device, onPick }: { device: AudioDevice; onPick: (f: AudioFormat) => void }) {
+  const [formats, setFormats] = useState<AudioFormat[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    audioFormats(device.id)
+      .then(setFormats)
+      .catch((e) => setProblem(errorText(e)));
+  }, [device.id]);
+
+  const current = device.format;
+  const depths = [...new Set((formats ?? []).map((f) => f.bits))];
+  const rates = [...new Set((formats ?? []).map((f) => f.sample_rate))].sort((a, b) => a - b);
+  const has = (bits: number, rate: number) => (formats ?? []).some((f) => f.bits === bits && f.sample_rate === rate);
+  const pick = (bits: number, rate: number) => {
+    // Keep the other half of the choice if the device supports it; otherwise take the nearest.
+    if (!has(bits, rate)) {
+      const alt = (formats ?? []).filter((f) => f.bits === bits).sort((a, b) => Math.abs(a.sample_rate - rate) - Math.abs(b.sample_rate - rate))[0];
+      if (!alt) return;
+      rate = alt.sample_rate;
+    }
+    if (current && current.bits === bits && current.sample_rate === rate) return;
+    onPick({ bits, sample_rate: rate, channels: current?.channels ?? 2 });
+  };
+
+  return (
+    <Card title="Sound quality" wide>
+      <div className="readout">
+        <span className="mono readout-value readout-small">{current ? formatLabel(current) : "Unknown"}</span>
+      </div>
+      <p className="card-note">
+        The format Windows sends to the device. Higher sample rates only help with high-resolution music; most games and calls use 48 kHz.
+      </p>
+      {problem && <p className="card-hint">{problem}</p>}
+      {formats === null && !problem && <p className="card-hint">Checking what this device supports…</p>}
+      {formats && formats.length > 0 && current && (
+        <div className="quality-grid">
+          <div className="quality-row">
+            <span className="quality-label">Bit depth</span>
+            <div className="segmented" role="radiogroup" aria-label="Bit depth">
+              {depths.map((b) => (
+                <button key={b} type="button" role="radio" aria-checked={current.bits === b} onClick={() => pick(b, current.sample_rate)}>
+                  <span className="mono">{b}-bit</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="quality-row">
+            <span className="quality-label">Sample rate</span>
+            <div className="segmented" role="radiogroup" aria-label="Sample rate">
+              {rates.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  role="radio"
+                  aria-checked={current.sample_rate === r}
+                  disabled={!has(current.bits, r)}
+                  onClick={() => pick(current.bits, r)}
+                >
+                  <span className="mono">{khz(r)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -94,6 +169,11 @@ export function AudioPage({
   }, [device.balance]);
   const sendVolume = useLiveSend(useCallback((v: number) => void send({ kind: "volume", value: v }), [send]));
   const sendBalance = useLiveSend(useCallback((v: number) => void send({ kind: "balance", value: v }), [send]));
+  const nudge = (delta: number) => {
+    const v = Math.min(100, Math.max(0, volume + delta));
+    setVolume(v);
+    sendVolume(v, true);
+  };
 
   const previousDefault = devices.find((d) => d.direction === device.direction && d.is_default && d.id !== device.id);
   const makeDefault = () =>
@@ -107,56 +187,75 @@ export function AudioPage({
             .catch((e) => setToast({ id: ++toastId.current, tone: "fail", text: errorText(e) }))),
     );
 
+  const setQuality = (f: AudioFormat) => {
+    const before = device.format;
+    void send(
+      { kind: "format", value: f },
+      `Sound quality set to ${formatLabel(f)}`,
+      before ? () => void send({ kind: "format", value: before }, "Change undone") : undefined,
+    );
+  };
+
   const balanceText = balance === 0 ? "Centre" : balance < 0 ? `${-balance}% left` : `${balance}% right`;
-  const format = formatLabel(device);
 
   return (
     <div className="device-page">
-      <header className="panel panel-marked device-header">
-        <div className="device-header-top">
-          <span className="badge">
-            <span className="status-dot" data-state={device.muted ? undefined : "ok"} />
-            {device.muted ? "Muted" : device.is_default ? `Default ${output ? "output" : "microphone"}` : "Connected"}
-          </span>
-          {format && <span className="mono device-format">{format}</span>}
+      <header className="device-head">
+        <span className="head-icon">
+          <DeviceIcon kind={audioIcon(device)} size={26} />
+        </span>
+        <div className="head-text">
+          <h1>{label}</h1>
+          <p className="device-meta">
+            <span className="head-status">
+              <span className="status-dot" data-state={device.muted ? undefined : "ok"} />
+              {device.muted ? "Muted" : "Connected"}
+            </span>
+            <span className="meta-sep" aria-hidden="true" />
+            <span>{audioKindLabel(device)}</span>
+            {hardware && (
+              <>
+                <span className="meta-sep" aria-hidden="true" />
+                <span>{hardware}</span>
+              </>
+            )}
+          </p>
         </div>
-        <h1>{label}</h1>
-        <p className="device-meta">
-          <span>{audioKindLabel(device)}</span>
-          {hardware && (
-            <>
-              <span className="meta-sep" aria-hidden="true" />
-              <span>{hardware}</span>
-            </>
+        <div className="head-side">
+          {device.is_default ? (
+            <span className="badge">
+              <Check size={13} aria-hidden="true" />
+              Default {output ? "output" : "microphone"}
+            </span>
+          ) : (
+            <button type="button" className="btn btn-primary btn-small" onClick={makeDefault}>
+              Make default
+            </button>
           )}
-        </p>
+        </div>
       </header>
 
       <div className="cards">
-        <Card
-          title={output ? "Volume" : "Input level"}
-          wide
-          aside={
-            <button
-              type="button"
-              role="switch"
-              className="switch"
-              aria-checked={!device.muted}
-              aria-label={device.muted ? "Unmute" : "Mute"}
-              title={device.muted ? "Unmute" : "Mute"}
-              onClick={() => void send({ kind: "muted", value: !device.muted })}
-            >
-              <span />
-            </button>
-          }
-        >
+        <Card title={output ? "Volume" : "Input level"} wide>
           <div className="readout-row">
-            <Readout value={volume} unit="%" muted={device.muted} />
+            <div className="volume-lead">
+              <button
+                type="button"
+                className="mute-button"
+                aria-pressed={device.muted}
+                aria-label={device.muted ? "Unmute" : "Mute"}
+                title={device.muted ? "Unmute" : "Mute"}
+                onClick={() => void send({ kind: "muted", value: !device.muted })}
+              >
+                {device.muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+              </button>
+              <Readout value={volume} unit="%" muted={device.muted} />
+            </div>
             <div className="stepper">
-              <button type="button" aria-label="Quieter" disabled={volume <= 0} onClick={() => { const v = Math.max(0, volume - 2); setVolume(v); sendVolume(v, true); }}>
+              <button type="button" aria-label="Quieter" disabled={volume <= 0} onClick={() => nudge(-2)}>
                 −
               </button>
-              <button type="button" aria-label="Louder" disabled={volume >= 100} onClick={() => { const v = Math.min(100, volume + 2); setVolume(v); sendVolume(v, true); }}>
+              <button type="button" aria-label="Louder" disabled={volume >= 100} onClick={() => nudge(2)}>
                 +
               </button>
             </div>
@@ -188,11 +287,13 @@ export function AudioPage({
             />
             <Ruler />
           </div>
-          {device.muted && <p className="card-hint">Muted. Use the switch to turn {output ? "sound" : "the microphone"} back on.</p>}
+          {device.muted && <p className="card-hint">Muted. Press the speaker button to turn {output ? "sound" : "the microphone"} back on.</p>}
         </Card>
 
+        <QualityCard device={device} onPick={setQuality} />
+
         {device.balance !== null && (
-          <Card title="Balance">
+          <Card title="Balance" wide>
             <div className="readout">
               <span className="mono readout-value readout-small">{balanceText}</span>
             </div>
@@ -227,30 +328,13 @@ export function AudioPage({
                 }}
               />
               <div className="scale-labels" aria-hidden="true">
-                <span>L</span>
-                <span>R</span>
+                <span>Left</span>
+                <span>Double-click to centre</span>
+                <span>Right</span>
               </div>
             </div>
-            <p className="card-note">Double-click the slider to centre it.</p>
           </Card>
         )}
-
-        <Card title={output ? "Default output" : "Default microphone"}>
-          {device.is_default ? (
-            <p className="card-note">
-              Apps that follow the system setting {output ? "play through" : "listen with"} {label}.
-            </p>
-          ) : (
-            <>
-              <p className="card-note">
-                {previousDefault ? `Apps currently ${output ? "play through" : "listen with"} ${splitAudioName(previousDefault.name).label}.` : "No default is set."}
-              </p>
-              <button type="button" className="btn btn-primary" onClick={makeDefault}>
-                Use {label} as default
-              </button>
-            </>
-          )}
-        </Card>
       </div>
 
       <Toast toast={toast} onClose={closeToast} />

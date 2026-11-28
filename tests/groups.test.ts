@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { audioGroup, audioIcon, hidGroup, hidIcon, matches } from "../src/app/groups.ts";
+import type { AudioDevice, Device } from "../src/app/types.ts";
+
+const hid = (usages: [number, number][]): Device => ({
+  vendor_id: 1, product_id: 1, manufacturer: null, product: null,
+  interfaces: usages.map(([usage_page, usage], i) => ({ usage_page, usage, interface_number: i, path: `p${i}` })),
+});
+const audio = (direction: "output" | "input", form_factor: string | null): AudioDevice => ({
+  id: "x", name: "x", direction, form_factor, is_default: false, volume: 50, muted: false, balance: 0, format: null,
+});
+
+test("devices land in the group people expect", () => {
+  assert.equal(hidGroup(hid([[1, 4]]), null), "racing"); // G29
+  assert.equal(hidGroup(hid([[1, 5]]), null), "racing"); // DualSense
+  assert.equal(hidGroup(hid([[1, 2], [1, 6]]), null), "input"); // RS7 Air
+  assert.equal(hidGroup(hid([[0xff72, 0xa1]]), null), "other"); // lighting chip
+  assert.equal(audioGroup(audio("output", "speakers")), "output");
+  assert.equal(audioGroup(audio("input", "microphone")), "mic");
+});
+
+test("a definition's kind wins over a guess from interfaces", () => {
+  // The Superlight's receiver reports keyboard and mouse; its definition says mouse.
+  const receiver = hid([[1, 2], [1, 6]]);
+  assert.equal(hidIcon(receiver, { kind: "mouse" } as never), "mouse");
+  assert.equal(hidIcon(receiver, null), "keyboard");
+});
+
+test("audio icons follow the form factor", () => {
+  assert.equal(audioIcon(audio("output", "headphones")), "headphones");
+  assert.equal(audioIcon(audio("output", "display")), "monitor");
+  assert.equal(audioIcon(audio("output", "spdif")), "digital");
+  assert.equal(audioIcon(audio("output", null)), "speaker");
+  assert.equal(audioIcon(audio("input", null)), "mic");
+});
+
+test("search matches any text, ignoring case and spaces", () => {
+  assert.ok(matches("iem", "IEMs", "KM-HIFI"));
+  assert.ok(matches("  ", "anything"));
+  assert.ok(!matches("g29", "IEMs", null));
+});
