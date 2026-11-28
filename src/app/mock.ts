@@ -105,11 +105,11 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
 
 /** The owner's real audio devices on 2026-11-28, for checking the audio screens. */
 let audio: AudioDevice[] = [
-  { id: "out-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "output", form_factor: "speakers", is_default: true, volume: 9, muted: false, balance: 0, format: { sample_rate: 384000, bits: 32, channels: 2 } },
-  { id: "out-x27", name: "X27U X2 (NVIDIA High Definition Audio)", direction: "output", form_factor: "display", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 } },
-  { id: "out-spdif", name: "Realtek Digital Output (Realtek(R) Audio)", direction: "output", form_factor: "spdif", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 } },
-  { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 } },
-  { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 } },
+  { id: "out-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "output", form_factor: "speakers", is_default: true, volume: 9, muted: false, balance: 0, format: { sample_rate: 384000, bits: 32, channels: 2 }, active: true },
+  { id: "out-x27", name: "X27U X2 (NVIDIA High Definition Audio)", direction: "output", form_factor: "display", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false },
+  { id: "out-spdif", name: "Realtek Digital Output (Realtek(R) Audio)", direction: "output", form_factor: "spdif", is_default: false, volume: 100, muted: false, balance: 0, format: { sample_rate: 48000, bits: 16, channels: 2 }, active: false },
+  { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 }, active: false },
+  { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 }, active: false },
 ];
 
 export function mockAudioList(): AudioDevice[] {

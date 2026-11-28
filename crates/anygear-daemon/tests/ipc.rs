@@ -312,6 +312,7 @@ async fn audio_list_and_set() {
         muted: false,
         balance: Some(0),
         format: None,
+        active: false,
     };
     let endpoint = Endpoint::for_test(&format!("audio-{}", std::process::id()));
     let server = bind(&endpoint).await.unwrap();

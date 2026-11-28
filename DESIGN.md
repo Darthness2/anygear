@@ -49,6 +49,7 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 - Radius: `--radius-sm` 6px for buttons and inputs, `--radius-md` 10px for panels, `--radius-full` for pills and status dots.
 - Website: a 1100px max width, left-aligned text, a faint 64px grid behind the hero only.
 - Desktop app: the app draws its own title bar (brand, search with Ctrl+K, window buttons; macOS keeps its own buttons on the left). Below it, a sidebar with "All devices", devices grouped by type in collapsible groups (Mice and keyboards, Racing and controllers, Sound output, Microphones, Other devices) each with an icon and one live value, and Settings at the bottom. "All devices" is an overview of tiles. A device page opens with a compact header (icon, name, status line, one primary action on the right) followed by setting cards.
+- Only devices in use are listed by default: configurable devices, the default output and microphone, and audio that played or recorded in the last 10 minutes. Everything else sits behind "Show N hidden devices". Any device can be hidden or set to always show from its page header. Search always finds every device.
 - Icons come from Lucide, at 1.6 stroke, never decorative: each one names a device type or an action.
 
 ## Components (shared vocabulary)

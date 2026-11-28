@@ -4,6 +4,7 @@ import { audioFormats, audioSet, errorText } from "./backend.ts";
 import { Card, Readout, Ruler } from "./cards.tsx";
 import { audioIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
+import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
 import { splitAudioName, type AudioDevice, type AudioFormat, type AudioValue } from "./types.ts";
 
@@ -134,10 +135,12 @@ export function AudioPage({
   device,
   devices,
   onDevices,
+  show,
 }: {
   device: AudioDevice;
   devices: AudioDevice[];
   onDevices: (d: AudioDevice[]) => void;
+  show: ShowControls;
 }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastId = useRef(0);
@@ -222,6 +225,7 @@ export function AudioPage({
           </p>
         </div>
         <div className="head-side">
+          <ShowButtons show={show} />
           {device.is_default ? (
             <span className="badge">
               <Check size={13} aria-hidden="true" />

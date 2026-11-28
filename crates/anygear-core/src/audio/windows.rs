@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use windows::core::{GUID, PCWSTR, PWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Foundation::PROPERTYKEY;
-use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
+use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
     eCapture, eCommunications, eConsole, eMultimedia, eRender, EDataFlow, IAudioClient, IMMDevice,
     IMMDeviceEnumerator, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor,
@@ -237,6 +237,11 @@ unsafe fn describe(
         name,
         direction,
         form_factor,
+        // The level meter reads above zero only while sound passes through the device.
+        active: device
+            .Activate::<IAudioMeterInformation>(CLSCTX_ALL, None)
+            .and_then(|m| m.GetPeakValue())
+            .is_ok_and(|peak| peak > 0.0001),
         volume: (level * 100.0).round().clamp(0.0, 100.0) as u8,
         muted,
         balance,

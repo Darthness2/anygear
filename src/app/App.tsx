@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
 import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind } from "./deviceKind.ts";
-import { GROUPS, audioGroup, audioIcon, hidGroup, hidIcon, matches, type GroupId } from "./groups.ts";
+import { Eye, EyeOff } from "lucide-react";
+import { GROUPS, RECENT_MS, audioGroup, audioIcon, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
 import { Sidebar, type SidebarGroup, type SidebarItem } from "./Sidebar.tsx";
 import { TitleBar } from "./TitleBar.tsx";
+import { type ShowControls } from "./ShowButtons.tsx";
 import { Updater } from "./Updater.tsx";
 import {
   deviceKey,
@@ -61,6 +63,8 @@ export function App() {
   const [query, setQuery] = useState("");
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const asking = useRef(new Set<string>());
+  /** When each audio device last had sound passing through it. */
+  const lastActive = useRef(new Map<string, number>());
   const searchRef = useRef<HTMLInputElement>(null);
 
   const updatePrefs = useCallback((p: Prefs) => {
@@ -132,7 +136,25 @@ export function App() {
     }
   }, [devices, known]);
 
-  const groups: SidebarGroup[] = useMemo(() => {
+  const now = Date.now();
+  for (const a of audio) if (a.active) lastActive.current.set(audioKey(a), now);
+  const searching = query.trim() !== "";
+  let hiddenCount = 0;
+
+  /** Decides whether an item is listed, and marks unused or hidden ones when they are. */
+  const place = (item: SidebarItem, inUse: boolean): SidebarItem | null => {
+    const state = visibility(item.key, inUse, prefs);
+    if (state === "shown") return item;
+    // Searching finds everything; the open device never vanishes from under you.
+    if (!prefs.showHidden && !searching && item.key !== selected) {
+      hiddenCount++;
+      return null;
+    }
+    return { ...item, quiet: true, tags: [...(item.tags ?? []), state === "hidden" ? "Hidden" : "Not in use"] };
+  };
+
+  // Recomputed every render (the lists are small), so the hidden count is always current.
+  const groups: SidebarGroup[] = (() => {
     // A USB DAC also shows up as a media-key device; its audio entry covers it.
     const coveredByAudio = (d: Device) =>
       deviceKind(d) === "Media controls" &&
@@ -154,7 +176,8 @@ export function App() {
         quiet: c === null,
         sleeping,
       };
-      if (matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(item);
+      const placed = place(item, !!c);
+      if (placed && matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(placed);
     }
     for (const a of audio) {
       const { label, hardware } = splitAudioName(a.name);
@@ -166,7 +189,9 @@ export function App() {
         meta: a.muted ? "Muted" : `${a.volume}%`,
         tags: a.is_default ? ["Default"] : undefined,
       };
-      if (matches(query, label, hardware, audioKindLabel(a))) items[audioGroup(a)].push(item);
+      const recent = now - (lastActive.current.get(item.key) ?? 0) < RECENT_MS;
+      const placed = place(item, a.is_default || a.active || recent);
+      if (placed && matches(query, label, hardware, audioKindLabel(a))) items[audioGroup(a)].push(placed);
     }
     for (const list of Object.values(items)) {
       // Configurable first, then the default audio device, then by name.
@@ -176,7 +201,7 @@ export function App() {
       );
     }
     return GROUPS.map((g) => ({ ...g, items: items[g.id] }));
-  }, [devices, audio, known, query]);
+  })();
 
   const currentAudio = selected.startsWith("audio:") ? audio.find((a) => audioKey(a) === selected) ?? null : null;
   const currentDevice = devices.find((d) => deviceKey(d) === selected) ?? null;
@@ -189,6 +214,31 @@ export function App() {
     },
     [currentKey],
   );
+
+  const stateOf = (key: string): Visibility => {
+    if (prefs.hidden.includes(key)) return "hidden";
+    if (prefs.pinned.includes(key)) return "shown";
+    const a = audio.find((x) => audioKey(x) === key);
+    const inUse = a ? a.is_default || a.active || now - (lastActive.current.get(key) ?? 0) < RECENT_MS : !!known[key];
+    return inUse ? "shown" : "unused";
+  };
+  const without = (list: string[], key: string) => list.filter((k) => k !== key);
+  const showControls = (key: string): ShowControls => ({
+    state: stateOf(key),
+    pinned: prefs.pinned.includes(key),
+    onPin: () =>
+      updatePrefs({
+        ...prefs,
+        hidden: without(prefs.hidden, key),
+        pinned: prefs.pinned.includes(key) ? without(prefs.pinned, key) : [...prefs.pinned, key],
+      }),
+    onHide: () =>
+      updatePrefs({
+        ...prefs,
+        pinned: without(prefs.pinned, key),
+        hidden: prefs.hidden.includes(key) ? without(prefs.hidden, key) : [...prefs.hidden, key],
+      }),
+  });
 
   const open = (key: string) => {
     setSelected(key);
@@ -227,6 +277,16 @@ export function App() {
     </>
   );
 
+  const hiddenToggle =
+    hiddenCount > 0 || prefs.showHidden ? (
+      <button type="button" className="nav-item" onClick={() => updatePrefs({ ...prefs, showHidden: !prefs.showHidden })}>
+        {prefs.showHidden ? <EyeOff size={16} strokeWidth={1.6} aria-hidden="true" /> : <Eye size={16} strokeWidth={1.6} aria-hidden="true" />}
+        <span>
+          {prefs.showHidden ? "Hide unused devices" : `Show ${hiddenCount} hidden ${hiddenCount === 1 ? "device" : "devices"}`}
+        </span>
+      </button>
+    ) : null;
+
   return (
     <div className="window">
       <TitleBar query={query} onQuery={setQuery} searchRef={searchRef} />
@@ -237,8 +297,9 @@ export function App() {
           onSelect={open}
           collapsed={prefs.collapsed}
           onToggle={toggleGroup}
-          searching={query.trim() !== ""}
+          searching={searching}
           footer={footer}
+          extra={hiddenToggle}
         />
 
         <main className="content">
@@ -264,10 +325,21 @@ export function App() {
           )}
           {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}
           {page === "audio" && currentAudio && (
-            <AudioPage key={audioKey(currentAudio)} device={currentAudio} devices={audio} onDevices={setAudio} />
+            <AudioPage
+              key={audioKey(currentAudio)}
+              device={currentAudio}
+              devices={audio}
+              onDevices={setAudio}
+              show={showControls(audioKey(currentAudio))}
+            />
           )}
           {page === "device" && currentDevice && (
-            <DevicePage key={deviceKey(currentDevice)} device={currentDevice} onControls={onControls} />
+            <DevicePage
+              key={deviceKey(currentDevice)}
+              device={currentDevice}
+              onControls={onControls}
+              show={showControls(deviceKey(currentDevice))}
+            />
           )}
         </main>
       </div>

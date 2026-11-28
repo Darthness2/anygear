@@ -63,3 +63,19 @@ export function matches(query: string, ...texts: (string | null | undefined)[]):
   const q = query.trim().toLowerCase();
   return !q || texts.some((t) => t?.toLowerCase().includes(q));
 }
+
+/**
+ * Whether a device appears without asking. "unused" devices (not configurable, not playing,
+ * not the default) are tucked away automatically; "hidden" ones were hidden by hand; pinned ones
+ * always show.
+ */
+export type Visibility = "shown" | "unused" | "hidden";
+
+export function visibility(key: string, inUse: boolean, prefs: { pinned: string[]; hidden: string[] }): Visibility {
+  if (prefs.hidden.includes(key)) return "hidden";
+  if (inUse || prefs.pinned.includes(key)) return "shown";
+  return "unused";
+}
+
+/** Audio that played or recorded this recently still counts as in use, so it doesn't flicker away between songs. */
+export const RECENT_MS = 10 * 60 * 1000;

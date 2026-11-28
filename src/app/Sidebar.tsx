@@ -29,6 +29,7 @@ export function Sidebar({
   onToggle,
   searching,
   footer,
+  extra,
 }: {
   groups: SidebarGroup[];
   selected: string;
@@ -37,6 +38,8 @@ export function Sidebar({
   onToggle: (id: GroupId) => void;
   searching: boolean;
   footer: React.ReactNode;
+  /** Shown above Settings: the hidden-devices switch. */
+  extra?: React.ReactNode;
 }) {
   const nav = (key: string, label: string, icon: React.ReactNode) => (
     <button type="button" className="nav-item" aria-current={selected === key ? "page" : undefined} onClick={() => onSelect(key)}>
@@ -102,6 +105,7 @@ export function Sidebar({
       </div>
 
       <div className="sidebar-foot">
+        {extra}
         {nav("settings", "Settings", <Settings size={16} strokeWidth={1.6} aria-hidden="true" />)}
         {footer}
       </div>

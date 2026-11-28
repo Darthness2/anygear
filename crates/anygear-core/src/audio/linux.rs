@@ -91,6 +91,7 @@ fn devices(kind: &str, direction: Direction) -> Result<Vec<AudioDevice>, String>
             muted: d["mute"].as_bool().unwrap_or(false),
             balance,
             format: d["sample_specification"].as_str().and_then(parse_spec),
+            active: d["state"].as_str() == Some("RUNNING"),
         });
     }
     Ok(out)

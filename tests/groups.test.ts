@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { audioGroup, audioIcon, hidGroup, hidIcon, matches } from "../src/app/groups.ts";
+import { audioGroup, audioIcon, hidGroup, hidIcon, matches, visibility } from "../src/app/groups.ts";
 import type { AudioDevice, Device } from "../src/app/types.ts";
 
 const hid = (usages: [number, number][]): Device => ({
@@ -8,7 +8,7 @@ const hid = (usages: [number, number][]): Device => ({
   interfaces: usages.map(([usage_page, usage], i) => ({ usage_page, usage, interface_number: i, path: `p${i}` })),
 });
 const audio = (direction: "output" | "input", form_factor: string | null): AudioDevice => ({
-  id: "x", name: "x", direction, form_factor, is_default: false, volume: 50, muted: false, balance: 0, format: null,
+  id: "x", name: "x", direction, form_factor, is_default: false, volume: 50, muted: false, balance: 0, format: null, active: false,
 });
 
 test("devices land in the group people expect", () => {
@@ -39,4 +39,12 @@ test("search matches any text, ignoring case and spaces", () => {
   assert.ok(matches("iem", "IEMs", "KM-HIFI"));
   assert.ok(matches("  ", "anything"));
   assert.ok(!matches("g29", "IEMs", null));
+});
+
+test("devices in use show; others tuck away; hand-made choices win", () => {
+  const none = { pinned: [], hidden: [] };
+  assert.equal(visibility("a", true, none), "shown");
+  assert.equal(visibility("a", false, none), "unused");
+  assert.equal(visibility("a", false, { pinned: ["a"], hidden: [] }), "shown");
+  assert.equal(visibility("a", true, { pinned: [], hidden: ["a"] }), "hidden", "hiding wins even when in use");
 });

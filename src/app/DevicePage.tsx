@@ -4,6 +4,7 @@ import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCar
 import { deviceKind } from "./deviceKind.ts";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
+import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
 import { deviceName, formatId, hex4, type CapabilityState, type Device, type DeviceControls } from "./types.ts";
 
@@ -31,9 +32,11 @@ export function kindLabel(device: Device, controls: DeviceControls | null | unde
 export function DevicePage({
   device,
   onControls,
+  show: showButtons,
 }: {
   device: Device;
   onControls: (c: DeviceControls | null) => void;
+  show: ShowControls;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
@@ -116,6 +119,7 @@ export function DevicePage({
           </p>
         </div>
         <div className="head-side">
+          <ShowButtons show={showButtons} />
           {battery && <BatteryPill cap={battery} />}
           {controls?.experimental && (
             <span className="badge" title="Support for this device is new. It works, but hasn’t been confirmed by many people yet.">

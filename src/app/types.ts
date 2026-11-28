@@ -77,6 +77,8 @@ export interface AudioDevice {
   muted: boolean;
   balance: number | null;
   format: AudioFormat | null;
+  /** Sound is passing through it right now. */
+  active: boolean;
 }
 
 export interface AudioFormat {

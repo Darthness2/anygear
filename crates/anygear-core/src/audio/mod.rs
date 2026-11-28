@@ -40,6 +40,9 @@ pub struct AudioDevice {
     /// -100 (all left) to 100 (all right). `None` for devices without two channels.
     pub balance: Option<i8>,
     pub format: Option<AudioFormat>,
+    /// Sound is passing through it right now (something is playing or recording).
+    #[serde(default)]
+    pub active: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,6 +253,7 @@ mod tests {
             muted: false,
             balance: Some(0),
             format: None,
+            active: false,
         };
         let audio = MockAudio(std::sync::Mutex::new(vec![
             dev("a", Direction::Output, true),
