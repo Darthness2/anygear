@@ -50,11 +50,17 @@ pub enum AudioValue {
     Balance(i8),
     /// Makes this the OS's default device for its direction.
     MakeDefault,
+    /// The sample rate and bit depth the OS runs the device at (channels are kept as they are).
+    Format(AudioFormat),
 }
 
 pub trait Audio: Send + Sync {
     fn list(&self) -> Result<Vec<AudioDevice>, String>;
     fn set(&self, id: &str, value: AudioValue) -> Result<(), String>;
+    /// The formats this device can run at, lowest first.
+    fn formats(&self, _id: &str) -> Result<Vec<AudioFormat>, String> {
+        Err("Changing sound quality isn't available on this system yet.".into())
+    }
 }
 
 /// This computer's audio system.
@@ -105,9 +111,33 @@ impl Audio for MockAudio {
                 AudioValue::Muted(m) => d.muted = m,
                 AudioValue::Balance(b) => d.balance = d.balance.map(|_| b.clamp(-100, 100)),
                 AudioValue::MakeDefault => {}
+                AudioValue::Format(f) => d.format = Some(f),
             }
         }
         Ok(())
+    }
+
+    fn formats(&self, id: &str) -> Result<Vec<AudioFormat>, String> {
+        let devices = self.0.lock().unwrap();
+        let d = devices
+            .iter()
+            .find(|d| d.id == id)
+            .ok_or("That audio device isn't connected any more.")?;
+        let channels = d.format.map_or(2, |f| f.channels);
+        Ok([
+            (44100, 16),
+            (48000, 16),
+            (48000, 24),
+            (96000, 24),
+            (192000, 24),
+        ]
+        .into_iter()
+        .map(|(sample_rate, bits)| AudioFormat {
+            sample_rate,
+            bits,
+            channels,
+        })
+        .collect())
     }
 }
 

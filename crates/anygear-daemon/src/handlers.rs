@@ -133,6 +133,20 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             })
             .await
         }
+        "audio.formats" => {
+            let Some(device) = request
+                .params
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+            else {
+                return Response::err(Some(id), INVALID_PARAMS, "expected id");
+            };
+            blocking(id, ctx, move |ctx| {
+                ctx.audio.formats(&device).map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
         METHOD_AUDIO_SET => {
             let Ok(params) = serde_json::from_value::<AudioSetParams>(request.params) else {
                 return Response::err(Some(id), INVALID_PARAMS, "expected id and value");

@@ -137,6 +137,9 @@ impl Audio for PulseAudio {
                 ])?
             }
             AudioValue::MakeDefault => pactl(&[&format!("set-default-{noun}"), name])?,
+            AudioValue::Format(_) => {
+                return Err("Changing sound quality isn't available on Linux yet.".into())
+            }
         };
         Ok(())
     }

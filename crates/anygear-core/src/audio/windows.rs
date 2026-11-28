@@ -8,10 +8,12 @@ use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::Media::Audio::{
-    eCapture, eCommunications, eConsole, eMultimedia, eRender, EDataFlow, IMMDevice,
+    eCapture, eCommunications, eConsole, eMultimedia, eRender, EDataFlow, IAudioClient, IMMDevice,
     IMMDeviceEnumerator, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor,
-    PKEY_AudioEngine_DeviceFormat, DEVICE_STATE_ACTIVE,
+    PKEY_AudioEngine_DeviceFormat, AUDCLNT_SHAREMODE_EXCLUSIVE, DEVICE_STATE_ACTIVE, WAVEFORMATEX,
+    WAVEFORMATEXTENSIBLE, WAVEFORMATEXTENSIBLE_0,
 };
+use windows::Win32::Media::KernelStreaming::KSDATAFORMAT_SUBTYPE_PCM;
 use windows::Win32::System::Com::StructuredStorage::{
     PropVariantClear, PropVariantToStringAlloc, PropVariantToUInt32, PROPVARIANT,
 };
@@ -21,8 +23,74 @@ use windows::Win32::System::Com::{
 use windows::Win32::System::Variant::VT_BLOB;
 
 use super::{
-    balance_from, channels_for, parse_wave_format, Audio, AudioDevice, AudioValue, Direction,
+    balance_from, channels_for, parse_wave_format, Audio, AudioDevice, AudioFormat, AudioValue,
+    Direction,
 };
+
+/// The sample rates Windows' Sound settings offer.
+const RATES: [u32; 8] = [44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000];
+/// (valid bits, container bits): 24-bit audio may sit in a 24- or a 32-bit container.
+const DEPTHS: [(u16, u16); 4] = [(16, 16), (24, 24), (24, 32), (32, 32)];
+
+/// Integer PCM in the extensible form Windows stores as a device's format.
+fn pcm_format(channels: u16, rate: u32, valid: u16, container: u16) -> WAVEFORMATEXTENSIBLE {
+    let block = channels * container / 8;
+    WAVEFORMATEXTENSIBLE {
+        Format: WAVEFORMATEX {
+            wFormatTag: 0xfffe, // WAVE_FORMAT_EXTENSIBLE
+            nChannels: channels,
+            nSamplesPerSec: rate,
+            nAvgBytesPerSec: rate * u32::from(block),
+            nBlockAlign: block,
+            wBitsPerSample: container,
+            cbSize: 22,
+        },
+        Samples: WAVEFORMATEXTENSIBLE_0 {
+            wValidBitsPerSample: valid,
+        },
+        // Front left and right for stereo; front centre for mono.
+        dwChannelMask: if channels == 1 { 0x4 } else { 0x3 },
+        SubFormat: KSDATAFORMAT_SUBTYPE_PCM,
+    }
+}
+
+/// The device's current format from its property store.
+unsafe fn current_format(device: &IMMDevice) -> Option<AudioFormat> {
+    with_property(device, &PKEY_AudioEngine_DeviceFormat, |v| {
+        let inner = &v.Anonymous.Anonymous;
+        if inner.vt != VT_BLOB || inner.Anonymous.blob.pBlobData.is_null() {
+            return None;
+        }
+        let blob = inner.Anonymous.blob;
+        parse_wave_format(std::slice::from_raw_parts(
+            blob.pBlobData,
+            blob.cbSize as usize,
+        ))
+    })
+}
+
+/// The first container that carries `valid`-bit audio at `rate` on this device, if any. Asks the
+/// device whether it accepts the format exclusively, as the Sound control panel does.
+unsafe fn supported(
+    client: &IAudioClient,
+    channels: u16,
+    rate: u32,
+    valid: u16,
+) -> Option<WAVEFORMATEXTENSIBLE> {
+    DEPTHS
+        .iter()
+        .filter(|(v, _)| *v == valid)
+        .map(|(v, c)| pcm_format(channels, rate, *v, *c))
+        .find(|f| {
+            client
+                .IsFormatSupported(
+                    AUDCLNT_SHAREMODE_EXCLUSIVE,
+                    (f as *const WAVEFORMATEXTENSIBLE).cast(),
+                    None,
+                )
+                .is_ok()
+        })
+}
 
 /// Windows' own policy interface for default devices, in its own module so its Windows-style
 /// method names don't trip the naming lint.
@@ -59,6 +127,12 @@ mod policy {
     /// Calls `SetDefaultEndpoint`, which the interface macro keeps private to this module.
     pub unsafe fn set_default(p: &IPolicyConfig, id: PCWSTR, role: i32) -> HRESULT {
         p.SetDefaultEndpoint(id, role)
+    }
+
+    /// Calls `SetDeviceFormat`. Like Sunshine, an empty mix format lets Windows derive its own.
+    pub unsafe fn set_format(p: &IPolicyConfig, id: PCWSTR, endpoint: *mut c_void) -> HRESULT {
+        let mut mix = [0u8; 40];
+        p.SetDeviceFormat(id, endpoint, mix.as_mut_ptr().cast())
     }
 }
 use policy::IPolicyConfig;
@@ -137,20 +211,7 @@ unsafe fn describe(
         PropVariantToUInt32(v).ok()
     })
     .and_then(form_factor);
-    let format = with_property(device, &PKEY_AudioEngine_DeviceFormat, |v| {
-        let inner = &v.Anonymous.Anonymous;
-        if inner.vt != VT_BLOB {
-            return None;
-        }
-        let blob = inner.Anonymous.blob;
-        if blob.pBlobData.is_null() {
-            return None;
-        }
-        parse_wave_format(std::slice::from_raw_parts(
-            blob.pBlobData,
-            blob.cbSize as usize,
-        ))
-    });
+    let format = current_format(device);
 
     let volume: IAudioEndpointVolume = device
         .Activate(CLSCTX_ALL, None)
@@ -227,6 +288,26 @@ impl Audio for WindowsAudio {
             let device = enumerator
                 .GetDevice(PCWSTR(wide.as_ptr()))
                 .map_err(|_| "That audio device isn't connected any more.".to_string())?;
+            if let AudioValue::Format(wanted) = value {
+                let channels = current_format(&device).map_or(2, |f| f.channels);
+                let client: IAudioClient = device
+                    .Activate(CLSCTX_ALL, None)
+                    .map_err(err("Couldn't reach the device"))?;
+                let mut format = supported(&client, channels, wanted.sample_rate, wanted.bits)
+                    .ok_or("This device doesn't support that sound quality.")?;
+                drop(client);
+                let policy: IPolicyConfig =
+                    CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
+                        .map_err(err("Windows didn't allow changing the sound quality"))?;
+                policy::set_format(
+                    &policy,
+                    PCWSTR(wide.as_ptr()),
+                    (&mut format as *mut WAVEFORMATEXTENSIBLE).cast(),
+                )
+                .ok()
+                .map_err(err("Windows didn't allow changing the sound quality"))?;
+                return Ok(());
+            }
             if value == AudioValue::MakeDefault {
                 let policy: IPolicyConfig =
                     CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
@@ -263,9 +344,37 @@ impl Audio for WindowsAudio {
                         .SetChannelVolumeLevelScalar(1, r, none)
                         .map_err(err("Couldn't change balance"))?;
                 }
-                AudioValue::MakeDefault => unreachable!("handled above"),
+                AudioValue::MakeDefault | AudioValue::Format(_) => unreachable!("handled above"),
             }
         }
         Ok(())
+    }
+
+    fn formats(&self, id: &str) -> Result<Vec<AudioFormat>, String> {
+        let enumerator = enumerator()?;
+        let wide: Vec<u16> = id.encode_utf16().chain(std::iter::once(0)).collect();
+        // SAFETY: as in `set`; each candidate format lives on the stack during its check.
+        unsafe {
+            let device = enumerator
+                .GetDevice(PCWSTR(wide.as_ptr()))
+                .map_err(|_| "That audio device isn't connected any more.".to_string())?;
+            let channels = current_format(&device).map_or(2, |f| f.channels);
+            let client: IAudioClient = device
+                .Activate(CLSCTX_ALL, None)
+                .map_err(err("Couldn't reach the device"))?;
+            let mut out = Vec::new();
+            for bits in [16u16, 24, 32] {
+                for rate in RATES {
+                    if supported(&client, channels, rate, bits).is_some() {
+                        out.push(AudioFormat {
+                            sample_rate: rate,
+                            bits,
+                            channels,
+                        });
+                    }
+                }
+            }
+            Ok(out)
+        }
     }
 }
