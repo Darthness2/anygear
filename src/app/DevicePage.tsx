@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { deviceControls, deviceSet, errorText } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
+import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
 import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -86,6 +87,9 @@ export function DevicePage({
   const battery = caps.find((c): c is Extract<CapabilityState, { kind: "battery" }> => c.kind === "battery");
   const actuation = caps.find((c): c is Extract<CapabilityState, { kind: "actuation" }> => c.kind === "actuation");
   const rapid = caps.find((c): c is Extract<CapabilityState, { kind: "rapid_trigger" }> => c.kind === "rapid_trigger");
+  const tapHold = caps.find((c): c is Extract<CapabilityState, { kind: "tap_hold" }> => c.kind === "tap_hold");
+  const dks = caps.find((c): c is Extract<CapabilityState, { kind: "dks" }> => c.kind === "dks");
+  const bindings = bindingsFrom(tapHold, dks);
   // Never reached yet while asleep: there are no settings to show.
   const unreachable = controls?.state.status === "not_responding";
   // Asleep but known: settings stay on screen and editable.
@@ -188,11 +192,20 @@ export function DevicePage({
               case "wheel_centering":
                 return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
               case "actuation":
-                return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} busy={busy} apply={apply} />;
+                return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
               case "dead_zone":
                 return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
               case "key_pairs":
-                return actuation ? <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} busy={busy} apply={apply} /> : null;
+                return actuation ? (
+                  <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} bindings={bindings} busy={busy} apply={apply} />
+                ) : null;
+              case "tap_hold":
+              case "dks":
+                // One card for both, shown once (at mod-tap's place when there is one).
+                if (!actuation || (cap.kind === "dks" && tapHold)) return null;
+                return (
+                  <KeyActionsCard key="key-actions" keys={actuation.keys} tapHold={tapHold} dks={dks} bindings={bindings} busy={busy} apply={apply} />
+                );
               default:
                 return null; // Battery lives in the header; rapid trigger in the key travel card.
             }

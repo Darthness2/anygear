@@ -164,6 +164,13 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         mm(*top),
                         mm(*bottom)
                     ),
+                    CapabilityState::TapHold { keys, slots } => format!(
+                        "Mod-tap, toggle  {} keys (up to {slots} of each)",
+                        keys.len()
+                    ),
+                    CapabilityState::Dks { keys, slots } => {
+                        format!("DKS              {} keys (up to {slots})", keys.len())
+                    }
                     CapabilityState::KeyPairs { pairs, slots } => format!(
                         "Key pairs        {} of {slots} in use{}",
                         pairs.len(),

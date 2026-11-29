@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { Binding } from "./advanced.tsx";
 import { Card, Ruler, type Apply } from "./cards.tsx";
 import { ARROWS, WASD, keyLabel, keyName, layoutKeys, mm, posKey } from "./keys.ts";
 import { SCALE, fromPosition, toPosition } from "./scale.ts";
@@ -112,6 +113,7 @@ function KeyboardMap({
   view,
   selected,
   onSelected,
+  bindings,
 }: {
   keys: KeyDepth[];
   rapid: Map<string, KeyRapid>;
@@ -119,6 +121,7 @@ function KeyboardMap({
   view: View;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
+  bindings: Map<string, Binding>;
 }) {
   const signature = keys.map((k) => `${k.row}:${k.col}:${k.code}`).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -147,6 +150,8 @@ function KeyboardMap({
       <div className="kb-board" style={{ "--units": layout.width, "--rows": layout.rows } as React.CSSProperties}>
         {layout.keys.map((k) => {
           const id = posKey(k);
+          const bound = bindings.get(id);
+          const code = bound?.code ?? k.code;
           const d = depth.get(id) ?? 0;
           const r = rapid.get(id);
           const on = selected.has(id);
@@ -157,8 +162,8 @@ function KeyboardMap({
               type="button"
               className="kb-key"
               aria-pressed={on}
-              aria-label={`${keyName(k.code)}, ${view === "actuation" ? `${mm(d)} millimetres` : r?.enabled ? `rapid trigger ${mm(r.press)} millimetres` : "rapid trigger off"}`}
-              title={r ? `${keyName(k.code)}: ${mm(d)} mm${r.enabled ? `, rapid trigger ${mm(r.press)} down / ${mm(r.release)} up` : ""}` : keyName(k.code)}
+              aria-label={`${keyName(code)}${bound ? ` (${bound.badge})` : ""}, ${view === "actuation" ? `${mm(d)} millimetres` : r?.enabled ? `rapid trigger ${mm(r.press)} millimetres` : "rapid trigger off"}`}
+              title={r ? `${keyName(code)}: ${mm(d)} mm${r.enabled ? `, rapid trigger ${mm(r.press)} down / ${mm(r.release)} up` : ""}` : keyName(code)}
               data-off={(view === "rapid" && !r?.enabled) || undefined}
               style={
                 {
@@ -181,7 +186,8 @@ function KeyboardMap({
                 if (e.detail === 0) paint(id, !on);
               }}
             >
-              <span className="kb-label">{keyLabel(k.code)}</span>
+              <span className="kb-label">{keyLabel(code)}</span>
+              {bound && <span className="kb-badge">{bound.badge}</span>}
               <span className="kb-value mono">{value}</span>
             </button>
           );
@@ -195,11 +201,13 @@ function KeyboardMap({
 export function KeyTravelCard({
   actuation,
   rapid,
+  bindings,
   busy,
   apply,
 }: {
   actuation: Cap<"actuation">;
   rapid?: Cap<"rapid_trigger">;
+  bindings: Map<string, Binding>;
   busy: boolean;
   apply: Apply;
 }) {
@@ -209,12 +217,13 @@ export function KeyTravelCard({
 
   const chosen = actuation.keys.filter((k) => selected.has(posKey(k)));
   const positions: KeyPos[] = chosen.map(({ row, col }) => ({ row, col }));
-  const who = chosen.length === 1 ? keyName(chosen[0].code) : `${chosen.length} keys`;
+  const codeOf = (k: KeyDepth) => bindings.get(posKey(k))?.code ?? k.code;
+  const who = chosen.length === 1 ? keyName(codeOf(chosen[0])) : `${chosen.length} keys`;
   const none = chosen.length === 0;
 
   const pick = (codes: number[] | "all" | "none") =>
     setSelected(
-      new Set(codes === "none" ? [] : actuation.keys.filter((k) => codes === "all" || codes.includes(k.code)).map(posKey)),
+      new Set(codes === "none" ? [] : actuation.keys.filter((k) => codes === "all" || codes.includes(codeOf(k))).map(posKey)),
     );
 
   // Actuation point.
@@ -283,7 +292,15 @@ export function KeyTravelCard({
         {rapid ? ", and whether rapid trigger resets them the moment they start to rise." : "."}
       </p>
 
-      <KeyboardMap keys={actuation.keys} rapid={rapidOf} max={actuation.max} view={view} selected={selected} onSelected={setSelected} />
+      <KeyboardMap
+        keys={actuation.keys}
+        rapid={rapidOf}
+        max={actuation.max}
+        view={view}
+        selected={selected}
+        onSelected={setSelected}
+        bindings={bindings}
+      />
 
       <div className="kb-tools">
         <span className="kb-count" aria-live="polite">
@@ -493,15 +510,17 @@ function modeLabel(mode: PairMode, first: string, second: string): string {
 export function KeyPairsCard({
   cap,
   keys,
+  bindings,
   busy,
   apply,
 }: {
   cap: Cap<"key_pairs">;
   keys: KeyDepth[];
+  bindings: Map<string, Binding>;
   busy: boolean;
   apply: Apply;
 }) {
-  const codeAt = new Map(keys.map((k) => [posKey(k), k.code]));
+  const codeAt = new Map(keys.map((k) => [posKey(k), bindings.get(posKey(k))?.code ?? k.code]));
   const name = (p: KeyPos) => keyLabel(codeAt.get(posKey(p)) ?? 0) || keyName(codeAt.get(posKey(p)) ?? 0);
   const choices = keys;
   const [first, setFirst] = useState("");
@@ -590,7 +609,7 @@ export function KeyPairsCard({
           <option value="">Key</option>
           {choices.map((k) => (
             <option key={posKey(k)} value={posKey(k)}>
-              {keyName(k.code)}
+              {keyName(codeAt.get(posKey(k)) ?? k.code)}
             </option>
           ))}
         </select>
@@ -599,7 +618,7 @@ export function KeyPairsCard({
           <option value="">Key</option>
           {choices.map((k) => (
             <option key={posKey(k)} value={posKey(k)} disabled={posKey(k) === first}>
-              {keyName(k.code)}
+              {keyName(codeAt.get(posKey(k)) ?? k.code)}
             </option>
           ))}
         </select>

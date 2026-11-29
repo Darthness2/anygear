@@ -160,4 +160,23 @@ export function mm(um: number): string {
 }
 
 export const WASD = [0x1a, 0x04, 0x16, 0x07];
+
+/** TD(n): the key is a mod-tap (n < 20) or toggle (20 to 39) key. */
+export const isTapDance = (code: number) => (code & 0xff00) === 0x5700 && (code & 0xff) < 40;
+/** DKS(n), n < 20. */
+export const isDks = (code: number) => code >= 0x7e05 && code < 0x7e05 + 20;
+
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** Every plain key an action can type: letters, digits, symbols, F-keys, navigation, modifiers. */
+export const PLAIN_KEYS: number[] = [
+  ...range(0x04, 0x1d),
+  ...range(0x1e, 0x27),
+  ...range(0x3a, 0x45),
+  0x29, 0x2b, 0x39, 0x2c, 0x28, 0x2a,
+  ...range(0x2d, 0x38).filter((c) => c !== 0x32),
+  ...range(0xe0, 0xe7),
+  0x52, 0x51, 0x50, 0x4f,
+  ...range(0x46, 0x4e),
+];
 export const ARROWS = [0x52, 0x50, 0x51, 0x4f];

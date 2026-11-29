@@ -229,7 +229,10 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. }
         | CapabilityValue::KeyPair(_)
-        | CapabilityValue::ClearKeyPair(_) => {
+        | CapabilityValue::ClearKeyPair(_)
+        | CapabilityValue::TapHold { .. }
+        | CapabilityValue::Dks { .. }
+        | CapabilityValue::PlainKey { .. } => {
             return Err(HidppError::Unsupported);
         }
         CapabilityValue::OnboardMemory(enabled) => {

@@ -9,7 +9,7 @@ kind = "keyboard"
 family = "atk-he"
 status = "experimental"
 
-capabilities = ["actuation", "rapid_trigger", "dead_zone", "key_pairs"]
+capabilities = ["actuation", "rapid_trigger", "dead_zone", "key_pairs", "tap_hold", "dks"]
 key_pair_slots = 20
 
 [[match]]
@@ -30,4 +30,9 @@ max = 3300
 
 [dead_zone]
 min = 0
+max = 1000
+
+# Mod-tap and toggle: how long a hold must last, in milliseconds.
+[tap_term]
+min = 50
 max = 1000

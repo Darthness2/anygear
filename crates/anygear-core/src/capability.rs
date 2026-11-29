@@ -65,6 +65,60 @@ pub enum CapabilityState {
         /// How many pairs the keyboard can hold.
         slots: u8,
     },
+    /// Keys that do one thing when tapped and another when held (mod-tap), or that latch on
+    /// when tapped (toggle).
+    TapHold {
+        keys: Vec<TapHoldKey>,
+        /// How many of each kind the keyboard can hold.
+        slots: u8,
+    },
+    /// Dynamic keystroke: up to four actions on one key, each firing or held at chosen points
+    /// of the key's travel.
+    Dks {
+        keys: Vec<DksKey>,
+        slots: u8,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TapHoldKind {
+    /// Tapped: types `tap`. Held longer than `term`: holds `hold`.
+    ModTap,
+    /// Tapped: `tap` latches on until tapped again. Held: works as a normal key.
+    Toggle,
+}
+
+/// Key codes here are USB HID usages (0x04 to 0xE7). `term` is in milliseconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TapHoldKey {
+    pub row: u8,
+    pub col: u8,
+    pub kind: TapHoldKind,
+    pub tap: u16,
+    pub hold: u16,
+    pub term: u16,
+}
+
+/// One DKS action. `status` is a 10-bit timeline over the four DKS points (pressed past the
+/// top point, pressed past the bottom point, rising past the bottom point, rising past the top
+/// point): bits 0, 3, 6 and 9 fire the action at points 1 to 4; bits 1, 4 and 7 keep it held
+/// through the gap after points 1 to 3; bits 2 and 5 carry that hold on past points 2 and 3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DksAction {
+    pub code: u16,
+    pub status: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DksKey {
+    pub row: u8,
+    pub col: u8,
+    pub actions: Vec<DksAction>,
+    /// The two travel points, in micrometres. 0 means the keyboard's own points (the RS7 Air
+    /// always uses its own).
+    pub top: u16,
+    pub bottom: u16,
 }
 
 /// Where a key sits in the keyboard's matrix.
@@ -148,6 +202,24 @@ pub enum CapabilityValue {
     KeyPair(KeyPair),
     /// Empties a pair slot.
     ClearKeyPair(u8),
+    /// Makes a key a mod-tap or toggle key.
+    TapHold {
+        key: KeyPos,
+        kind: TapHoldKind,
+        tap: u16,
+        hold: u16,
+        term: u16,
+    },
+    /// Gives a key dynamic keystroke actions, at the keyboard's own travel points.
+    Dks {
+        key: KeyPos,
+        actions: Vec<DksAction>,
+    },
+    /// Turns a mod-tap, toggle or DKS key back into a plain key that types `code`.
+    PlainKey {
+        key: KeyPos,
+        code: u16,
+    },
 }
 
 /// What the app shows in a device's Settings panel.

@@ -244,7 +244,14 @@ impl Controls for HidControls {
                     .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
             }
             (Resolved::Wired(def), value) if def.family == "atk-he" => {
-                atk::apply(&open_atk(device)?, &value).map_err(|e| {
+                let m = def
+                    .matrix
+                    .ok_or("This keyboard's definition has no key matrix.")?;
+                let matrix = atk::Matrix {
+                    rows: m.rows,
+                    cols: m.cols,
+                };
+                atk::apply(&open_atk(device)?, matrix, &value).map_err(|e| {
                     format!("{} Nothing else was changed.", capitalise(&e.to_string()))
                 })?;
             }

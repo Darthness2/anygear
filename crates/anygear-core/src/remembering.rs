@@ -94,7 +94,10 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. }
         | CapabilityValue::KeyPair(_)
-        | CapabilityValue::ClearKeyPair(_) => {
+        | CapabilityValue::ClearKeyPair(_)
+        | CapabilityValue::TapHold { .. }
+        | CapabilityValue::Dks { .. }
+        | CapabilityValue::PlainKey { .. } => {
             // Wired wheels and keyboards never sleep; there is nothing to remember these against.
             return Err(refused());
         }

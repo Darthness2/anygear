@@ -62,6 +62,28 @@ export interface KeyPair {
   mode: PairMode;
 }
 
+export type TapHoldKind = "mod_tap" | "toggle";
+
+/** A mod-tap or toggle key. Codes are USB HID usages; `term` is milliseconds. */
+export interface TapHoldKey extends KeyPos {
+  kind: TapHoldKind;
+  tap: number;
+  hold: number;
+  term: number;
+}
+
+/** One DKS action: a key and its 10-bit timeline (see dks.ts). */
+export interface DksAction {
+  code: number;
+  status: number;
+}
+
+export interface DksKey extends KeyPos {
+  actions: DksAction[];
+  top: number;
+  bottom: number;
+}
+
 /** Mirrors `anygear_core::CapabilityState`. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
@@ -73,7 +95,9 @@ export type CapabilityState =
   | { kind: "actuation"; keys: KeyDepth[]; min: number; max: number }
   | { kind: "rapid_trigger"; keys: KeyRapid[]; min: number; max: number }
   | { kind: "dead_zone"; top: number; bottom: number; max: number }
-  | { kind: "key_pairs"; pairs: KeyPair[]; slots: number };
+  | { kind: "key_pairs"; pairs: KeyPair[]; slots: number }
+  | { kind: "tap_hold"; keys: TapHoldKey[]; slots: number }
+  | { kind: "dks"; keys: DksKey[]; slots: number };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -86,7 +110,10 @@ export type CapabilityValue =
   | { kind: "rapid_trigger"; value: { keys: KeyPos[]; enabled: boolean; press: number; release: number } }
   | { kind: "dead_zone"; value: { top: number; bottom: number } }
   | { kind: "key_pair"; value: KeyPair }
-  | { kind: "clear_key_pair"; value: number };
+  | { kind: "clear_key_pair"; value: number }
+  | { kind: "tap_hold"; value: { key: KeyPos; kind: TapHoldKind; tap: number; hold: number; term: number } }
+  | { kind: "dks"; value: { key: KeyPos; actions: DksAction[] } }
+  | { kind: "plain_key"; value: { key: KeyPos; code: number } };
 
 export interface DeviceControls {
   name: string;

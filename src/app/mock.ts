@@ -1,4 +1,16 @@
-import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, KeyDepth, KeyPair, KeyRapid } from "./types.ts";
+import type {
+  AudioDevice,
+  AudioFormat,
+  AudioValue,
+  CapabilityValue,
+  Device,
+  DeviceControls,
+  DksKey,
+  KeyDepth,
+  KeyPair,
+  KeyRapid,
+  TapHoldKey,
+} from "./types.ts";
 
 /** Real readings from the owner's desk, for checking the UI in a browser without Tauri. */
 const i = (interface_number: number, usage_page: number, usage: number) => ({
@@ -93,6 +105,8 @@ const rs7 = {
     { slot: 0, first: { row: 3, col: 1 }, second: { row: 3, col: 3 }, mode: "last_pressed" },
     { slot: 1, first: { row: 2, col: 1 }, second: { row: 2, col: 3 }, mode: "last_pressed" },
   ] as KeyPair[],
+  tapHold: [] as TapHoldKey[],
+  dks: [] as DksKey[],
 };
 
 function rs7Controls(): DeviceControls {
@@ -111,6 +125,8 @@ function rs7Controls(): DeviceControls {
         { kind: "rapid_trigger", keys: rs7.rapid.map((k) => ({ ...k })), min: 1, max: 3300 },
         { kind: "dead_zone", ...rs7.dead, max: 1000 },
         { kind: "key_pairs", pairs: rs7.pairs.map((p) => ({ ...p })), slots: 20 },
+        { kind: "tap_hold", keys: rs7.tapHold.map((k) => ({ ...k })), slots: 20 },
+        { kind: "dks", keys: rs7.dks.map((k) => ({ ...k, actions: k.actions.map((a) => ({ ...a })) })), slots: 20 },
       ],
     },
   };
@@ -124,6 +140,40 @@ function rs7Set(value: CapabilityValue): DeviceControls {
   if (value.kind === "dead_zone") rs7.dead = { ...value.value };
   if (value.kind === "key_pair") rs7.pairs = [...rs7.pairs.filter((p) => p.slot !== value.value.slot), value.value].sort((a, b) => a.slot - b.slot);
   if (value.kind === "clear_key_pair") rs7.pairs = rs7.pairs.filter((p) => p.slot !== value.value);
+  // Mod-tap, toggle and DKS keys carry TD(n) or DKS(n) in the keymap, as on the real keyboard.
+  const same = (a: { row: number; col: number }, b: { row: number; col: number }) => a.row === b.row && a.col === b.col;
+  const unbind = (key: { row: number; col: number }) => {
+    rs7.tapHold = rs7.tapHold.filter((k) => !same(k, key));
+    rs7.dks = rs7.dks.filter((k) => !same(k, key));
+  };
+  const setCode = (key: { row: number; col: number }, code: number) => {
+    const k = rs7.depths.find((x) => same(x, key));
+    if (k) k.code = code;
+  };
+  const used = (base: number) => new Set(rs7.depths.map((k) => k.code - base));
+  if (value.kind === "tap_hold") {
+    const v = value.value;
+    const first = v.kind === "mod_tap" ? 0 : 20;
+    const taken = used(0x5700);
+    const slot = Array.from({ length: 20 }, (_, i) => first + i).find((s) => !taken.has(s));
+    if (slot === undefined) throw `All 20 ${v.kind === "mod_tap" ? "mod-tap" : "toggle"} slots are in use; remove one first.`;
+    unbind(v.key);
+    rs7.tapHold.push({ ...v.key, kind: v.kind, tap: v.tap, hold: v.kind === "toggle" ? 0 : v.hold, term: v.term });
+    setCode(v.key, 0x5700 + slot);
+  }
+  if (value.kind === "dks") {
+    const v = value.value;
+    const taken = used(0x7e05);
+    const slot = Array.from({ length: 20 }, (_, i) => i).find((s) => !taken.has(s));
+    if (slot === undefined) throw "All 20 DKS slots are in use; remove one first.";
+    unbind(v.key);
+    rs7.dks.push({ ...v.key, actions: v.actions.map((a) => ({ ...a })), top: 0, bottom: 0 });
+    setCode(v.key, 0x7e05 + slot);
+  }
+  if (value.kind === "plain_key") {
+    unbind(value.value.key);
+    setCode(value.value.key, value.value.code);
+  }
   return rs7Controls();
 }
 

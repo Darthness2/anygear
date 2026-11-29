@@ -6,7 +6,7 @@
 
 use serde::Deserialize;
 
-use crate::capability::{CapabilityState, CapabilityValue, KeyPos, PairMode};
+use crate::capability::{CapabilityState, CapabilityValue, KeyPos, PairMode, TapHoldKind};
 
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
@@ -36,10 +36,18 @@ pub const CAPABILITIES: &[&str] = &[
     "rapid_trigger",
     "dead_zone",
     "key_pairs",
+    "tap_hold",
+    "dks",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
-const PER_KEY: &[&str] = &["actuation", "rapid_trigger", "key_pairs"];
+const PER_KEY: &[&str] = &["actuation", "rapid_trigger", "key_pairs", "tap_hold", "dks"];
+
+/// A plain key AnyGear lets a mod-tap, toggle or DKS key type: letters, digits, symbols,
+/// function and navigation keys (USB HID 0x04 to 0xA4) and modifiers (0xE0 to 0xE7).
+fn plain(code: u16) -> bool {
+    (0x04..=0xa4).contains(&code) || (0xe0..=0xe7).contains(&code)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -101,6 +109,8 @@ pub struct Definition {
     pub dead_zone: Option<Range>,
     /// How many key pairs the keyboard holds.
     pub key_pair_slots: Option<u8>,
+    /// How long a mod-tap or toggle key must be held to count as held, in milliseconds.
+    pub tap_term: Option<Range>,
 }
 
 impl Definition {
@@ -121,6 +131,8 @@ impl Definition {
             CapabilityState::RapidTrigger { .. } => "rapid_trigger",
             CapabilityState::DeadZone { .. } => "dead_zone",
             CapabilityState::KeyPairs { .. } => "key_pairs",
+            CapabilityState::TapHold { .. } => "tap_hold",
+            CapabilityState::Dks { .. } => "dks",
         })
     }
 
@@ -191,6 +203,36 @@ impl Definition {
             }
             CapabilityValue::ClearKeyPair(slot) => {
                 self.allows_name("key_pairs") && self.slot_ok(*slot)
+            }
+            CapabilityValue::TapHold {
+                key,
+                kind,
+                tap,
+                hold,
+                term,
+            } => {
+                let hold_ok = match kind {
+                    TapHoldKind::ModTap => plain(*hold),
+                    TapHoldKind::Toggle => true,
+                };
+                self.allows_name("tap_hold")
+                    && self.keys_ok(&[*key])
+                    && plain(*tap)
+                    && hold_ok
+                    && Self::within(&self.tap_term, *term)
+            }
+            CapabilityValue::Dks { key, actions } => {
+                self.allows_name("dks")
+                    && self.keys_ok(&[*key])
+                    && (1..=4).contains(&actions.len())
+                    && actions
+                        .iter()
+                        .all(|a| plain(a.code) && a.status != 0 && a.status < 1 << 10)
+            }
+            CapabilityValue::PlainKey { key, code } => {
+                (self.allows_name("tap_hold") || self.allows_name("dks"))
+                    && self.keys_ok(&[*key])
+                    && plain(*code)
             }
         }
     }
@@ -369,6 +411,54 @@ mod tests {
             bottom: 1001
         }));
         assert!(!def.allows_value(&CapabilityValue::Dpi(800)));
+
+        let insert = KeyPos { row: 0, col: 13 };
+        let mt = |tap, hold, term| CapabilityValue::TapHold {
+            key: insert,
+            kind: TapHoldKind::ModTap,
+            tap,
+            hold,
+            term,
+        };
+        assert!(def.allows_value(&mt(0x49, 0xe1, 200)));
+        assert!(
+            !def.allows_value(&mt(0x49, 0, 200)),
+            "mod-tap needs a hold key"
+        );
+        assert!(!def.allows_value(&mt(0x5700, 0xe1, 200)), "only plain keys");
+        assert!(!def.allows_value(&mt(0x49, 0xe1, 20)), "term too short");
+        let toggle = CapabilityValue::TapHold {
+            key: insert,
+            kind: TapHoldKind::Toggle,
+            tap: 0x49,
+            hold: 0,
+            term: 200,
+        };
+        assert!(def.allows_value(&toggle));
+        let dks = |actions: Vec<crate::capability::DksAction>| CapabilityValue::Dks {
+            key: insert,
+            actions,
+        };
+        let a = |code, status| crate::capability::DksAction { code, status };
+        assert!(def.allows_value(&dks(vec![a(0x49, 0xff)])));
+        assert!(!def.allows_value(&dks(vec![])), "at least one action");
+        assert!(
+            !def.allows_value(&dks(vec![a(0x49, 0xff); 5])),
+            "at most four"
+        );
+        assert!(!def.allows_value(&dks(vec![a(0x49, 0x400)])), "ten bits");
+        assert!(
+            !def.allows_value(&dks(vec![a(0x49, 0)])),
+            "an action must fire somewhere"
+        );
+        assert!(def.allows_value(&CapabilityValue::PlainKey {
+            key: insert,
+            code: 0x49
+        }));
+        assert!(!def.allows_value(&CapabilityValue::PlainKey {
+            key: insert,
+            code: 0x5221
+        }));
     }
 
     #[test]

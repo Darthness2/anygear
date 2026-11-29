@@ -15,8 +15,8 @@ pub mod store;
 pub mod transport;
 
 pub use capability::{
-    CapabilityState, CapabilityValue, ControlsState, DeviceControls, KeyDepth, KeyPair, KeyPos,
-    KeyRapid, PairMode,
+    CapabilityState, CapabilityValue, ControlsState, DeviceControls, DksAction, DksKey, KeyDepth,
+    KeyPair, KeyPos, KeyRapid, PairMode, TapHoldKey, TapHoldKind,
 };
 pub use controls::{Controls, HidControls, MockControls};
 pub use device::{group_devices, DeviceInterface, InterfaceInfo, PhysicalDevice};
