@@ -1,0 +1,21 @@
+AnyGear 0.6.0 adds Hall effect keyboards, starting with the ATK RS7 Air, and puts a headset's output and microphone on one page.
+
+New
+- ATK RS7 Air: set how far each key presses before it registers (0.05 to 3.30 mm), per key, on a map of your keyboard. Click keys or drag across them, or pick All keys, WASD or Arrows.
+- Rapid trigger per key, with separate press and release distances down to 0.001 mm.
+- Dead zones at the top and bottom of every key.
+- Snap tap (SOCD): pair opposite keys like A and D so only one counts when both are held. Choose last pressed wins, either key wins, neither, or deeper press wins.
+- Advanced keys: mod-tap (tap for one key, hold for another), toggle (tap to latch a key on) and DKS (up to four actions on one key, each firing or held at chosen points of the press).
+- Every keyboard change is read back from the keyboard and offers Undo.
+- Headsets, IEMs and DACs that have both an output and a microphone now show both on one page.
+- Live level meters under each volume slider show what's playing or what the microphone hears.
+
+Improved
+- Smoother all round: the sidebar selection and option buttons slide, groups open and close smoothly, arrow keys move through the sidebar, newly plugged-in devices are highlighted, and notifications show how long they'll stay.
+- AnyGear remembers its window size and position.
+
+Good to know
+- Keyboard support is new and marked Experimental. It has been checked on one RS7 Air (firmware 2.02).
+- If you're on 0.3.0 or later, AnyGear offers this update inside the app.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
