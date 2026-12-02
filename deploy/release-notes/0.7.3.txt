@@ -1,0 +1,13 @@
+AnyGear 0.7.3 adds test views for your racing wheel, so you can check every button, pedal and light works.
+
+New
+- Buttons and lights (Logitech G29): every button on the wheel is shown by the number games use for it, and lights up while you hold it. Once a button has worked it keeps a mark, so you can go round the wheel and see that nothing was missed. The D-pad is drawn the same way.
+- Rev lights: light one to five of the lights over the wheel's centre to check each one works, or turn on "Follow the gas pedal" and watch them fill as you press it. They go off again when you leave the tab.
+- Pedals: each pedal now shows how far it has gone since you opened the tab, with a line at the furthest point. Press each one all the way and let go: the range turns green once a pedal has gone from 0% to 100%. A pedal that stops short or doesn't come back fully will feel that way in games too.
+
+Good to know
+- The rev lights are only lit for testing. Games take them over while racing, so AnyGear doesn't save them in profiles.
+- The G29 has no setting for force feedback strength in the wheel itself; games set it. The centring spring under Steering is the wheel's only built-in force.
+- Mouse, keyboard and wheel support is marked Experimental. The wheel changes were checked on one G29: it accepted every light change.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

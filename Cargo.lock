@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-app"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-cli"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -121,7 +121,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-core"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "hidapi",
  "serde",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-daemon"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -147,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-ipc"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "interprocess",
  "serde",
