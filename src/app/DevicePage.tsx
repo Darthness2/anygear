@@ -114,7 +114,10 @@ export function DevicePage({
   const section: SectionId | null = sections.find((s) => s.id === picked)?.id ?? sections[0]?.id ?? null;
   // A wheel's live state, read only while its Steering or Pedals tab is open.
   const live = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals"));
+  // The first section fades in with the page; later tab switches swap at once, without replaying it.
+  const [switched, setSwitched] = useState(false);
   const chooseSection = (id: SectionId) => {
+    if (id !== section) setSwitched(true);
     setPicked(id);
     try {
       sessionStorage.setItem(storeKey, id);
@@ -227,7 +230,12 @@ export function DevicePage({
       )}
 
       {caps.length > 0 && (
-        <div id="device-section" key={section} className="cards section-body" role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
+        <div
+          id="device-section"
+          key={section}
+          className="cards section-body"
+          data-switched={switched || undefined}
+          role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
           {section === "lighting" && lighting && (
             <LightingPanel lighting={lighting} keyColors={keyColors} keys={actuation?.keys ?? []} bindings={bindings} busy={busy} apply={apply} />
           )}

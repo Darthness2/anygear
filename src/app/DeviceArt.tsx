@@ -88,23 +88,36 @@ function KeyboardArt({ keys, look }: { keys: KeyAt[]; look: ArtLook }) {
   );
 }
 
+/** A mouse seen from above: a solid body, two buttons, a scroll wheel and a soft rim light. */
 function MouseArt() {
   return (
     <svg className="art art-mouse" viewBox="0 0 120 180" aria-hidden="true">
-      <path className="art-body" d="M60 6C29 6 15 38 15 78v40c0 34 19 56 45 56s45-22 45-56V78C105 38 91 6 60 6Z" />
-      <path className="art-line" d="M60 6v64M16 70c26 7 62 7 88 0" />
-      <rect className="art-detail" x="55" y="24" width="10" height="24" rx="5" />
+      <path className="ga-body" d="M60 6C29 6 15 38 15 78v40c0 34 19 56 45 56s45-22 45-56V78C105 38 91 6 60 6Z" />
+      <path className="ga-button" d="M57.5 9.5C34 11.5 19.5 38 18 69.5c13 4 26 5.6 39.5 6Z" />
+      <path className="ga-button" d="M62.5 9.5C86 11.5 100.5 38 102 69.5c-13 4-26 5.6-39.5 6Z" />
+      <path className="ga-shade" d="M17.5 92c0 0 0 22 0 26c0 30 17 51 42.5 53c-16-8-26-30-26-58c0-12-6-17-16.5-21Z" />
+      <path className="ga-light" d="M23 60C25 38 36 20 50 13" />
+      <rect className="ga-wheel" x="54" y="21" width="12" height="30" rx="6" />
+      <path className="ga-ridge" d="M56.5 27h7M56.5 31.5h7M56.5 36h7M56.5 40.5h7M56.5 45h7" />
+      <rect className="ga-dot" x="57.5" y="58" width="5" height="9" rx="2.5" />
     </svg>
   );
 }
 
+/** A wheel facing you: a thick rim, three spokes into a hub, two buttons and the top marker. */
 function WheelArt() {
   return (
     <svg className="art art-wheel" viewBox="0 0 200 200" aria-hidden="true">
-      <circle className="art-rim" cx="100" cy="100" r="78" />
-      <path className="art-spoke" d="M26 108c24-6 44-6 54 4M174 108c-24-6-44-6-54 4M100 126v52" />
-      <circle className="art-hub" cx="100" cy="106" r="24" />
-      <rect className="art-mark" x="95" y="18" width="10" height="16" rx="2" />
+      <circle className="ga-rim-edge" cx="100" cy="100" r="80" />
+      <circle className="ga-rim" cx="100" cy="100" r="80" />
+      <path className="ga-light ga-rim-light" d="M38 62A72 72 0 0 1 82 26" />
+      <path className="ga-spoke-edge" d="M26 104c22-2 44 0 54 10M174 104c-22-2-44 0-54 10M100 132v42" />
+      <path className="ga-spoke" d="M26 104c22-2 44 0 54 10M174 104c-22-2-44 0-54 10M100 132v42" />
+      <circle className="ga-hub" cx="100" cy="108" r="28" />
+      <circle className="ga-hub-inner" cx="100" cy="108" r="15" />
+      <circle className="ga-dot" cx="60" cy="106" r="4" />
+      <circle className="ga-dot" cx="140" cy="106" r="4" />
+      <rect className="ga-mark" x="94" y="12" width="12" height="18" rx="2.5" />
     </svg>
   );
 }

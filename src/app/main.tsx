@@ -5,6 +5,8 @@ import "@fontsource-variable/geist-mono";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "./app.css";
+import "./home.css";
+import "./device.css";
 import { App } from "./App.tsx";
 
 createRoot(document.getElementById("root")!).render(

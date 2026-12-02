@@ -1,0 +1,277 @@
+/* Keyboard and device-page layout. Loaded after app.css, so rules here win. */
+
+/* ---------- Page width and tab switches ---------- */
+
+/* Use the window: about 1200px before the page stops growing. */
+.device-page {
+  max-width: 75rem;
+}
+
+/* Section layouts follow the width the section actually has, not the window. */
+.section-body {
+  container: section / inline-size;
+}
+
+/* Switching tabs is instant: a very short fade, no replayed rise or card stagger. The first
+   section of a page still arrives with the page's own entrance. */
+.device-page > .section-body[data-switched] {
+  animation: section-fade 100ms linear both;
+}
+
+.section-body[data-switched] > .card,
+.section-body[data-switched] .pair {
+  animation: none;
+}
+
+@keyframes section-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device-page > .section-body[data-switched] {
+    animation: none;
+  }
+}
+
+/* ---------- Shared: flat editors inside a card ---------- */
+
+/* Editors sit straight on the card: no panel border or fill, separated by space and a heading. */
+.kb-panel {
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.kb-panel-head h4,
+.lt-heading {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ---------- Key travel: map and editor ---------- */
+
+.kt {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.kt-map {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* The editor is always there, so picking the first key changes nothing around it. */
+.kt-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.kt-who {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.kt-prompt {
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+.kb-editor {
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  animation: section-fade var(--dur-fast) linear both;
+}
+
+@container section (min-width: 640px) {
+  .kb-editor {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Wide: the map on the left, the editor in a column on the right. */
+@container section (min-width: 1000px) {
+  .kt {
+    grid-template-columns: minmax(0, 1fr) 18.5rem;
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .kt-side {
+    align-self: stretch;
+    padding-top: 0;
+    padding-left: var(--space-6);
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  .kb-editor {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Values on the map only where a key differs from the rest; large enough to read. */
+.kb-value {
+  color: var(--fg-muted);
+  font-size: 11px;
+  letter-spacing: -0.03em;
+}
+
+.kb-key[aria-pressed="true"] .kb-value {
+  color: var(--fg);
+}
+
+.kb-tools {
+  align-items: center;
+}
+
+.kb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.kb-legend .mono {
+  color: var(--fg);
+}
+
+.kb-legend-extra {
+  color: var(--fg-muted);
+}
+
+/* ---------- Lighting ---------- */
+
+.lt {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.lt-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.lt-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+@container section (min-width: 1000px) {
+  .lt {
+    grid-template-columns: minmax(0, 1fr) 18.5rem;
+    align-items: start;
+    gap: var(--space-6);
+  }
+
+  .lt-side {
+    align-self: stretch;
+    padding-top: 0;
+    padding-left: var(--space-6);
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
+.lc-effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lc-effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lc-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lc-group-title {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.lc-effect-grid {
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 2px var(--space-2);
+}
+
+/* Effects are a quiet list; only the chosen one is filled. */
+.lc-effect {
+  min-height: 32px;
+  border-color: transparent;
+  background: none;
+}
+
+.lc-effect:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--bg-hover);
+}
+
+.lc-effect[aria-checked="true"],
+.lc-effect[aria-checked="true"]:hover:not(:disabled) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+/* The preview is a dark stage in both themes: a keyboard glowing in the dark. The theme's
+   tokens are redefined for it alone, so every key, strip and focus ring inside reads them. */
+.lp {
+  --bg: #000000;
+  --bg-raised: #0a0a0a;
+  --bg-hover: #1a1a1a;
+  --line: #262626;
+  --line-strong: #3d3d3d;
+  --fg: #ededed;
+  --fg-muted: #a1a1a1;
+  --fg-faint: #6b6b6b;
+  margin: 0;
+  color-scheme: dark;
+  border-color: #262626;
+  background: radial-gradient(120% 80% at 50% 0%, #0f0f0f, #000000);
+}
+
+/* ---------- Advanced keys ---------- */
+
+.ka-editor {
+  margin-top: var(--space-2);
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  animation: section-fade var(--dur-fast) linear both;
+}
+
+/* Fields read better at a measured width than stretched across a wide card. */
+.ka-editor {
+  max-width: 40rem;
+}

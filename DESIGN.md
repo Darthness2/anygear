@@ -28,7 +28,7 @@ Light and dark are both first-class, following the system setting. Dark is the r
 | `--line-strong` | `#3d3d3d` | `#cfcfcf` | Focused or emphasised borders |
 | `--fg` | `#ededed` | `#0a0a0a` | Main text |
 | `--fg-muted` | `#a1a1a1` | `#5c5c5c` | Secondary text |
-| `--fg-faint` | `#6b6b6b` | `#8f8f8f` | Hints, table headings, disabled |
+| `--fg-faint` | `#858585` | `#6e6e6e` | Hints, table headings, disabled |
 | `--ok` | `#3ecf8e` | `#0f8a5f` | Connected, done, saved |
 | `--warn` | `#f5a524` | `#a35f00` | Needs attention, experimental |
 | `--fail` | `#ff5a5f` | `#d12f35` | Failed, disconnected with error |
@@ -62,6 +62,7 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 - **Value control**: setting name on the left, current value in Mono on the right, slider or stepper beneath.
 - **Keyboard map**: the keyboard drawn from its own key matrix. Each key carries its label and its value in Mono, and fills from the bottom as deep as its actuation point (the fill glides when it changes). Selected keys get a `--fg` outline; click to select, drag to paint a selection. Settings for the selection sit underneath, never in a pop-up. Keys with a second job carry a small badge (MT, TGL, DKS).
 - **Device sections**: a device page is a set of tabs (a large segmented control under the header), one per area: a keyboard has Key travel, Lighting, Advanced keys and Settings; a wheel Steering and Pedals. The last tab opened is remembered per device.
+- **Dark stage**: pictures of lit hardware (home cards, the lighting preview) sit on a fixed dark stage in both themes, because a keyboard glows in the dark.
 - **Gear card**: the home screen's large card for a configurable device: a picture on a dark stage (a keyboard drawn from its own keys in its current lighting, line drawings for mice and wheels), then name, kind and one live value. Sound devices stay compact tiles.
 - **Lighting preview**: the whole keyboard lit as it is, including its logo and side strips, animated only to show the effect that is on (a live reading, not decoration). In the Custom effect it becomes the canvas: click or drag across keys to paint.
 - **Live view**: a wheel turning with the real wheel and pedal bars filling as they are pressed, read about 15 times a second only while that tab is open.
@@ -69,7 +70,7 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 
 ## Motion
 
-- Durations 120ms (hover, press), 200ms (open, close), 400ms (one entrance moment).
+- Durations 120ms (hover, press), 160ms (page and card entrances, `--dur-enter`), 200ms (open, close). Entrances stagger by 20ms at most and never replay on a tab switch (a 100ms fade instead).
 - Easing `cubic-bezier(0.2, 0.7, 0.2, 1)`.
 - Motion answers an action or marks one moment, such as devices being detected. No looping decoration.
 - `prefers-reduced-motion` turns every non-essential animation off.

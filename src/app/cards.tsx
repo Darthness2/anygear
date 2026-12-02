@@ -23,14 +23,17 @@ export function Card({
   children,
   aside,
   wide,
+  className,
 }: {
   title: string;
   children: ReactNode;
   aside?: ReactNode;
   wide?: boolean;
+  /** Extra classes for a card with its own layout, such as a card of settings rows. */
+  className?: string;
 }) {
   return (
-    <section className="card" data-wide={wide || undefined}>
+    <section className={className ? `card ${className}` : "card"} data-wide={wide || undefined}>
       <header className="card-head">
         <h3>{title}</h3>
         {aside}

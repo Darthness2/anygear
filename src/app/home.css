@@ -1,0 +1,380 @@
+/* Home screen and device pictures. Loaded after app.css, so rules here win. */
+
+/* ---------- Page ---------- */
+
+.overview.home {
+  container-type: inline-size;
+  max-width: 68rem;
+}
+
+/* ---------- Gear cards ---------- */
+
+/* Three across from about 820px of content; narrower, each card becomes a row (see below). */
+.gear-grid {
+  /* A track is at least a third of the row, so a fourth device wraps rather than shrinking all. */
+  grid-template-columns: repeat(auto-fill, minmax(max(250px, calc((100% - 2 * var(--space-3)) / 3)), 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.gear-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  animation: home-in 180ms var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 6) * 20ms);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    transform var(--dur-med) var(--ease);
+}
+
+.gear-card:hover {
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+.gear-card:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.gear-card:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+@keyframes home-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/*
+ * The picture sits on a dark stage in both themes: a lit keyboard glows in the dark, and on
+ * white it washes out. The stage's colours are defined once here and stand in for the theme
+ * tokens inside it, so the drawings below only ever use tokens.
+ */
+.gear-art {
+  --stage-bg: #000000;
+  --stage-raised: #0a0a0a;
+  --stage-hover: #1a1a1a;
+  --stage-line: #262626;
+  --stage-line-strong: #3d3d3d;
+  --stage-fg: #ededed;
+  --stage-muted: #a1a1a1;
+  --stage-faint: #6b6b6b;
+
+  --bg: var(--stage-bg);
+  --bg-raised: var(--stage-raised);
+  --bg-hover: var(--stage-hover);
+  --line: var(--stage-line);
+  --line-strong: var(--stage-line-strong);
+  --fg: var(--stage-fg);
+  --fg-muted: var(--stage-muted);
+  --fg-faint: var(--stage-faint);
+  color-scheme: dark;
+
+  aspect-ratio: auto;
+  height: 136px;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--stage-line);
+  background:
+    radial-gradient(60% 80% at 50% 100%, color-mix(in srgb, var(--fg) 7%, transparent), transparent),
+    var(--bg);
+  color: var(--fg-muted);
+}
+
+/* Asleep: the stage stays, the device dims. */
+.gear-card[data-sleeping] .gear-art {
+  opacity: 1;
+}
+
+.gear-card[data-sleeping] .art {
+  opacity: 0.45;
+}
+
+.gear-art .art {
+  max-height: 104px;
+  transition:
+    transform var(--dur-med) var(--ease),
+    opacity var(--dur-med) var(--ease);
+}
+
+.gear-card:hover .art {
+  transform: scale(1.02);
+}
+
+.gear-card:hover .art-wheel {
+  transform: rotate(-8deg) scale(1.02);
+}
+
+/* Keyboard: a solid case and unlit keys that read on the stage. */
+.gear-art .art-case {
+  fill: #121212;
+  stroke: var(--line-strong);
+}
+
+.gear-art .art-key:not([data-lit]) {
+  fill: #1f1f1f;
+  stroke: #333333;
+}
+
+/* ---------- Mouse and wheel: solid, monochrome line art ---------- */
+
+.ga-body,
+.ga-hub {
+  fill: #1a1a1a;
+  stroke: #4a4a4a;
+  stroke-width: 1.5;
+}
+
+.ga-button {
+  fill: #2a2a2a;
+  stroke: #3d3d3d;
+  stroke-width: 1;
+}
+
+.ga-shade {
+  fill: #000000;
+  opacity: 0.35;
+}
+
+.ga-light {
+  fill: none;
+  stroke: var(--fg);
+  stroke-linecap: round;
+  stroke-width: 2;
+  opacity: 0.14;
+}
+
+.ga-wheel {
+  fill: #0a0a0a;
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+
+.ga-ridge {
+  fill: none;
+  stroke: var(--fg-faint);
+  stroke-linecap: round;
+  stroke-width: 1.2;
+}
+
+.ga-dot {
+  fill: var(--line-strong);
+}
+
+.ga-rim-edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 20;
+}
+
+.ga-rim {
+  fill: none;
+  stroke: #222222;
+  stroke-width: 17;
+}
+
+.ga-rim-light {
+  stroke-width: 3;
+  opacity: 0.16;
+}
+
+.ga-spoke-edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-linecap: round;
+  stroke-width: 16;
+}
+
+.ga-spoke {
+  fill: none;
+  stroke: #222222;
+  stroke-linecap: round;
+  stroke-width: 13;
+}
+
+.ga-hub-inner {
+  fill: #222222;
+  stroke: #2e2e2e;
+  stroke-width: 1;
+}
+
+.ga-mark {
+  fill: var(--fg-muted);
+}
+
+/* ---------- Name and facts ---------- */
+
+.gear-foot {
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.gear-name {
+  font-size: var(--text-sm);
+}
+
+.gear-open {
+  width: 24px;
+  height: 24px;
+}
+
+.gear-card:hover .gear-open {
+  transform: translate(1px, -1px);
+}
+
+.gear-facts {
+  display: flex;
+  align-self: end;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: var(--space-3) var(--space-4) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.gear-fact {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gear-fact-label {
+  overflow: hidden;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-fact-value {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gear-fact-value[data-unset] {
+  color: var(--fg-muted);
+}
+
+.gear-fact[data-state="warn"] .gear-fact-value {
+  color: var(--warn);
+}
+
+/* Not enough room for three across: one card per row, picture on the left. */
+@container (max-width: 819px) {
+  .gear-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gear-card {
+    grid-template-columns: minmax(140px, 36%) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .gear-art {
+    grid-row: 1 / span 2;
+    height: auto;
+    min-height: 112px;
+    padding: var(--space-3) var(--space-4);
+    border-right: 1px solid var(--stage-line);
+    border-bottom: 0;
+  }
+
+  .gear-art .art {
+    max-height: 88px;
+  }
+
+  .gear-facts {
+    margin-top: var(--space-2);
+  }
+}
+
+/* ---------- Tiles ---------- */
+
+.tile {
+  animation: home-in 180ms var(--ease) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 20ms);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    transform var(--dur-med) var(--ease);
+}
+
+/* ---------- Empty and edge states ---------- */
+
+.home-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 40rem;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  animation: home-in 180ms var(--ease) both;
+}
+
+.home-empty-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg-muted);
+}
+
+.home-empty-text h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.home-empty-text p {
+  max-width: 60ch;
+  margin: var(--space-1) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.home-empty-text .btn {
+  margin-top: var(--space-4);
+}
+
+.home-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.home-note p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gear-card:not([data-fresh]),
+  .tile:not([data-fresh]),
+  .home-empty {
+    animation: none;
+  }
+
+  .gear-card:hover,
+  .gear-card:hover .art,
+  .gear-card:hover .art-wheel {
+    transform: none;
+  }
+}

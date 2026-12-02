@@ -1,9 +1,10 @@
 import { Paintbrush } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Binding } from "./advanced.tsx";
 import { Card, type Apply } from "./cards.tsx";
 import { css, sameRgb, type Rgb } from "./color.ts";
 import { ColorPicker } from "./ColorPicker.tsx";
+import { groupEffects } from "./effects.ts";
 import { keyLabel, keyName, layoutKeys, posKey } from "./keys.ts";
 import type { CapabilityState, KeyColor, KeyDepth, LightEffect, LightZone } from "./types.ts";
 
@@ -282,6 +283,9 @@ export function LightingPanel({
     );
   };
 
+  const groups = groupEffects(zone.effects);
+  const groupId = useId();
+
   const fillAll = (color: Rgb) => paintKeys(new Map(keys.map((k) => [posKey(k), color] as [string, Rgb])));
 
   return (
@@ -300,39 +304,50 @@ export function LightingPanel({
         )
       }
     >
-      <LightPreview
-        keys={keys}
-        bindings={bindings}
-        zones={lighting.zones}
-        selected={zone.id}
-        looks={looks}
-        paint={zone.id === "keys" && perKey ? { brush, onPaint: paintKeys } : undefined}
-      />
+      <div className="lt">
+        <div className="lt-main">
+          <LightPreview
+            keys={keys}
+            bindings={bindings}
+            zones={lighting.zones}
+            selected={zone.id}
+            looks={looks}
+            paint={zone.id === "keys" && perKey ? { brush, onPaint: paintKeys } : undefined}
+          />
 
-      <div className="lc">
-        <section className="kb-panel lc-effects" aria-label={`${name} effects`}>
-          <header className="kb-panel-head">
-            <h4>{name} effect</h4>
-          </header>
-          <div className="lc-effect-grid" role="radiogroup" aria-label={`${name} effect`}>
-            {zone.effects.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                role="radio"
-                className="lc-effect"
-                aria-checked={e.id === zone.effect}
-                disabled={busy}
-                onClick={() => e.id !== zone.effect && send({ effect: e.id }, `${name}: ${e.name.toLowerCase()}`)}
-              >
-                <span className="lc-effect-dot" data-kind={e.name === "Off" ? "off" : e.per_key ? "per-key" : e.color ? "color" : "rainbow"} />
-                {e.name}
-              </button>
-            ))}
-          </div>
-        </section>
+          <section className="lc-effects" aria-labelledby={`${groupId}-title`}>
+            <h4 id={`${groupId}-title`} className="lt-heading">
+              {name} effect
+            </h4>
+            <div className="lc-effect-list" role="radiogroup" aria-labelledby={`${groupId}-title`}>
+              {groups.map((g) => (
+                <div key={g.id} className="lc-group" role="group" aria-labelledby={`${groupId}-${g.id}`}>
+                  <h5 id={`${groupId}-${g.id}`} className="lc-group-title">
+                    {g.title}
+                  </h5>
+                  <div className="lc-effect-grid">
+                    {g.effects.map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        role="radio"
+                        className="lc-effect"
+                        aria-checked={e.id === zone.effect}
+                        disabled={busy}
+                        onClick={() => e.id !== zone.effect && send({ effect: e.id }, `${name}: ${e.name.toLowerCase()}`)}
+                      >
+                        <span className="lc-effect-dot" data-kind={e.name === "Off" ? "off" : e.per_key ? "per-key" : e.color ? "color" : "rainbow"} />
+                        {e.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
 
-        <section className="kb-panel lc-controls" aria-label={`${name} settings`}>
+        <section className="lt-side lc-controls" aria-label={`${name} settings`}>
           <header className="kb-panel-head">
             <h4>{perKey ? "Paint keys" : "Colour and motion"}</h4>
             {effect?.colorful && (
@@ -367,10 +382,12 @@ export function LightingPanel({
             />
           )}
 
+          {effect?.name === "Off" && <p className="card-hint">Lighting is off. Pick an effect to turn it on.</p>}
+
           {perKey ? (
             <>
               <p className="card-hint">
-                <Paintbrush size={13} aria-hidden="true" /> Pick a colour, then click or drag across keys on the keyboard above.
+                <Paintbrush size={13} aria-hidden="true" /> Pick a colour, then click or drag across keys on the keyboard.
               </p>
               <ColorPicker value={brush} onCommit={setBrush} onChange={setBrush} />
               <div className="chips">

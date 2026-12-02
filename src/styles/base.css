@@ -84,7 +84,7 @@ a:hover {
   color: var(--bg);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--fg-muted);
 }
 
@@ -94,9 +94,14 @@ a:hover {
   color: var(--fg);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--line-strong);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 /* Panels */

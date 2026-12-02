@@ -58,8 +58,11 @@ async function restart() {
   await relaunch();
 }
 
-/** The update area at the bottom of the sidebar. */
-export function Updater({ version }: { version: string | null }) {
+/**
+ * Checking for and installing updates. In the sidebar it is a quiet line at the bottom; in
+ * Settings (`inSettings`) it is a settings row with a proper button.
+ */
+export function Updater({ version, inSettings }: { version: string | null; inSettings?: boolean }) {
   const [state, setState] = useState<State>({ step: "idle" });
   const [found, setFound] = useState<Found | null>(null);
 
@@ -97,9 +100,50 @@ export function Updater({ version }: { version: string | null }) {
     }
   };
 
+  const pct =
+    state.step === "downloading" && state.total ? Math.min(100, (state.done / state.total) * 100) : state.step === "restarting" ? 100 : 0;
+  const progress = (state.step === "downloading" || state.step === "restarting") && (
+    <div className="progress" role="progressbar" aria-label="Update progress" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+      <span style={{ width: `${pct}%` }} data-indeterminate={(state.step === "downloading" && !state.total) || undefined} />
+    </div>
+  );
+
+  if (inSettings) {
+    return (
+      <div className="setting-row">
+        <div>
+          <p className="setting-title">Updates</p>
+          <p className="setting-note" aria-live="polite">
+            {state.step === "idle" && "AnyGear checks when it opens and every few hours."}
+            {state.step === "checking" && "Checking for updates…"}
+            {state.step === "current" && "AnyGear is up to date."}
+            {state.step === "error" && <span className="version-error">{state.message}</span>}
+            {state.step === "available" && <>AnyGear {state.version} is available.</>}
+            {state.step === "downloading" && <>Downloading {state.version}…</>}
+            {state.step === "restarting" && <>Restarting to finish…</>}
+          </p>
+        </div>
+        {state.step === "available" ? (
+          <button type="button" className="btn btn-primary btn-small" onClick={() => void install()}>
+            Update and restart
+          </button>
+        ) : progress ? (
+          <div className="setting-progress">{progress}</div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-secondary btn-small"
+            onClick={() => void runCheck(false)}
+            disabled={state.step === "checking"}
+          >
+            {state.step === "checking" ? "Checking…" : state.step === "error" ? "Try again" : "Check for updates"}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   if (state.step === "available" || state.step === "downloading" || state.step === "restarting") {
-    const pct =
-      state.step === "downloading" && state.total ? Math.min(100, (state.done / state.total) * 100) : state.step === "restarting" ? 100 : 0;
     return (
       <div className="update" data-step={state.step}>
         <p className="update-title">
@@ -112,9 +156,7 @@ export function Updater({ version }: { version: string | null }) {
             Update and restart
           </button>
         ) : (
-          <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ width: `${pct}%` }} data-indeterminate={(state.step === "downloading" && !state.total) || undefined} />
-          </div>
+          progress
         )}
       </div>
     );

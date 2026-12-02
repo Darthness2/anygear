@@ -126,7 +126,7 @@ button:not(:disabled):active {
   gap: var(--space-3);
   width: 100%;
   margin-bottom: 2px;
-  padding: var(--space-3);
+  padding: 6px var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: none;
@@ -166,6 +166,7 @@ button:not(:disabled):active {
   overflow: hidden;
   font-size: var(--text-sm);
   font-weight: 500;
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -174,6 +175,7 @@ button:not(:disabled):active {
   overflow: hidden;
   color: var(--fg-faint);
   font-size: var(--text-xs);
+  line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -224,7 +226,7 @@ button:not(:disabled):active {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: var(--bg);
-  animation: rise var(--dur-slow) var(--ease) both;
+  animation: rise var(--dur-enter) var(--ease) both;
 }
 
 .update-title {
@@ -306,10 +308,11 @@ button:not(:disabled):active {
   max-width: 60rem;
 }
 
-/* One orchestrated entrance per device: header, then cards in sequence. */
+/* One quick entrance per page: header, then cards a beat apart (capped, so long pages
+   are never left half empty). */
 .device-page > :not(.toast-region),
 .cards > .card {
-  animation: rise var(--dur-slow) var(--ease) both;
+  animation: rise var(--dur-enter) var(--ease) both;
 }
 
 .cards > .card:nth-child(1) {
@@ -317,21 +320,21 @@ button:not(:disabled):active {
 }
 
 .cards > .card:nth-child(2) {
-  animation-delay: calc(var(--stagger, 0ms) + 50ms);
+  animation-delay: calc(var(--stagger, 0ms) + 20ms);
 }
 
 .cards > .card:nth-child(3) {
-  animation-delay: calc(var(--stagger, 0ms) + 100ms);
+  animation-delay: calc(var(--stagger, 0ms) + 40ms);
 }
 
-.cards > .card:nth-child(4) {
-  animation-delay: calc(var(--stagger, 0ms) + 150ms);
+.cards > .card:nth-child(n + 4) {
+  animation-delay: calc(var(--stagger, 0ms) + 60ms);
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(3px);
   }
 }
 
@@ -459,21 +462,25 @@ button:not(:disabled):active {
 }
 
 .card-head h3 {
-  color: var(--fg-muted);
+  color: var(--fg);
   font-size: var(--text-sm);
-  font-weight: 500;
-  letter-spacing: 0;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
+/* Explanations sit a step below titles and values, at a readable line length. */
 .card-note {
+  max-width: 70ch;
   color: var(--fg-muted);
-  font-size: var(--text-sm);
-  line-height: 1.55;
+  font-size: var(--text-xs);
+  line-height: 1.6;
 }
 
 .card-hint {
+  max-width: 70ch;
   color: var(--fg-faint);
   font-size: var(--text-xs);
+  line-height: 1.5;
 }
 
 .skeleton {
@@ -750,10 +757,15 @@ button:not(:disabled):active {
   color: var(--bg);
 }
 
+/* Sized to its options, not stretched across the card. */
 .segmented {
   position: relative;
   isolation: isolate;
   display: flex;
+  width: fit-content;
+  max-width: 100%;
+  /* Many options in a narrow window scroll sideways rather than spill out. */
+  overflow-x: auto;
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
@@ -761,7 +773,8 @@ button:not(:disabled):active {
 }
 
 .segmented button {
-  flex: 1;
+  flex: 1 0 auto;
+  min-width: 64px;
   height: 32px;
   padding: 0 var(--space-3);
   border: 0;
@@ -776,14 +789,29 @@ button:not(:disabled):active {
     transform var(--dur-fast) var(--ease);
 }
 
-.segmented button:hover:not(:disabled):not([aria-checked="true"]) {
+/* Radio groups mark the choice with aria-checked, tab lists with aria-selected. */
+.segmented button:hover:not(:disabled):not([aria-checked="true"]):not([aria-selected="true"]) {
   background: var(--bg-hover);
   color: var(--fg);
 }
 
-.segmented button[aria-checked="true"] {
+.segmented button[aria-checked="true"],
+.segmented button[aria-selected="true"] {
   background: var(--fg);
   color: var(--bg);
+}
+
+/* Focus sits inside the control (tab rows scroll and would clip it outside); on the chosen
+   option it is drawn in the background colour so it shows against the thumb. */
+.segmented button:focus-visible {
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.segmented button[aria-checked="true"]:focus-visible,
+.segmented button[aria-selected="true"]:focus-visible {
+  outline-color: var(--bg);
+  outline-offset: -5px;
 }
 
 /* With motion.ts running, one thumb slides between the options instead. */
@@ -807,11 +835,12 @@ button:not(:disabled):active {
   transition: none;
 }
 
-.segmented[data-thumb] button[aria-checked="true"] {
+.segmented[data-thumb] button[aria-checked="true"],
+.segmented[data-thumb] button[aria-selected="true"] {
   background: transparent;
 }
 
-.segmented button:disabled:not([aria-checked="true"]),
+.segmented button:disabled:not([aria-checked="true"]):not([aria-selected="true"]),
 .chip:disabled,
 .switch:disabled {
   cursor: not-allowed;
@@ -873,6 +902,17 @@ button:not(:disabled):active {
   height: 30px;
   padding: 0 var(--space-3);
   font-size: var(--text-xs);
+}
+
+/* The base focus ring rounds to --radius-sm; round controls keep their own shape. */
+.switch:focus-visible,
+.chip:focus-visible,
+.mute-button:focus-visible {
+  border-radius: var(--radius-full);
+}
+
+.slider:focus-visible {
+  outline-offset: 4px;
 }
 
 .locked {
@@ -1210,7 +1250,7 @@ button:not(:disabled):active {
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-full);
   color: var(--fg-muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
   font-weight: 500;
   vertical-align: 1px;
 }
@@ -1307,7 +1347,7 @@ button:not(:disabled):active {
   border: 1px solid var(--line);
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 .titlebar-fill {
@@ -1469,20 +1509,19 @@ button:not(:disabled):active {
   align-items: center;
 }
 
+/* A bare icon: the row and its selection mark are the only box. */
 .device-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--fg-muted);
+  width: 20px;
+  height: 20px;
+  color: var(--fg-faint);
+  transition: color var(--dur-fast) var(--ease);
 }
 
+.device-item:hover .device-icon,
 .device-item[aria-current="true"] .device-icon {
-  border-color: var(--line-strong);
   color: var(--fg);
 }
 
@@ -1753,10 +1792,10 @@ button:not(:disabled):active {
 }
 
 .endpoint ~ .endpoint {
-  --stagger: 120ms;
+  --stagger: 40ms;
   padding-top: var(--space-5);
   border-top: 1px solid var(--line);
-  animation-delay: 80ms;
+  animation-delay: 30ms;
 }
 
 .endpoint-head {
@@ -1820,6 +1859,13 @@ button:not(:disabled):active {
   font-size: var(--text-sm);
 }
 
+@media (max-width: 1000px) {
+  .quality-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}
+
 /* ---------- Settings page ---------- */
 
 .settings-page {
@@ -1833,10 +1879,13 @@ button:not(:disabled):active {
   margin-bottom: 0;
 }
 
-.settings-card h3 {
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
+/* A card of settings: its title, then rows with one divider between each pair. */
+.settings-card {
+  gap: 0;
+}
+
+.settings-card .card-head {
+  margin-bottom: var(--space-4);
 }
 
 .setting-row {
@@ -1844,8 +1893,23 @@ button:not(:disabled):active {
   justify-content: space-between;
   align-items: center;
   gap: var(--space-5);
+}
+
+.setting-row + .setting-row {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
+}
+
+.settings-card .setting-row + .setting-row {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.setting-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .setting-title {
@@ -1854,10 +1918,15 @@ button:not(:disabled):active {
 }
 
 .setting-note {
+  max-width: 60ch;
   margin-top: 2px;
-  color: var(--fg-faint);
+  color: var(--fg-muted);
   font-size: var(--text-xs);
   line-height: 1.5;
+}
+
+.setting-note .version-error {
+  color: var(--fail);
 }
 
 .setting-value {
@@ -1865,8 +1934,8 @@ button:not(:disabled):active {
   font-size: var(--text-sm);
 }
 
-.settings-updater {
-  margin: 0 calc(var(--space-3) * -1);
+.setting-progress {
+  width: 140px;
 }
 
 .segmented-inline {

@@ -5,6 +5,7 @@ import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { Eye, EyeOff } from "lucide-react";
 import { artFor } from "./DeviceArt.tsx";
+import { deviceFacts } from "./facts.ts";
 import { installSegmentedThumbs } from "./motion.ts";
 import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
@@ -354,6 +355,11 @@ export function App() {
               onOpen={open}
               onMute={muteFromTile}
               muted={(k) => units.find((u) => u.key === k)?.endpoints[0].muted ?? null}
+              facts={(k) => deviceFacts(known[k])}
+              searching={searching}
+              onClearSearch={() => setQuery("")}
+              hiddenCount={hiddenCount}
+              onShowHidden={() => updatePrefs({ ...prefs, showHidden: true })}
             />
           )}
           {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}

@@ -180,3 +180,16 @@ export const PLAIN_KEYS: number[] = [
   ...range(0x46, 0x4e),
 ];
 export const ARROWS = [0x52, 0x50, 0x51, 0x4f];
+
+/**
+ * The value most items share, and how many share it; ties go to the one seen first. The key map
+ * states it once and marks only the keys that differ.
+ */
+export function mostCommon<T>(items: T[]): { value: T; count: number } | null {
+  const counts = new Map<T, number>();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+  let best: { value: T; count: number } | null = null;
+  // A Map keeps insertion order, so the first seen wins a tie.
+  for (const [value, count] of counts) if (!best || count > best.count) best = { value, count };
+  return best;
+}

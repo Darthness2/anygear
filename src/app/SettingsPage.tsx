@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { inTauri } from "./backend.ts";
+import { Card } from "./cards.tsx";
 import type { Prefs } from "./prefs.ts";
 import { Updater } from "./Updater.tsx";
 
@@ -8,7 +9,7 @@ async function autostart() {
   return import("@tauri-apps/plugin-autostart");
 }
 
-function Row({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Row({ title, note, children }: { title: string; note: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="setting-row">
       <div>
@@ -49,8 +50,7 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
         <h1>Settings</h1>
       </header>
 
-      <section className="card settings-card">
-        <h3>General</h3>
+      <Card title="General" className="settings-card">
         <Row
           title="Start AnyGear when you sign in"
           note="Opens quietly in the tray, so your devices keep their settings without you opening it."
@@ -60,10 +60,9 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
         <Row title="Keep running in the tray when closed" note="Closing the window leaves AnyGear in the tray. Quit it from the tray menu.">
           <Switch on={prefs.closeToTray} label="Keep running in the tray" onChange={(v) => onPrefs({ ...prefs, closeToTray: v })} />
         </Row>
-      </section>
+      </Card>
 
-      <section className="card settings-card">
-        <h3>Appearance</h3>
+      <Card title="Appearance" className="settings-card">
         <Row title="Theme" note="System follows your computer’s light or dark setting.">
           <div className="segmented segmented-inline" role="radiogroup" aria-label="Theme">
             {(["system", "dark", "light"] as const).map((t) => (
@@ -73,20 +72,21 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
             ))}
           </div>
         </Row>
-      </section>
+      </Card>
 
-      <section className="card settings-card">
-        <h3>About</h3>
-        <Row title="Version" note="AnyGear updates itself: it checks when it opens and every few hours.">
+      <Card title="About" className="settings-card">
+        <Row
+          title="Version"
+          note={
+            <>
+              Free software under the GPL 3.0 licence. Website: <span className="mono">anygear.app</span>
+            </>
+          }
+        >
           <span className="mono setting-value">{version ?? "…"}</span>
         </Row>
-        <div className="settings-updater">
-          <Updater version={null} />
-        </div>
-        <p className="setting-note">
-          Free software under the GPL 3.0 licence. Website: <span className="mono">anygear.app</span>
-        </p>
-      </section>
+        <Updater version={null} inSettings />
+      </Card>
     </div>
   );
 }

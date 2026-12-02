@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Binding } from "./advanced.tsx";
 import { Card, Ruler, type Apply } from "./cards.tsx";
-import { ARROWS, WASD, keyLabel, keyName, layoutKeys, mm, posKey } from "./keys.ts";
+import { ARROWS, WASD, keyLabel, keyName, layoutKeys, mm, mostCommon, posKey } from "./keys.ts";
 import { SCALE, fromPosition, toPosition } from "./scale.ts";
 import type { CapabilityState, KeyDepth, KeyPair, KeyPos, KeyRapid, PairMode } from "./types.ts";
 import { useTween } from "./useTween.ts";
@@ -105,12 +105,19 @@ function MmSlider({
 
 type View = "actuation" | "rapid";
 
+/** What a key shows on the map in this view: its actuation point, or its rapid trigger distance or "Off". */
+function shownValue(view: View, depth: number, rapid: KeyRapid | undefined): string {
+  if (view === "actuation") return mm(depth);
+  return rapid?.enabled ? mm(rapid.press) : "Off";
+}
+
 /** The keyboard drawn from its own matrix. Click a key to select it; drag to paint a selection. */
 function KeyboardMap({
   keys,
   rapid,
   max,
   view,
+  usual,
   selected,
   onSelected,
   bindings,
@@ -119,6 +126,8 @@ function KeyboardMap({
   rapid: Map<string, KeyRapid>;
   max: number;
   view: View;
+  /** The value most keys share: stated once beside the map, so only keys that differ show theirs. */
+  usual: string | null;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
   bindings: Map<string, Binding>;
@@ -155,7 +164,7 @@ function KeyboardMap({
           const d = depth.get(id) ?? 0;
           const r = rapid.get(id);
           const on = selected.has(id);
-          const value = view === "actuation" ? mm(d) : r?.enabled ? mm(r.press) : "Off";
+          const value = shownValue(view, d, r);
           return (
             <button
               key={id}
@@ -188,7 +197,7 @@ function KeyboardMap({
             >
               <span className="kb-label">{keyLabel(code)}</span>
               {bound && <span className="kb-badge">{bound.badge}</span>}
-              <span className="kb-value mono">{value}</span>
+              {value !== usual && <span className="kb-value mono">{value}</span>}
             </button>
           );
         })}
@@ -269,6 +278,8 @@ export function KeyTravelCard({
 
   const all = actuation.keys.length;
   const onCount = rapid?.keys.filter((k) => k.enabled).length ?? 0;
+  const usual = mostCommon(actuation.keys.map((k) => shownValue(view, k.depth, rapidOf.get(posKey(k)))));
+  const usualText = usual && (view === "rapid" && usual.value === "Off" ? "rapid trigger off" : `${usual.value} mm`);
 
   return (
     <Card
@@ -292,150 +303,171 @@ export function KeyTravelCard({
         {rapid ? ", and whether rapid trigger resets them the moment they start to rise." : "."}
       </p>
 
-      <KeyboardMap
-        keys={actuation.keys}
-        rapid={rapidOf}
-        max={actuation.max}
-        view={view}
-        selected={selected}
-        onSelected={setSelected}
-        bindings={bindings}
-      />
+      <div className="kt">
+        <div className="kt-map">
+          <KeyboardMap
+            keys={actuation.keys}
+            rapid={rapidOf}
+            max={actuation.max}
+            view={view}
+            usual={usual?.value ?? null}
+            selected={selected}
+            onSelected={setSelected}
+            bindings={bindings}
+          />
 
-      <div className="kb-tools">
-        <span className="kb-count" aria-live="polite">
-          {none ? `${all} keys${rapid ? `, rapid trigger on for ${onCount}` : ""}` : `${who} selected`}
-        </span>
-        <div className="chips" role="group" aria-label="Select keys">
-          <button type="button" className="chip" onClick={() => pick("all")}>
-            All keys
-          </button>
-          <button type="button" className="chip" onClick={() => pick(WASD)}>
-            WASD
-          </button>
-          <button type="button" className="chip" onClick={() => pick(ARROWS)}>
-            Arrows
-          </button>
-          <button type="button" className="chip" disabled={none} onClick={() => pick("none")}>
-            Clear
-          </button>
-        </div>
-      </div>
-
-      {none ? (
-        <p className="kb-empty">Click keys to select them, or drag across several. Their settings appear here.</p>
-      ) : (
-        <div className="kb-editor">
-          <section className="kb-panel" aria-label="Actuation point">
-            <header className="kb-panel-head">
-              <h4>Actuation point</h4>
-            </header>
-            <MmReadout um={depth.dragging.current ? depth.draft : sharedDepth} />
-            <MmSlider
-              label="Actuation point"
-              value={depth.draft}
-              min={actuation.min}
-              max={actuation.max}
-              disabled={busy}
-              onDraft={(v) => {
-                depth.dragging.current = true;
-                depth.setDraft(v);
-              }}
-              onCommit={() => commitDepth()}
-            />
-            <div className="chips" role="group" aria-label="Actuation presets">
-              {[100, 500, 1000, 1500, 2000]
-                .filter((p) => p >= actuation.min && p <= actuation.max)
-                .map((p) => (
-                  <button key={p} type="button" className="chip mono" aria-pressed={p === sharedDepth} disabled={busy} onClick={() => commitDepth(p)}>
-                    {mm(p)}
-                  </button>
-                ))}
-            </div>
-            <p className="card-hint">Shallow is faster and lighter to trigger; deeper avoids accidental presses.</p>
-          </section>
-
-          {rapid && (
-            <section className="kb-panel" aria-label="Rapid trigger">
-              <header className="kb-panel-head">
-                <h4>Rapid trigger</h4>
-                <button
-                  type="button"
-                  role="switch"
-                  className="switch"
-                  aria-checked={sharedOn === true}
-                  aria-label="Rapid trigger"
-                  disabled={busy}
-                  onClick={() => commitRapid(sharedOn !== true)}
-                >
-                  <span />
-                </button>
-              </header>
-              {sharedOn === null && <p className="card-hint">On for some of these keys and off for others.</p>}
-              {sharedOn === false ? (
-                <p className="card-hint">
-                  Off: {chosen.length === 1 ? "the key lets go" : "these keys let go"} only when {chosen.length === 1 ? "it rises" : "they rise"} back
-                  past the actuation point.
-                </p>
-              ) : (
-                <>
-                  <div className="kb-rapid-row">
-                    <span className="quality-label">{linked ? "Sensitivity" : "Press"}</span>
-                    <MmReadout um={press.dragging.current ? press.draft : sharedPress} small />
-                  </div>
-                  <MmSlider
-                    label={linked ? "Rapid trigger sensitivity" : "Rapid trigger press distance"}
-                    value={press.draft}
-                    min={rapid.min}
-                    max={rapid.max}
-                    log={choices}
-                    disabled={busy}
-                    onDraft={(v) => {
-                      press.dragging.current = true;
-                      press.setDraft(v);
-                      if (linked) release.setDraft(v);
-                    }}
-                    onCommit={() => commitRapid(true)}
-                  />
-                  {!linked && (
-                    <>
-                      <div className="kb-rapid-row">
-                        <span className="quality-label">Release</span>
-                        <MmReadout um={release.dragging.current ? release.draft : sharedRelease} small />
-                      </div>
-                      <MmSlider
-                        label="Rapid trigger release distance"
-                        value={release.draft}
-                        min={rapid.min}
-                        max={rapid.max}
-                        log={choices}
-                        disabled={busy}
-                        onDraft={(v) => {
-                          release.dragging.current = true;
-                          release.setDraft(v);
-                        }}
-                        onCommit={() => commitRapid(true)}
-                      />
-                    </>
-                  )}
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={linked}
-                      onChange={(e) => {
-                        setLinked(e.target.checked);
-                        if (e.target.checked && press.draft !== release.draft) commitRapid(true, press.draft, press.draft);
-                      }}
-                    />
-                    Same distance down and up
-                  </label>
-                  <p className="card-hint">How far a key must move to press again or let go. Smaller reacts faster.</p>
-                </>
+          <div className="kb-tools">
+            <p className="kb-legend">
+              {usual && (
+                <span>
+                  {usual.count === all ? "All keys" : "Most keys"}: <span className="mono">{usualText}</span>
+                </span>
               )}
+              {view === "rapid" && rapid && (
+                <span className="kb-legend-extra">
+                  On for {onCount} of {all}
+                </span>
+              )}
+            </p>
+            <div className="chips" role="group" aria-label="Select keys">
+              <button type="button" className="chip" onClick={() => pick("all")}>
+                All keys
+              </button>
+              <button type="button" className="chip" onClick={() => pick(WASD)}>
+                WASD
+              </button>
+              <button type="button" className="chip" onClick={() => pick(ARROWS)}>
+                Arrows
+              </button>
+              <button type="button" className="chip" disabled={none} onClick={() => pick("none")}>
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="kt-side">
+          <p className="kt-who" aria-live="polite">
+            {none ? "No keys selected" : `${who} selected`}
+          </p>
+          {none ? (
+            <p className="kt-prompt">
+              Click a key, or drag across several, to set how far {rapid ? "it presses and its rapid trigger" : "it presses"}.
+            </p>
+          ) : (
+          <div className="kb-editor">
+            <section className="kb-panel" aria-label="Actuation point">
+              <header className="kb-panel-head">
+                <h4>Actuation point</h4>
+              </header>
+              <MmReadout um={depth.dragging.current ? depth.draft : sharedDepth} />
+              <MmSlider
+                label="Actuation point"
+                value={depth.draft}
+                min={actuation.min}
+                max={actuation.max}
+                disabled={busy}
+                onDraft={(v) => {
+                  depth.dragging.current = true;
+                  depth.setDraft(v);
+                }}
+                onCommit={() => commitDepth()}
+              />
+              <div className="chips" role="group" aria-label="Actuation presets">
+                {[100, 500, 1000, 1500, 2000]
+                  .filter((p) => p >= actuation.min && p <= actuation.max)
+                  .map((p) => (
+                    <button key={p} type="button" className="chip mono" aria-pressed={p === sharedDepth} disabled={busy} onClick={() => commitDepth(p)}>
+                      {mm(p)}
+                    </button>
+                  ))}
+              </div>
+              <p className="card-hint">Shallow is faster and lighter to trigger; deeper avoids accidental presses.</p>
             </section>
+
+            {rapid && (
+              <section className="kb-panel" aria-label="Rapid trigger">
+                <header className="kb-panel-head">
+                  <h4>Rapid trigger</h4>
+                  <button
+                    type="button"
+                    role="switch"
+                    className="switch"
+                    aria-checked={sharedOn === true}
+                    aria-label="Rapid trigger"
+                    disabled={busy}
+                    onClick={() => commitRapid(sharedOn !== true)}
+                  >
+                    <span />
+                  </button>
+                </header>
+                {sharedOn === null && <p className="card-hint">On for some of these keys and off for others.</p>}
+                {sharedOn === false ? (
+                  <p className="card-hint">
+                    Off: {chosen.length === 1 ? "the key lets go" : "these keys let go"} only when {chosen.length === 1 ? "it rises" : "they rise"} back
+                    past the actuation point.
+                  </p>
+                ) : (
+                  <>
+                    <div className="kb-rapid-row">
+                      <span className="quality-label">{linked ? "Sensitivity" : "Press"}</span>
+                      <MmReadout um={press.dragging.current ? press.draft : sharedPress} small />
+                    </div>
+                    <MmSlider
+                      label={linked ? "Rapid trigger sensitivity" : "Rapid trigger press distance"}
+                      value={press.draft}
+                      min={rapid.min}
+                      max={rapid.max}
+                      log={choices}
+                      disabled={busy}
+                      onDraft={(v) => {
+                        press.dragging.current = true;
+                        press.setDraft(v);
+                        if (linked) release.setDraft(v);
+                      }}
+                      onCommit={() => commitRapid(true)}
+                    />
+                    {!linked && (
+                      <>
+                        <div className="kb-rapid-row">
+                          <span className="quality-label">Release</span>
+                          <MmReadout um={release.dragging.current ? release.draft : sharedRelease} small />
+                        </div>
+                        <MmSlider
+                          label="Rapid trigger release distance"
+                          value={release.draft}
+                          min={rapid.min}
+                          max={rapid.max}
+                          log={choices}
+                          disabled={busy}
+                          onDraft={(v) => {
+                            release.dragging.current = true;
+                            release.setDraft(v);
+                          }}
+                          onCommit={() => commitRapid(true)}
+                        />
+                      </>
+                    )}
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={linked}
+                        onChange={(e) => {
+                          setLinked(e.target.checked);
+                          if (e.target.checked && press.draft !== release.draft) commitRapid(true, press.draft, press.draft);
+                        }}
+                      />
+                      Same distance down and up
+                    </label>
+                    <p className="card-hint">How far a key must move to press again or let go. Smaller reacts faster.</p>
+                  </>
+                )}
+              </section>
+            )}
+          </div>
           )}
         </div>
-      )}
+      </div>
     </Card>
   );
 }
