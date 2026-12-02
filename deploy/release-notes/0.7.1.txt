@@ -1,0 +1,17 @@
+AnyGear 0.7.1 lets you remap any key on your keyboard and save whole setups as profiles.
+
+New
+- Keymap (ATK RS7 Air): change what any key does, on all four layers (Windows, Windows Fn, Mac, Mac Fn). Pick keys on the map, then choose a letter, symbol, F-key, media key, lighting control, layer key or a whole shortcut like Ctrl+C. "Press a key" picks it for you. Keys you changed get a small dot, and Reset puts a key or a whole layer back the way it came.
+- Profiles for every device: save your current settings under a name, switch between setups in one click, and export or import them as files. The header shows which profile is on and when you've changed it since.
+- Original: before AnyGear changes a device for the first time, it keeps how the device was, so you can always go back.
+
+Improved
+- Remapped keys keep their place and name everywhere else: a remapped Space bar is still drawn as Space on Key travel and Lighting.
+- Device pages fit better in narrow windows: the header's buttons move to their own row and the tabs shrink to fit.
+
+Good to know
+- Applying a profile only changes what differs. If it includes a different polling rate, the keyboard restarts for a moment.
+- Imported profiles are checked before they're saved and are never applied until you pick them.
+- Keyboard and wheel support is marked Experimental. It has been checked on one RS7 Air and one G29.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
