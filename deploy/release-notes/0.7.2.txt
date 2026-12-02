@@ -1,0 +1,15 @@
+AnyGear 0.7.2 lets you set up your mouse's buttons and DPI steps, saved in the mouse itself.
+
+New
+- Buttons (Logitech G Pro X Superlight): choose what each of the five buttons does. Pick a button on the drawing or in the list, then choose a mouse click, a key or a whole shortcut like Ctrl+C ("Press a key" picks it for you), a media key such as play/pause or volume, a DPI action, or nothing.
+- DPI steps: set up to five DPI steps, the one the mouse starts at, and a shift step used while a DPI shift button is held. Edit them, then "Save to mouse". "Now" shows which step the mouse is on.
+- Polling rate while onboard memory is on: it's now changed in the settings saved in the mouse, instead of being locked.
+- Profiles include the mouse's buttons and DPI steps.
+
+Good to know
+- Buttons and DPI steps are saved inside the mouse, so they work on any computer, even without AnyGear. The mouse uses them while onboard memory is on (Settings tab). With it off, AnyGear sets the DPI directly and the buttons do what they always do.
+- One button always stays the left click, so the mouse can't end up unable to click.
+- A button set up elsewhere, for example as a macro, is shown as such and left alone unless you change it.
+- Mouse, keyboard and wheel support is marked Experimental. The mouse changes were checked on one Superlight: each change was read back from the mouse and the mouse picked it up straight away.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
