@@ -3190,3 +3190,129 @@ kbd {
   color: var(--fg-muted);
   font-size: var(--text-xs);
 }
+
+/* The furthest a pedal has gone since the tab opened. */
+.pedal-peak {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--fg-muted);
+  transform: translateY(50%);
+}
+
+.pedal-reach {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.pedal-reach[data-full] {
+  color: var(--ok);
+}
+
+/* ---------- Wheel: buttons and rev lights ---------- */
+
+.wheel-test {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.dpad {
+  width: 112px;
+}
+
+.dpad-arm {
+  fill: var(--bg);
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  transition: fill var(--dur-fast) var(--ease), stroke var(--dur-fast) var(--ease);
+}
+
+.dpad-arm[data-seen] {
+  stroke: var(--ok);
+}
+
+.dpad-arm[data-held] {
+  fill: var(--fg);
+  stroke: var(--fg);
+}
+
+.wheel-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.wheel-button {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.wheel-button[data-seen] {
+  border-color: var(--ok);
+  color: var(--fg);
+}
+
+.wheel-button[data-held] {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.rev-lights {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: var(--space-5) 0;
+}
+
+.rev-light {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-full);
+  background: var(--bg);
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.rev-light[data-on] {
+  border-color: var(--fg);
+  background: var(--fg);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--fg) 45%, transparent);
+}
+
+.rev-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.rev-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .wheel-test {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}

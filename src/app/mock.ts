@@ -92,6 +92,7 @@ function g29Controls(): DeviceControls {
         { kind: "wheel_range", degrees: wheel.degrees, min: 40, max: 900 },
         { kind: "wheel_centering", percent: wheel.centering },
         { kind: "live_input", pedals: ["Gas", "Brake", "Clutch"] },
+        { kind: "rev_lights", leds: 5 },
       ],
     },
   };
@@ -462,7 +463,9 @@ export function mockInputs(d: Device): LiveInputs | null {
       { name: "Brake", value: brake },
       { name: "Clutch", value: 0 },
     ],
-    buttons: Math.sin(t * 2) > 0.95 ? [5] : [],
-    hat: null,
+    // Every so often one button is pressed, a different one each time, then the D-pad goes round.
+    buttons: Math.sin(t * 2) > 0.6 ? [(Math.floor(t / Math.PI) % 25) + 1] : [],
+    button_count: 25,
+    hat: Math.sin(t * 0.7) > 0.8 ? Math.floor(t * 2) % 8 : null,
   };
 }

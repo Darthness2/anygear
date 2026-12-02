@@ -187,6 +187,12 @@ pub fn decode(fields: &[Field], data: &[u8], def: &LiveInputDef) -> LiveInputs {
         .filter(|f| f.page == BUTTON && raw(data, f) == Some(1))
         .map(|f| f.usage)
         .collect();
+    let button_count = fields
+        .iter()
+        .filter(|f| f.page == BUTTON)
+        .map(|f| f.usage)
+        .max()
+        .unwrap_or(0);
     let hat = fields
         .iter()
         .find(|f| f.page == GENERIC_DESKTOP && f.usage == HAT)
@@ -197,6 +203,7 @@ pub fn decode(fields: &[Field], data: &[u8], def: &LiveInputDef) -> LiveInputs {
         steering,
         pedals,
         buttons,
+        button_count,
         hat,
     }
 }
@@ -293,6 +300,7 @@ mod tests {
         assert!(live.pedals.iter().all(|p| p.value == 0.0));
         assert_eq!(live.pedals[0].name, "Gas");
         assert!(live.buttons.is_empty());
+        assert_eq!(live.button_count, 25);
         assert_eq!(live.hat, None, "8 means centred");
     }
 

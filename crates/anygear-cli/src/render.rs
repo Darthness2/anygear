@@ -217,6 +217,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::Dks { keys, slots } => {
                         format!("DKS              {} keys (up to {slots})", keys.len())
                     }
+                    CapabilityState::RevLights { leds } => {
+                        format!("Rev lights       {leds}, lit by games (AnyGear can test them)")
+                    }
                     CapabilityState::DpiStages {
                         stages,
                         default,

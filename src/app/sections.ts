@@ -1,10 +1,21 @@
 /**
  * A device's page is split into sections, each a tab: a keyboard has Key travel, Keymap,
- * Lighting, Advanced keys and Settings; a mouse Sensitivity, Buttons and Settings; a wheel Steering. Which ones a
+ * Lighting, Advanced keys and Settings; a mouse Sensitivity, Buttons and Settings; a wheel Steering, Pedals and
+ * Buttons (and lights). Which ones a
  * device gets follows from the capabilities it reports. Pure, so it can be tested.
  */
 
-export type SectionId = "keys" | "keymap" | "lighting" | "advanced" | "sensitivity" | "buttons" | "steering" | "pedals" | "settings";
+export type SectionId =
+  | "keys"
+  | "keymap"
+  | "lighting"
+  | "advanced"
+  | "sensitivity"
+  | "buttons"
+  | "steering"
+  | "pedals"
+  | "wheel_buttons"
+  | "settings";
 
 export interface Section {
   id: SectionId;
@@ -20,12 +31,17 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "buttons", title: "Buttons", kinds: ["mouse_buttons"] },
   { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering"] },
   { id: "pedals", title: "Pedals", kinds: ["live_input"] },
+  // A wheel's buttons are only shown live; its rev lights are tested on the same tab.
+  { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },
   { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },
 ];
 
 /** The sections for these capability kinds, in page order. Battery has none: it's in the header. */
 export function sectionsFor(kinds: string[]): Section[] {
-  return ORDER.filter((s) => s.kinds.some((k) => kinds.includes(k))).map(({ id, title }) => ({ id, title }));
+  return ORDER.filter((s) => s.kinds.some((k) => kinds.includes(k))).map(({ id, title }) => ({
+    id,
+    title: id === "wheel_buttons" && kinds.includes("rev_lights") ? "Buttons and lights" : title,
+  }));
 }
 
 /** The section a capability is shown in. */

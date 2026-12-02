@@ -8,7 +8,10 @@ kind = "wheel"
 family = "logitech-wheel"
 status = "experimental"
 
-capabilities = ["wheel_range", "wheel_centering", "live_input"]
+capabilities = ["wheel_range", "wheel_centering", "live_input", "rev_lights"]
+
+# The rev lights over the wheel's centre, lit for testing only (games drive them while racing).
+rev_lights = 5
 
 [[match]]
 vendor_id = 0x046d

@@ -1,4 +1,4 @@
-//! The Logitech wheel family (G29 and relatives): rotation range and centring spring.
+//! The Logitech wheel family (G29 and relatives): rotation range, centring spring and rev lights.
 //!
 //! These wheels take 7-byte output reports on their joystick interface and never report the
 //! settings back, so the service remembers what it last set. Command layouts follow the Linux
@@ -47,6 +47,16 @@ pub fn centering_reports(percent: u8) -> Vec<[u8; 8]> {
     ]
 }
 
+/// Lights the first `count` of the wheel's rev lights (bit 0 is the first), the rest off.
+pub fn lights_report(count: u8) -> [u8; 8] {
+    let mask = ((1u16 << count.min(8)) - 1) as u8;
+    report([0xf8, 0x12, mask, 0, 0, 0, 0])
+}
+
+pub fn set_lights<T: Transport>(t: &T, count: u8) -> io::Result<()> {
+    t.write(&lights_report(count))
+}
+
 pub fn set_range<T: Transport>(t: &T, degrees: u16) -> io::Result<()> {
     t.write(&range_report(degrees))
 }
@@ -87,6 +97,15 @@ mod tests {
     #[test]
     fn centering_above_100_is_capped() {
         assert_eq!(centering_reports(250), centering_reports(100));
+    }
+
+    #[test]
+    fn lights_the_first_count_and_no_more() {
+        assert_eq!(lights_report(0), [0, 0xf8, 0x12, 0, 0, 0, 0, 0]);
+        assert_eq!(lights_report(1), [0, 0xf8, 0x12, 0x01, 0, 0, 0, 0]);
+        assert_eq!(lights_report(5), [0, 0xf8, 0x12, 0x1f, 0, 0, 0, 0]);
+        assert_eq!(lights_report(8), [0, 0xf8, 0x12, 0xff, 0, 0, 0, 0]);
+        assert_eq!(lights_report(200), lights_report(8), "capped");
     }
 
     #[test]

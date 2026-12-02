@@ -33,7 +33,13 @@ test("gives a mouse sensitivity and settings, and a wheel steering", () => {
     ["Sensitivity", "Buttons", "Settings"],
   );
   assert.equal(sectionOf("dpi_stages"), "sensitivity");
-  assert.deepEqual(sectionsFor(["wheel_range", "wheel_centering", "live_input"]).map((s) => s.id), ["steering", "pedals"]);
+  assert.deepEqual(sectionsFor(["wheel_range", "wheel_centering", "live_input"]).map((s) => s.title), ["Steering", "Pedals", "Buttons"]);
+  assert.deepEqual(
+    sectionsFor(["wheel_range", "wheel_centering", "live_input", "rev_lights"]).map((s) => s.title),
+    ["Steering", "Pedals", "Buttons and lights"],
+  );
+  assert.equal(sectionOf("live_input"), "pedals");
+  assert.equal(sectionOf("rev_lights"), "wheel_buttons");
   assert.equal(sectionOf("battery"), null);
   assert.equal(sectionOf("key_pairs"), "advanced");
 });

@@ -433,3 +433,34 @@ async fn profiles_save_apply_export_and_import() {
         .unwrap();
     assert_eq!(list["profiles"].as_array().unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn lights_are_refused_by_a_device_without_them() {
+    let endpoint = start("lights", two_products()).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let error = client
+        .call::<Value>(
+            "device.lights",
+            json!({"vendor_id": 0x046d, "product_id": 0xc24f, "count": 3}),
+        )
+        .await
+        .unwrap_err();
+    match error {
+        ClientError::Rpc { code, message } => {
+            assert_eq!(code, DEVICE_ERROR);
+            assert_eq!(message, "This device has no lights AnyGear can test.");
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    let error = client
+        .call::<Value>(
+            "device.lights",
+            json!({"vendor_id": 0x046d, "product_id": 0xc24f}),
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(error, ClientError::Rpc { code, .. } if code == anygear_ipc::INVALID_PARAMS),
+        "count is needed"
+    );
+}

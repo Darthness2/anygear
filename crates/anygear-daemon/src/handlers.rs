@@ -264,6 +264,13 @@ struct SetParams {
     value: CapabilityValue,
 }
 
+#[derive(Deserialize)]
+struct LightsParams {
+    #[serde(flatten)]
+    device: DeviceRef,
+    count: u8,
+}
+
 /// Answers one request line. Never fails: every problem becomes an error reply, so one bad
 /// message cannot end a connection.
 pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
@@ -354,28 +361,30 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             // A read of the controller's input report: no device lock, so it stays quick while
             // settings are being read.
             blocking(id, ctx, move |ctx| {
-                // The live view asks many times a second; finding the device lists every HID
-                // device, so remember where it is for a few seconds.
-                let key = (device.vendor_id, device.product_id);
-                let cached = LIVE_DEVICE
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .as_ref()
-                    .filter(|(k, _, at)| *k == key && at.elapsed() < LIVE_DEVICE_FOR)
-                    .map(|(_, d, _)| d.clone());
-                let found = match cached {
-                    Some(d) => d,
-                    None => {
-                        let d = find(ctx, device)?;
-                        *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) =
-                            Some((key, d.clone(), std::time::Instant::now()));
-                        d
-                    }
-                };
+                let found = find_live(ctx, device)?;
                 let result = ctx.controls.inputs(&found);
                 if result.is_err() {
-                    // Unplugged, perhaps: look for it afresh next time.
-                    *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    forget_live();
+                }
+                result.map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
+        "device.lights" => {
+            let Ok(params) = serde_json::from_value::<LightsParams>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected vendor_id, product_id and count",
+                );
+            };
+            // One output report, sent while the live view is open (it can follow the gas pedal):
+            // no device lock, so a keyboard being read elsewhere can't make it stutter.
+            blocking(id, ctx, move |ctx| {
+                let found = find_live(ctx, params.device)?;
+                let result = ctx.controls.lights(&found, params.count);
+                if result.is_err() {
+                    forget_live();
                 }
                 result.map_err(|e| (DEVICE_ERROR, e))
             })
@@ -443,6 +452,30 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
 type LiveDevice = Option<((u16, u16), PhysicalDevice, std::time::Instant)>;
 static LIVE_DEVICE: std::sync::Mutex<LiveDevice> = std::sync::Mutex::new(None);
 const LIVE_DEVICE_FOR: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Finds a device the live view uses. It asks many times a second and finding a device lists
+/// every HID device, so where it is is remembered for a few seconds.
+fn find_live(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
+    let key = (device.vendor_id, device.product_id);
+    let cached = LIVE_DEVICE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .filter(|(k, _, at)| *k == key && at.elapsed() < LIVE_DEVICE_FOR)
+        .map(|(_, d, _)| d.clone());
+    if let Some(d) = cached {
+        return Ok(d);
+    }
+    let d = find(ctx, device)?;
+    *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some((key, d.clone(), std::time::Instant::now()));
+    Ok(d)
+}
+
+/// After a failure (unplugged, perhaps): look for the device afresh next time.
+fn forget_live() {
+    *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
 
 fn find(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
     let interfaces = ctx

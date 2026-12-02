@@ -46,6 +46,7 @@ pub const CAPABILITIES: &[&str] = &[
     "key_map",
     "dpi_stages",
     "mouse_buttons",
+    "rev_lights",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -171,6 +172,8 @@ pub struct Definition {
     /// A mouse's buttons, by name, in the order the mouse numbers them. Only these are shown
     /// and may be changed.
     pub buttons: Option<Vec<String>>,
+    /// How many rev lights a wheel has.
+    pub rev_lights: Option<u8>,
     pub live_input: Option<LiveInputDef>,
 }
 
@@ -201,7 +204,13 @@ impl Definition {
             CapabilityState::KeyMap { .. } => "key_map",
             CapabilityState::DpiStages { .. } => "dpi_stages",
             CapabilityState::MouseButtons { .. } => "mouse_buttons",
+            CapabilityState::RevLights { .. } => "rev_lights",
         })
+    }
+
+    /// Whether the wheel's first `count` rev lights may be lit (0 turns them off).
+    pub fn allows_lights(&self, count: u8) -> bool {
+        self.allows_name("rev_lights") && self.rev_lights.is_some_and(|n| count <= n)
     }
 
     /// Whether keys on `layer` may be set to these codes. `original` gives what a key did when
@@ -420,6 +429,11 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
             .is_some_and(|b| (1..=16).contains(&b.len()))
     {
         return Err(format!("{name}: mouse_buttons needs 1 to 16 named buttons"));
+    }
+    if def.capabilities.iter().any(|c| c == "rev_lights")
+        && !def.rev_lights.is_some_and(|n| (1..=8).contains(&n))
+    {
+        return Err(format!("{name}: rev_lights needs a count from 1 to 8"));
     }
     if def.capabilities.iter().any(|c| c == "dpi_stages") && def.dpi.is_none() {
         return Err(format!("{name}: dpi_stages needs a [dpi] range"));
@@ -643,6 +657,11 @@ mod tests {
         assert!(def.allows_value(&CapabilityValue::WheelCentering(0)));
         assert!(!def.allows_value(&CapabilityValue::WheelCentering(101)));
         assert!(!def.allows_value(&CapabilityValue::Dpi(800)));
+        assert_eq!(def.rev_lights, Some(5));
+        assert!(def.allows_lights(0) && def.allows_lights(5));
+        assert!(!def.allows_lights(6), "it has five");
+        let mouse = for_wireless(0x046d, 0x4093).unwrap();
+        assert!(!mouse.allows_lights(0), "no rev lights");
     }
 
     #[test]
@@ -768,6 +787,11 @@ mod tests {
             .is_err(),
             "raw bytes are not a field"
         );
+        let lights = base.replace("['dpi']", "['rev_lights']");
+        let m = "[[match]]\nvendor_id=1\nproduct_id=2\n";
+        assert!(parse("x", &format!("{lights}{m}")).is_err(), "no count");
+        assert!(parse("x", &format!("{lights}rev_lights=9\n{m}")).is_err());
+        assert!(parse("x", &format!("{lights}rev_lights=5\n{m}")).is_ok());
         let bad_family = base.replace("logitech-hidpp20", "anything");
         assert!(parse(
             "x",

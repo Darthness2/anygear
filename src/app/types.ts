@@ -166,6 +166,8 @@ export interface LiveInputs {
   steering: number | null;
   pedals: { name: string; value: number }[];
   buttons: number[];
+  /** How many buttons it has, numbered 1 to this. */
+  button_count: number;
   /** 0 up, then clockwise in eighths; null when centred. */
   hat: number | null;
 }
@@ -206,6 +208,8 @@ export type CapabilityState =
   | { kind: "key_colors"; keys: KeyColor[] }
   | ({ kind: "keyboard_options" } & KeyboardOptions)
   | { kind: "live_input"; pedals: string[] }
+  /** A wheel's rev lights; AnyGear only lights them to test them. */
+  | { kind: "rev_lights"; leds: number }
   | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[] }
   /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
   | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }

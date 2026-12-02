@@ -49,6 +49,11 @@ pub trait Controls: Send + Sync {
     fn check(&self, _device: &PhysicalDevice, _values: &[CapabilityValue]) -> Result<(), String> {
         Ok(())
     }
+    /// Lights a wheel's first `count` rev lights, to test them. Not a setting: the wheel forgets
+    /// it and games take the lights over, so it never touches profiles.
+    fn lights(&self, _device: &PhysicalDevice, _count: u8) -> Result<(), String> {
+        Err("This device has no lights AnyGear can test.".into())
+    }
 }
 
 const LOGITECH: u16 = 0x046d;
@@ -288,6 +293,9 @@ impl HidControls {
                 pedals: live.pedals.iter().map(|p| p.name.clone()).collect(),
             });
         }
+        if let Some(leds) = def.rev_lights {
+            capabilities.push(CapabilityState::RevLights { leds });
+        }
         ControlsState::Ready {
             capabilities: capabilities
                 .into_iter()
@@ -349,6 +357,19 @@ impl Controls for HidControls {
             return Ok(None);
         };
         self.state(&resolved, device).map(Some)
+    }
+
+    fn lights(&self, device: &PhysicalDevice, count: u8) -> Result<(), String> {
+        let Some(Resolved::Wired(def)) = resolve(device)? else {
+            return Err("This device has no lights AnyGear can test.".into());
+        };
+        if def.family != "logitech-wheel" || !def.allows_lights(count) {
+            return Err(NOT_ALLOWED.into());
+        }
+        let t = HidTransport::open(device, &logitech_wheel::COLLECTION)
+            .map_err(|e| format!("Could not open the wheel: {e}"))?;
+        logitech_wheel::set_lights(&t, count)
+            .map_err(|e| format!("The wheel didn't accept the change: {e}"))
     }
 
     fn set(

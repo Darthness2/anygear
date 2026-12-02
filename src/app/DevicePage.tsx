@@ -11,7 +11,7 @@ import { LightingPanel } from "./lighting.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
-import { PedalsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
+import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
@@ -190,8 +190,8 @@ export function DevicePage({
     }
   });
   const section: SectionId | null = sections.find((s) => s.id === picked)?.id ?? sections[0]?.id ?? null;
-  // A wheel's live state, read only while its Steering or Pedals tab is open.
-  const live = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals"));
+  // A wheel's live state, read only while one of its own tabs is open.
+  const live = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals" || section === "wheel_buttons"));
   // The first section fades in with the page; later tab switches swap at once, without replaying it.
   const [switched, setSwitched] = useState(false);
   const chooseSection = (id: SectionId) => {
@@ -324,6 +324,7 @@ export function DevicePage({
           {section === "keymap" && keyMap && <KeymapCard keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
           {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
+          {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} />}
           {section === "settings" && (options || (polling && controls?.kind === "keyboard")) && (
             <KeyboardSettingsPanel options={options} polling={polling} busy={busy} apply={apply} />
           )}
@@ -347,6 +348,8 @@ export function DevicePage({
                   return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "wheel_centering":
                   return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "rev_lights":
+                  return <RevLightsCard key={cap.kind} device={device} leds={cap.leds} live={live} />;
                 case "actuation":
                   return <KeyTravelCard key={cap.kind} actuation={{ ...cap, keys: builtKeys }} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
                 case "dead_zone":

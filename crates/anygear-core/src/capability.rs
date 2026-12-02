@@ -93,6 +93,11 @@ pub enum CapabilityState {
     LiveInput {
         pedals: Vec<String>,
     },
+    /// A wheel's rev lights, which games light as the engine revs. AnyGear only lights them to
+    /// test them, through `device.lights`; the wheel can't say which are lit.
+    RevLights {
+        leds: u8,
+    },
     /// What every key does on each layer. Codes follow QMK's numbering (see `keycodes`).
     KeyMap {
         layers: Vec<KeyLayer>,
@@ -183,6 +188,9 @@ pub struct LiveInputs {
     pub pedals: Vec<PedalReading>,
     /// The buttons held, numbered from 1.
     pub buttons: Vec<u16>,
+    /// How many buttons the controller has, numbered 1 to this.
+    #[serde(default)]
+    pub button_count: u16,
     /// The hat switch: 0 up, then clockwise in eighths; `None` when centred.
     pub hat: Option<u8>,
 }

@@ -251,6 +251,10 @@ impl<C: Controls> Controls for Remembering<C> {
         self.inner.inputs(device)
     }
 
+    fn lights(&self, device: &PhysicalDevice, count: u8) -> Result<(), String> {
+        self.inner.lights(device, count)
+    }
+
     fn controls(&self, device: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
         let k = key(device);
         let Some(mut current) = self.inner.controls(device)? else {

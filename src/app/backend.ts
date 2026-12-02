@@ -44,6 +44,12 @@ export async function deviceInputs(d: Device): Promise<LiveInputs | null> {
   return invoke<LiveInputs | null>("device_inputs", { vendorId: d.vendor_id, productId: d.product_id });
 }
 
+/** Lights a wheel's first `count` rev lights to test them (0 turns them off). Not a setting. */
+export async function deviceLights(d: Device, count: number): Promise<void> {
+  if (useMock) return;
+  await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
+}
+
 export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {
   if (useMock) return mockSet(d, value);
   return invoke<DeviceControls>("device_set", { vendorId: d.vendor_id, productId: d.product_id, value });
