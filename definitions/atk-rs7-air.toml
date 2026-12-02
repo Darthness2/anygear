@@ -9,7 +9,19 @@ kind = "keyboard"
 family = "atk-he"
 status = "experimental"
 
-capabilities = ["actuation", "rapid_trigger", "dead_zone", "key_pairs", "tap_hold", "dks"]
+capabilities = [
+  "actuation",
+  "rapid_trigger",
+  "dead_zone",
+  "key_pairs",
+  "tap_hold",
+  "dks",
+  "lighting",
+  "key_colors",
+  "keyboard_options",
+  "polling_rate",
+]
+light_zones = ["keys", "logo", "side"]
 key_pair_slots = 20
 
 [[match]]

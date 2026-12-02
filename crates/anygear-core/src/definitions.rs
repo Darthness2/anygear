@@ -38,10 +38,20 @@ pub const CAPABILITIES: &[&str] = &[
     "key_pairs",
     "tap_hold",
     "dks",
+    "lighting",
+    "key_colors",
+    "keyboard_options",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
-const PER_KEY: &[&str] = &["actuation", "rapid_trigger", "key_pairs", "tap_hold", "dks"];
+const PER_KEY: &[&str] = &[
+    "actuation",
+    "rapid_trigger",
+    "key_pairs",
+    "tap_hold",
+    "dks",
+    "key_colors",
+];
 
 /// A plain key AnyGear lets a mod-tap, toggle or DKS key type: letters, digits, symbols,
 /// function and navigation keys (USB HID 0x04 to 0xA4) and modifiers (0xE0 to 0xE7).
@@ -111,6 +121,8 @@ pub struct Definition {
     pub key_pair_slots: Option<u8>,
     /// How long a mod-tap or toggle key must be held to count as held, in milliseconds.
     pub tap_term: Option<Range>,
+    /// Lighting zones: "keys", "logo", "side".
+    pub light_zones: Option<Vec<String>>,
 }
 
 impl Definition {
@@ -133,6 +145,9 @@ impl Definition {
             CapabilityState::KeyPairs { .. } => "key_pairs",
             CapabilityState::TapHold { .. } => "tap_hold",
             CapabilityState::Dks { .. } => "dks",
+            CapabilityState::Lighting { .. } => "lighting",
+            CapabilityState::KeyColors { .. } => "key_colors",
+            CapabilityState::KeyboardOptions(_) => "keyboard_options",
         })
     }
 
@@ -228,6 +243,28 @@ impl Definition {
                     && actions
                         .iter()
                         .all(|a| plain(a.code) && a.status != 0 && a.status < 1 << 10)
+            }
+            CapabilityValue::Lighting {
+                zone, brightness, ..
+            } => {
+                self.allows_name("lighting")
+                    && self.light_zones.iter().flatten().any(|z| z == zone)
+                    && *brightness <= 100
+            }
+            CapabilityValue::KeyColors(keys) => {
+                let positions: Vec<KeyPos> = keys
+                    .iter()
+                    .map(|k| KeyPos {
+                        row: k.row,
+                        col: k.col,
+                    })
+                    .collect();
+                self.allows_name("key_colors") && self.keys_ok(&positions)
+            }
+            CapabilityValue::KeyboardOptions(o) => {
+                self.allows_name("keyboard_options")
+                    && o.anti_ghosting <= 2
+                    && [0, 1, 3, 5, 10, 30].contains(&o.sleep)
             }
             CapabilityValue::PlainKey { key, code } => {
                 (self.allows_name("tap_hold") || self.allows_name("dks"))

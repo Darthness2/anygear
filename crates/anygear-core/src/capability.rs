@@ -78,6 +78,69 @@ pub enum CapabilityState {
         keys: Vec<DksKey>,
         slots: u8,
     },
+    /// Lighting, one entry per zone: a keyboard's keys, its logo, its side strip.
+    Lighting {
+        zones: Vec<LightZone>,
+    },
+    /// Each key's own colour, shown by the per-key ("Custom") effect.
+    KeyColors {
+        keys: Vec<KeyColor>,
+    },
+    /// A keyboard's switches: layout, protection against mistakes, sleep.
+    KeyboardOptions(KeyboardOptions),
+}
+
+/// The lighting of one zone. Brightness and speed run from 0 to their maximum.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LightZone {
+    /// "keys", "logo" or "side".
+    pub id: String,
+    pub effect: u8,
+    pub effects: Vec<LightEffect>,
+    pub brightness: u8,
+    pub brightness_max: u8,
+    pub speed: u8,
+    pub speed_max: u8,
+    pub color: [u8; 3],
+    /// Full colour: the effect cycles through every colour instead of using `color`.
+    pub colorful: bool,
+}
+
+/// One lighting effect and which settings it uses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LightEffect {
+    pub id: u8,
+    pub name: String,
+    pub color: bool,
+    pub speed: bool,
+    pub colorful: bool,
+    /// Shows each key's own colour (see `KeyColors`).
+    pub per_key: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyColor {
+    pub row: u8,
+    pub col: u8,
+    pub color: [u8; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyboardOptions {
+    /// Mac layout: Option and Command where Alt and Windows are.
+    pub mac: bool,
+    /// WASD and the arrow keys swap places.
+    pub swap_wasd: bool,
+    /// The Windows key does nothing.
+    pub win_lock: bool,
+    /// 0 force 6-key, 1 detect automatically, 2 force every key.
+    pub anti_ghosting: u8,
+    /// Ignores presses caused by a shaking desk or switch tolerances.
+    pub anti_accidental: bool,
+    /// Adjusts for switch tolerances automatically.
+    pub ai_match: bool,
+    /// Minutes before the lights turn off when idle; 0 never.
+    pub sleep: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -220,6 +283,18 @@ pub enum CapabilityValue {
         key: KeyPos,
         code: u16,
     },
+    /// Sets one zone's lighting.
+    Lighting {
+        zone: String,
+        effect: u8,
+        brightness: u8,
+        speed: u8,
+        color: [u8; 3],
+        colorful: bool,
+    },
+    /// Sets these keys' own colours.
+    KeyColors(Vec<KeyColor>),
+    KeyboardOptions(KeyboardOptions),
 }
 
 /// What the app shows in a device's Settings panel.

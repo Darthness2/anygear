@@ -19,8 +19,8 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use crate::capability::{
-    CapabilityState, CapabilityValue, DksAction, DksKey, KeyDepth, KeyPair, KeyPos, KeyRapid,
-    PairMode, TapHoldKey, TapHoldKind,
+    CapabilityState, CapabilityValue, DksAction, DksKey, KeyColor, KeyDepth, KeyPair, KeyPos,
+    KeyRapid, KeyboardOptions, LightEffect, LightZone, PairMode, TapHoldKey, TapHoldKind,
 };
 use crate::transport::Transport;
 
@@ -59,6 +59,132 @@ const DEAD_ZONE: u8 = 0x0b;
 const PAIRS: u8 = 0x20;
 const TRAVEL: u8 = 0x24;
 const DKS: u8 = 0x0f;
+const FEATURE: u8 = 0x11;
+/// Saves the per-key colours to the keyboard's memory.
+const SAVE_KEY_COLORS: u8 = 0x12;
+const ANTI_ACCIDENTAL: u8 = 0x1d;
+const LOGO: u8 = 0x21;
+const AI_MATCH: u8 = 0x25;
+const SLEEP: u8 = 0x26;
+const SIDE: u8 = 0x27;
+const REPORT_RATE: u8 = 0x46;
+/// Lets the keyboard restart itself after a polling-rate change.
+const RESTART: u8 = 0x4e;
+
+/// VIA lighting values (the keys' effect) and the per-key colour table.
+const LIGHT_SET: u8 = 0x07;
+const LIGHT_GET: u8 = 0x08;
+const LIGHT_INFO: u8 = 0x41;
+const KEY_COLORS_SET: u8 = 0x42;
+const KEY_COLORS_GET: u8 = 0x45;
+/// Keys per per-key colour message.
+const KEY_COLORS_CHUNK: u8 = 8;
+
+/// Polling rates by the keyboard's code.
+const RATES: [(u8, u16); 4] = [(0, 8000), (1, 4000), (2, 2000), (3, 1000)];
+/// Sleep times the keyboard offers, in minutes (0 never).
+pub const SLEEP_CHOICES: [u8; 6] = [1, 3, 5, 10, 30, 0];
+
+/// A lighting zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Zone {
+    Keys,
+    Logo,
+    Side,
+}
+
+impl Zone {
+    pub fn id(self) -> &'static str {
+        match self {
+            Zone::Keys => "keys",
+            Zone::Logo => "logo",
+            Zone::Side => "side",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Zone> {
+        [Zone::Keys, Zone::Logo, Zone::Side]
+            .into_iter()
+            .find(|z| z.id() == id)
+    }
+
+    fn effects(self) -> &'static [Effect] {
+        match self {
+            Zone::Keys => KEY_EFFECTS,
+            Zone::Logo | Zone::Side => STRIP_EFFECTS,
+        }
+    }
+
+    /// (brightness max, speed max)
+    fn ranges(self) -> (u8, u8) {
+        match self {
+            Zone::Keys => (100, 255),
+            Zone::Logo | Zone::Side => (100, 100),
+        }
+    }
+}
+
+/// A lighting effect: id, name, and whether it uses colour, speed and full colour.
+struct Effect(u8, &'static str, bool, bool, bool);
+
+/// The keys' effects, in ATK's own order (ATK HUB 3.2.34).
+const KEY_EFFECTS: &[Effect] = &[
+    Effect(0, "Off", false, false, false),
+    Effect(1, "Custom", false, false, false),
+    Effect(2, "Static", true, false, false),
+    Effect(3, "Focus", true, false, false),
+    Effect(4, "Up-down rainbow", true, false, false),
+    Effect(5, "Left-right rainbow", true, false, false),
+    Effect(6, "Breathing", true, true, false),
+    Effect(7, "Ribbons", true, true, false),
+    Effect(8, "Laser", true, true, false),
+    Effect(9, "Pinwheel", true, true, false),
+    Effect(11, "Vortex", true, true, false),
+    Effect(13, "Spectrum cycle", false, true, false),
+    Effect(14, "Streamer", false, true, false),
+    Effect(19, "Colourful swirls", false, true, false),
+    Effect(23, "Double vortex", false, true, false),
+    Effect(25, "Christmas", false, true, false),
+    Effect(26, "Spectrum breathing", true, true, false),
+    Effect(28, "Spectrum float", true, true, false),
+    Effect(30, "Digital rain", false, false, false),
+    Effect(31, "Light up on press", true, true, true),
+    Effect(36, "Cross", true, true, true),
+    Effect(39, "Ripple on press", true, true, true),
+    Effect(41, "Rainbow on press", true, true, true),
+];
+
+/// The logo and side strips' effects.
+const STRIP_EFFECTS: &[Effect] = &[
+    Effect(4, "Off", false, false, false),
+    Effect(3, "Static", true, false, false),
+    Effect(2, "Breathing", true, true, false),
+    Effect(0, "Streamer", false, true, false),
+    Effect(1, "Spectrum cycle", false, true, false),
+];
+
+/// The custom effect, which shows each key's own colour.
+const CUSTOM_EFFECT: u8 = 1;
+
+/// One zone's lighting as the keyboard stores it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawLight {
+    pub effect: u8,
+    pub brightness: u8,
+    pub speed: u8,
+    pub color: [u8; 3],
+    pub colorful: bool,
+}
+
+/// What `read_all` should read, from the definition.
+#[derive(Debug, Clone, Default)]
+pub struct Features {
+    pub pair_slots: u8,
+    pub zones: Vec<Zone>,
+    pub key_colors: bool,
+    pub options: bool,
+    pub polling: bool,
+}
 
 /// Sub-commands of the pairs and DKS channels.
 const PAIR_READ: u8 = 1;
@@ -76,6 +202,8 @@ pub enum AtkError {
     Full(&'static str),
     /// The key has no mod-tap, toggle or DKS to remove.
     NotSpecial,
+    /// A value this keyboard doesn't offer.
+    Invalid,
 }
 
 impl fmt::Display for AtkError {
@@ -86,6 +214,7 @@ impl fmt::Display for AtkError {
             AtkError::NotKept => write!(f, "the keyboard didn't keep the change"),
             AtkError::Full(what) => write!(f, "all 20 {what} slots are in use; remove one first"),
             AtkError::NotSpecial => write!(f, "that key has no mod-tap, toggle or DKS on it"),
+            AtkError::Invalid => write!(f, "that isn't a setting this keyboard offers"),
         }
     }
 }
@@ -370,6 +499,213 @@ impl<T: Transport> Atk<T> {
     }
 }
 
+impl<T: Transport> Atk<T> {
+    pub fn light(&self, zone: Zone) -> Result<RawLight, AtkError> {
+        Ok(match zone {
+            Zone::Keys => {
+                let r = self.exchange(&[LIGHT_GET, LIGHT_INFO])?;
+                RawLight {
+                    effect: r[2],
+                    speed: r[4],
+                    color: [r[5], r[6], r[7]],
+                    brightness: r[8],
+                    colorful: r[9] != 0,
+                }
+            }
+            Zone::Logo | Zone::Side => {
+                let r = self.exchange(&[GET, CUSTOM, strip_channel(zone)])?;
+                RawLight {
+                    effect: r[3],
+                    colorful: r[4] != 0,
+                    brightness: r[5],
+                    speed: r[6],
+                    color: [r[7], r[8], r[9]],
+                }
+            }
+        })
+    }
+
+    pub fn set_light(&self, zone: Zone, l: &RawLight) -> Result<(), AtkError> {
+        let [r, g, b] = match zone {
+            Zone::Keys => l.color,
+            // The strips keep near-white colours one step lower than written (below 255);
+            // writing one higher makes those read back exactly (see `same_light`).
+            Zone::Logo | Zone::Side => l
+                .color
+                .map(|c| if (1..255).contains(&c) { c + 1 } else { c }),
+        };
+        let colorful = u8::from(l.colorful);
+        match zone {
+            Zone::Keys => self.exchange(&[
+                LIGHT_SET,
+                LIGHT_INFO,
+                l.effect,
+                0,
+                l.speed,
+                r,
+                g,
+                b,
+                l.brightness,
+                colorful,
+            ])?,
+            Zone::Logo | Zone::Side => self.exchange(&[
+                SET,
+                CUSTOM,
+                strip_channel(zone),
+                l.effect,
+                colorful,
+                l.brightness,
+                l.speed,
+                r,
+                g,
+                b,
+            ])?,
+        };
+        Ok(())
+    }
+
+    /// Every matrix position's own colour, row by row.
+    pub fn key_colors(&self, m: Matrix) -> Result<Vec<[u8; 3]>, AtkError> {
+        let mut out = Vec::with_capacity(usize::from(m.rows) * usize::from(m.cols));
+        for row in 0..m.rows {
+            for col in (0..m.cols).step_by(usize::from(KEY_COLORS_CHUNK)) {
+                let n = KEY_COLORS_CHUNK.min(m.cols - col);
+                let r = self.exchange(&[LIGHT_GET, KEY_COLORS_GET, row, col, n])?;
+                for i in 0..usize::from(n) {
+                    out.push([r[5 + i * 3], r[6 + i * 3], r[7 + i * 3]]);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Sets up to eight consecutive keys' colours on one row.
+    pub fn set_key_colors(&self, row: u8, col: u8, colors: &[[u8; 3]]) -> Result<(), AtkError> {
+        let mut payload = vec![LIGHT_SET, KEY_COLORS_SET, row, col, colors.len() as u8];
+        for c in colors {
+            payload.extend_from_slice(c);
+        }
+        self.exchange(&payload)?;
+        Ok(())
+    }
+
+    pub fn save_key_colors(&self) -> Result<(), AtkError> {
+        self.exchange(&[SET, CUSTOM, SAVE_KEY_COLORS])?;
+        Ok(())
+    }
+
+    /// A one-byte setting on a custom channel.
+    fn byte(&self, channel: u8) -> Result<u8, AtkError> {
+        Ok(self.exchange(&[GET, CUSTOM, channel])?[3])
+    }
+
+    fn set_byte(&self, channel: u8, value: u8) -> Result<(), AtkError> {
+        self.exchange(&[SET, CUSTOM, channel, value])?;
+        Ok(())
+    }
+
+    /// The options and the feature block's RGB area byte, which writes must keep.
+    pub fn options(&self) -> Result<(KeyboardOptions, u8), AtkError> {
+        let f = self.exchange(&[GET, CUSTOM, FEATURE])?;
+        let o = KeyboardOptions {
+            swap_wasd: f[4] != 0,
+            mac: f[5] != 0,
+            win_lock: f[6] != 0,
+            anti_ghosting: f[7],
+            anti_accidental: self.byte(ANTI_ACCIDENTAL)? != 0,
+            // Stored inverted: 0 means on.
+            ai_match: self.byte(AI_MATCH)? == 0,
+            sleep: self.byte(SLEEP)?,
+        };
+        Ok((o, f[3]))
+    }
+
+    fn set_feature(&self, rgb_area: u8, o: &KeyboardOptions) -> Result<(), AtkError> {
+        self.exchange(&[
+            SET,
+            CUSTOM,
+            FEATURE,
+            rgb_area,
+            u8::from(o.swap_wasd),
+            u8::from(o.mac),
+            u8::from(o.win_lock),
+            o.anti_ghosting,
+        ])?;
+        Ok(())
+    }
+
+    pub fn polling_rate(&self) -> Result<u16, AtkError> {
+        let code = self.byte(REPORT_RATE)?;
+        RATES
+            .iter()
+            .find(|(c, _)| *c == code)
+            .map(|(_, hz)| *hz)
+            .ok_or(AtkError::Invalid)
+    }
+
+    /// Changes the polling rate. The keyboard restarts (and briefly disconnects) to apply it.
+    pub fn set_polling_rate(&self, hz: u16) -> Result<(), AtkError> {
+        let code = RATES
+            .iter()
+            .find(|(_, h)| *h == hz)
+            .map(|(c, _)| *c)
+            .ok_or(AtkError::Invalid)?;
+        self.set_byte(RESTART, 1)?;
+        match self.set_byte(REPORT_RATE, code) {
+            // It may restart (and disconnect) before it answers.
+            Ok(()) | Err(AtkError::NoReply) | Err(AtkError::Io(_)) => Ok(()),
+            Err(e) => Err(e),
+        }
+    }
+}
+
+/// Whether the keyboard kept a lighting change. The logo and side strips convert colours
+/// internally, so they read back close to what was written rather than exactly: near-white
+/// colours a step lower (236 as 235), saturated ones further (0, 64, 255 as 0, 54, 255).
+fn same_light(zone: Zone, got: &RawLight, want: &RawLight) -> bool {
+    let close = |a: u8, b: u8| a.abs_diff(b) <= 16;
+    let colors = match zone {
+        Zone::Keys => got.color == want.color,
+        Zone::Logo | Zone::Side => got.color.iter().zip(want.color).all(|(a, b)| close(*a, b)),
+    };
+    (got.effect, got.brightness, got.speed, got.colorful)
+        == (want.effect, want.brightness, want.speed, want.colorful)
+        && colors
+}
+
+fn strip_channel(zone: Zone) -> u8 {
+    match zone {
+        Zone::Side => SIDE,
+        _ => LOGO,
+    }
+}
+
+fn zone_state(zone: Zone, l: &RawLight) -> LightZone {
+    let (brightness_max, speed_max) = zone.ranges();
+    LightZone {
+        id: zone.id().to_string(),
+        effect: l.effect,
+        effects: zone
+            .effects()
+            .iter()
+            .map(|e| LightEffect {
+                id: e.0,
+                name: e.1.to_string(),
+                color: e.2,
+                speed: e.3,
+                colorful: e.4,
+                per_key: zone == Zone::Keys && e.0 == CUSTOM_EFFECT,
+            })
+            .collect(),
+        brightness: l.brightness,
+        brightness_max,
+        speed: l.speed,
+        speed_max,
+        color: l.color,
+        colorful: l.colorful,
+    }
+}
+
 /// The tap-dance entry a keycode points at, if it is TD(n).
 fn td_slot(code: u16) -> Option<u8> {
     (code & 0xff00 == TD_BASE && (code & 0xff) < u16::from(TAP_HOLD_SLOTS) * 2)
@@ -392,6 +728,9 @@ fn answers(request: &[u8], reply: &[u8]) -> bool {
     let same = |i: usize| request.get(i).is_none_or(|b| reply[i] == *b);
     match request[0] {
         KEYMAP => same(1) && same(2),
+        // Lighting value; per-key colour reads also echo row and column.
+        LIGHT_GET => same(1) && (request.get(1) != Some(&KEY_COLORS_GET) || (same(2) && same(3))),
+        LIGHT_SET => same(1),
         // Layer, row and column.
         KEY_GET | KEY_SET => same(1) && same(2) && same(3),
         // Entry op, get or set, entry.
@@ -418,8 +757,9 @@ fn answers(request: &[u8], reply: &[u8]) -> bool {
 pub fn read_all<T: Transport>(
     atk: &Atk<T>,
     m: Matrix,
-    pair_slots: u8,
+    features: &Features,
 ) -> Result<Vec<CapabilityState>, AtkError> {
+    let pair_slots = features.pair_slots;
     let limits = atk.travel_limits()?;
     let keymap = atk.keymap(m)?;
     let mut depths = Vec::new();
@@ -498,7 +838,7 @@ pub fn read_all<T: Transport>(
             });
         }
     }
-    Ok(vec![
+    let mut caps = vec![
         CapabilityState::Actuation {
             keys: depths,
             min: limits.actuation_min,
@@ -527,7 +867,44 @@ pub fn read_all<T: Transport>(
             keys: dks,
             slots: DKS_SLOTS,
         },
-    ])
+    ];
+    if !features.zones.is_empty() {
+        let mut zones = Vec::new();
+        for z in &features.zones {
+            zones.push(zone_state(*z, &atk.light(*z)?));
+        }
+        caps.push(CapabilityState::Lighting { zones });
+    }
+    if features.key_colors {
+        let colors = atk.key_colors(m)?;
+        let keys = positions(m)
+            .zip(colors)
+            .zip(&keymap)
+            .filter(|(_, code)| **code != 0)
+            .map(|((k, color), _)| KeyColor {
+                row: k.row,
+                col: k.col,
+                color,
+            })
+            .collect();
+        caps.push(CapabilityState::KeyColors { keys });
+    }
+    if features.options {
+        caps.push(CapabilityState::KeyboardOptions(atk.options()?.0));
+    }
+    if features.polling {
+        caps.push(CapabilityState::PollingRate {
+            hz: atk.polling_rate()?,
+            choices: vec![1000, 2000, 4000, 8000],
+            changeable: true,
+        });
+    }
+    Ok(caps)
+}
+
+/// Every matrix position, row by row.
+fn positions(m: Matrix) -> impl Iterator<Item = KeyPos> {
+    (0..m.rows).flat_map(move |row| (0..m.cols).map(move |col| KeyPos { row, col }))
 }
 
 /// The first entry in `range` that no key on the keymap points at.
@@ -625,6 +1002,85 @@ pub fn apply<T: Transport>(
             }
             bind(atk, *key, DKS_BASE + u16::from(slot))?;
         }
+        CapabilityValue::Lighting {
+            zone,
+            effect,
+            brightness,
+            speed,
+            color,
+            colorful,
+        } => {
+            let zone = Zone::from_id(zone).ok_or(AtkError::Invalid)?;
+            let (brightness_max, speed_max) = zone.ranges();
+            if !zone.effects().iter().any(|e| e.0 == *effect)
+                || *brightness > brightness_max
+                || *speed > speed_max
+            {
+                return Err(AtkError::Invalid);
+            }
+            let l = RawLight {
+                effect: *effect,
+                brightness: *brightness,
+                speed: *speed,
+                color: *color,
+                colorful: *colorful,
+            };
+            atk.set_light(zone, &l)?;
+            if !same_light(zone, &atk.light(zone)?, &l) {
+                return Err(AtkError::NotKept);
+            }
+        }
+        CapabilityValue::KeyColors(keys) => {
+            let mut colors = atk.key_colors(m)?;
+            let cols = usize::from(m.cols);
+            let mut rows_changed: Vec<(u8, u8)> = Vec::new();
+            for k in keys {
+                let i = usize::from(k.row) * cols + usize::from(k.col);
+                if colors[i] != k.color {
+                    colors[i] = k.color;
+                    let chunk = (k.row, k.col - k.col % KEY_COLORS_CHUNK);
+                    if !rows_changed.contains(&chunk) {
+                        rows_changed.push(chunk);
+                    }
+                }
+            }
+            for &(row, col) in &rows_changed {
+                let start = usize::from(row) * cols + usize::from(col);
+                let n = usize::from(KEY_COLORS_CHUNK.min(m.cols - col));
+                atk.set_key_colors(row, col, &colors[start..start + n])?;
+            }
+            if !rows_changed.is_empty() {
+                std::thread::sleep(Duration::from_millis(100));
+                atk.save_key_colors()?;
+                if atk.key_colors(m)? != colors {
+                    return Err(AtkError::NotKept);
+                }
+            }
+        }
+        CapabilityValue::KeyboardOptions(want) => {
+            if want.anti_ghosting > 2 || !SLEEP_CHOICES.contains(&want.sleep) {
+                return Err(AtkError::Invalid);
+            }
+            let (have, rgb_area) = atk.options()?;
+            if (have.mac, have.swap_wasd, have.win_lock, have.anti_ghosting)
+                != (want.mac, want.swap_wasd, want.win_lock, want.anti_ghosting)
+            {
+                atk.set_feature(rgb_area, want)?;
+            }
+            if have.anti_accidental != want.anti_accidental {
+                atk.set_byte(ANTI_ACCIDENTAL, u8::from(want.anti_accidental))?;
+            }
+            if have.ai_match != want.ai_match {
+                atk.set_byte(AI_MATCH, u8::from(!want.ai_match))?;
+            }
+            if have.sleep != want.sleep {
+                atk.set_byte(SLEEP, want.sleep)?;
+            }
+            if atk.options()?.0 != *want {
+                return Err(AtkError::NotKept);
+            }
+        }
+        CapabilityValue::PollingRate(hz) => atk.set_polling_rate(*hz)?,
         CapabilityValue::PlainKey { key, code } => {
             let current = atk.keycode(*key)?;
             if td_slot(current).is_none() && dks_slot(current).is_none() {
@@ -1123,5 +1579,199 @@ mod tests {
         .unwrap_err();
         assert!(matches!(err, AtkError::NotSpecial));
         assert_eq!(a.t.writes.lock().unwrap().len(), 1, "only the read");
+    }
+
+    // Lighting and options. Replies are from a real RS7 Air.
+
+    #[test]
+    fn reads_the_keys_lighting() {
+        let a = atk(vec![(
+            req(&[0x08, 0x41]),
+            vec![rep(&[
+                0x08, 0x41, 0x24, 0x00, 0x30, 0x19, 0x00, 0xff, 0x0e, 0x00,
+            ])],
+        )]);
+        assert_eq!(
+            a.light(Zone::Keys).unwrap(),
+            RawLight {
+                effect: 36,
+                brightness: 14,
+                speed: 48,
+                color: [25, 0, 255],
+                colorful: false
+            }
+        );
+    }
+
+    #[test]
+    fn reads_the_logo_and_side_strips() {
+        let a = atk(vec![
+            (
+                req(&[0x02, 0x96, 0x21]),
+                vec![rep(&[
+                    0x02, 0x96, 0x21, 0x00, 0x00, 0x0a, 0x64, 0xec, 0xf3, 0xff,
+                ])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x27]),
+                vec![rep(&[
+                    0x02, 0x96, 0x27, 0x04, 0x00, 0x64, 0x20, 0xff, 0xf7, 0xfa,
+                ])],
+            ),
+        ]);
+        let logo = a.light(Zone::Logo).unwrap();
+        assert_eq!(
+            (logo.effect, logo.brightness, logo.speed, logo.color),
+            (0, 10, 100, [236, 243, 255])
+        );
+        let side = a.light(Zone::Side).unwrap();
+        assert_eq!((side.effect, side.brightness, side.speed), (4, 100, 32));
+    }
+
+    #[test]
+    fn writes_the_keys_lighting_and_reads_it_back() {
+        let set = [0x07, 0x41, 2, 0, 0x30, 0xff, 0x00, 0x40, 50, 0];
+        let a = atk(vec![
+            (req(&set), vec![rep(&set[..2])]),
+            (
+                req(&[0x08, 0x41]),
+                vec![rep(&[0x08, 0x41, 2, 0, 0x30, 0xff, 0x00, 0x40, 50, 0])],
+            ),
+        ]);
+        let value = CapabilityValue::Lighting {
+            zone: "keys".into(),
+            effect: 2,
+            brightness: 50,
+            speed: 0x30,
+            color: [255, 0, 64],
+            colorful: false,
+        };
+        apply(&a, M, &value).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn refuses_an_effect_the_zone_does_not_have() {
+        let a = atk(vec![]);
+        let value = CapabilityValue::Lighting {
+            zone: "logo".into(),
+            effect: 36,
+            brightness: 50,
+            speed: 10,
+            color: [0, 0, 0],
+            colorful: false,
+        };
+        assert!(matches!(
+            apply(&a, M, &value).unwrap_err(),
+            AtkError::Invalid
+        ));
+        assert!(a.t.writes.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn reads_options_with_ai_match_inverted() {
+        let a = atk(vec![
+            (
+                req(&[0x02, 0x96, 0x11]),
+                vec![rep(&[0x02, 0x96, 0x11, 0, 0, 0, 0, 1, 1])],
+            ),
+            (req(&[0x02, 0x96, 0x1d]), vec![rep(&[0x02, 0x96, 0x1d, 1])]),
+            (req(&[0x02, 0x96, 0x25]), vec![rep(&[0x02, 0x96, 0x25, 0])]),
+            (req(&[0x02, 0x96, 0x26]), vec![rep(&[0x02, 0x96, 0x26, 0])]),
+        ]);
+        let (o, rgb_area) = a.options().unwrap();
+        assert_eq!(rgb_area, 0);
+        assert_eq!(
+            o,
+            KeyboardOptions {
+                mac: false,
+                swap_wasd: false,
+                win_lock: false,
+                anti_ghosting: 1,
+                anti_accidental: true,
+                ai_match: true,
+                sleep: 0,
+            }
+        );
+    }
+
+    #[test]
+    fn writes_only_the_options_that_changed() {
+        let feature = [0x02, 0x96, 0x11, 0, 0, 0, 0, 1, 1];
+        let mac_on = [0x02, 0x96, 0x11, 0, 0, 1, 0, 1, 1];
+        let a = atk(vec![
+            (req(&[0x02, 0x96, 0x11]), vec![rep(&feature)]),
+            (req(&[0x02, 0x96, 0x1d]), vec![rep(&[0x02, 0x96, 0x1d, 1])]),
+            (req(&[0x02, 0x96, 0x25]), vec![rep(&[0x02, 0x96, 0x25, 0])]),
+            (req(&[0x02, 0x96, 0x26]), vec![rep(&[0x02, 0x96, 0x26, 0])]),
+            (
+                req(&[0x03, 0x96, 0x11, 0, 0, 1, 0, 1]),
+                vec![rep(&[0x03, 0x96, 0x11])],
+            ),
+            (req(&[0x02, 0x96, 0x11]), vec![rep(&mac_on)]),
+            (req(&[0x02, 0x96, 0x1d]), vec![rep(&[0x02, 0x96, 0x1d, 1])]),
+            (req(&[0x02, 0x96, 0x25]), vec![rep(&[0x02, 0x96, 0x25, 0])]),
+            (req(&[0x02, 0x96, 0x26]), vec![rep(&[0x02, 0x96, 0x26, 0])]),
+        ]);
+        let want = KeyboardOptions {
+            mac: true,
+            swap_wasd: false,
+            win_lock: false,
+            anti_ghosting: 1,
+            anti_accidental: true,
+            ai_match: true,
+            sleep: 0,
+        };
+        apply(&a, M, &CapabilityValue::KeyboardOptions(want)).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn writes_changed_key_colours_in_chunks_and_saves() {
+        let m = Matrix { rows: 1, cols: 10 };
+        let zeros = |col: u8, n: u8| {
+            let mut r = vec![0x08, 0x45, 0, col, n];
+            r.extend(std::iter::repeat_n(0u8, usize::from(n) * 3));
+            r
+        };
+        let mut second_after = vec![0x08, 0x45, 0, 8, 2, 0, 0, 0];
+        second_after.extend_from_slice(&[255, 0, 0]);
+        let a = atk(vec![
+            (req(&[0x08, 0x45, 0, 0, 8]), vec![rep(&zeros(0, 8))]),
+            (req(&[0x08, 0x45, 0, 8, 2]), vec![rep(&zeros(8, 2))]),
+            (
+                req(&[0x07, 0x42, 0, 8, 2, 0, 0, 0, 255, 0, 0]),
+                vec![rep(&[0x07, 0x42])],
+            ),
+            (req(&[0x03, 0x96, 0x12]), vec![rep(&[0x03, 0x96, 0x12])]),
+            (req(&[0x08, 0x45, 0, 0, 8]), vec![rep(&zeros(0, 8))]),
+            (req(&[0x08, 0x45, 0, 8, 2]), vec![rep(&second_after)]),
+        ]);
+        let value = CapabilityValue::KeyColors(vec![KeyColor {
+            row: 0,
+            col: 9,
+            color: [255, 0, 0],
+        }]);
+        apply(&a, m, &value).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn polling_rate_allows_a_restart_before_the_reply() {
+        let a = atk(vec![
+            (
+                req(&[0x03, 0x96, 0x4e, 1]),
+                vec![rep(&[0x03, 0x96, 0x4e, 1])],
+            ),
+            (
+                req(&[0x03, 0x96, 0x46, 1]),
+                vec![rep(&[0x03, 0x96, 0x46, 1])],
+            ),
+        ]);
+        apply(&a, M, &CapabilityValue::PollingRate(4000)).unwrap();
+        assert!(matches!(
+            apply(&atk(vec![]), M, &CapabilityValue::PollingRate(500)).unwrap_err(),
+            AtkError::Invalid
+        ));
     }
 }

@@ -97,7 +97,10 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         | CapabilityValue::ClearKeyPair(_)
         | CapabilityValue::TapHold { .. }
         | CapabilityValue::Dks { .. }
-        | CapabilityValue::PlainKey { .. } => {
+        | CapabilityValue::PlainKey { .. }
+        | CapabilityValue::Lighting { .. }
+        | CapabilityValue::KeyColors(_)
+        | CapabilityValue::KeyboardOptions(_) => {
             // Wired wheels and keyboards never sleep; there is nothing to remember these against.
             return Err(refused());
         }

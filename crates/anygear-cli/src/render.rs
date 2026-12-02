@@ -168,6 +168,36 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         "Mod-tap, toggle  {} keys (up to {slots} of each)",
                         keys.len()
                     ),
+                    CapabilityState::Lighting { zones } => format!(
+                        "Lighting         {}",
+                        zones
+                            .iter()
+                            .map(|z| format!(
+                                "{} {} at {}%",
+                                z.id,
+                                z.effects
+                                    .iter()
+                                    .find(|e| e.id == z.effect)
+                                    .map_or("unknown effect", |e| e.name.as_str()),
+                                u16::from(z.brightness) * 100 / u16::from(z.brightness_max.max(1))
+                            ))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    CapabilityState::KeyColors { keys } => format!(
+                        "Key colours      {} keys coloured",
+                        keys.iter().filter(|k| k.color != [0, 0, 0]).count()
+                    ),
+                    CapabilityState::KeyboardOptions(o) => format!(
+                        "Keyboard         Mac layout {}, Win lock {}, sleep {}",
+                        if o.mac { "on" } else { "off" },
+                        if o.win_lock { "on" } else { "off" },
+                        if o.sleep == 0 {
+                            "never".to_string()
+                        } else {
+                            format!("after {} min", o.sleep)
+                        }
+                    ),
                     CapabilityState::Dks { keys, slots } => {
                         format!("DKS              {} keys (up to {slots})", keys.len())
                     }

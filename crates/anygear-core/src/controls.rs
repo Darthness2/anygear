@@ -122,6 +122,30 @@ fn open_atk(device: &PhysicalDevice) -> Result<atk::Atk<HidTransport>, String> {
         .map_err(|e| format!("Could not open the keyboard: {e}"))
 }
 
+/// What the definition lets AnyGear read and show for an ATK keyboard.
+fn atk_features(def: &Definition) -> atk::Features {
+    let allows = |name: &str| def.capabilities.iter().any(|c| c == name);
+    atk::Features {
+        pair_slots: if allows("key_pairs") {
+            def.key_pair_slots.unwrap_or(0)
+        } else {
+            0
+        },
+        zones: if allows("lighting") {
+            def.light_zones
+                .iter()
+                .flatten()
+                .filter_map(|z| atk::Zone::from_id(z))
+                .collect()
+        } else {
+            Vec::new()
+        },
+        key_colors: allows("key_colors"),
+        options: allows("keyboard_options"),
+        polling: allows("polling_rate"),
+    }
+}
+
 fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
     let m = def
         .matrix
@@ -130,7 +154,7 @@ fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState,
         rows: m.rows,
         cols: m.cols,
     };
-    let caps = atk::read_all(&open_atk(device)?, matrix, def.key_pair_slots.unwrap_or(0))
+    let caps = atk::read_all(&open_atk(device)?, matrix, &atk_features(def))
         .map_err(|e| capitalise(&e.to_string()))?;
     Ok(ControlsState::Ready {
         capabilities: caps
@@ -254,6 +278,16 @@ impl Controls for HidControls {
                 atk::apply(&open_atk(device)?, matrix, &value).map_err(|e| {
                     format!("{} Nothing else was changed.", capitalise(&e.to_string()))
                 })?;
+                if matches!(value, CapabilityValue::PollingRate(_)) {
+                    // The keyboard restarts to apply it; wait until it answers again.
+                    for _ in 0..12 {
+                        std::thread::sleep(std::time::Duration::from_millis(500));
+                        if let Ok(state) = self.state(&resolved, device) {
+                            return Ok(state);
+                        }
+                    }
+                    return Err("The polling rate was sent, but the keyboard hasn't come back yet. Unplug it and plug it back in if it doesn't reappear.".into());
+                }
             }
             (Resolved::Wired(_), value) => {
                 let t =
