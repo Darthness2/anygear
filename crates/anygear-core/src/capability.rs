@@ -99,6 +99,65 @@ pub enum CapabilityState {
         /// What each key is on the factory first layer: how to draw it, whatever it does now.
         layout: Vec<KeyCode>,
     },
+    /// The DPI steps a mouse moves through, saved in its onboard memory: the one it starts at,
+    /// and the one it drops to while a DPI shift button is held. Used while onboard memory is on.
+    DpiStages {
+        stages: Vec<u16>,
+        /// Index into `stages`.
+        default: u8,
+        /// Index into `stages`.
+        shift: u8,
+        min: u16,
+        max: u16,
+        step: u16,
+    },
+    /// What each mouse button does, saved in its onboard memory. Used while onboard memory is on.
+    MouseButtons {
+        buttons: Vec<MouseButton>,
+    },
+}
+
+/// One mouse button and what it does.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MouseButton {
+    /// From the device's definition ("Left", "Back", ...).
+    pub name: String,
+    pub action: ButtonAction,
+}
+
+/// What a mouse button does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ButtonAction {
+    /// A mouse button: 1 left, 2 right, 3 middle, 4 back, 5 forward.
+    Mouse { button: u8 },
+    /// A keyboard key (a HID usage, the same numbers as QMK's basic keys), held with modifiers:
+    /// bits 0-3 left Ctrl, Shift, Alt and Windows, bits 4-7 the right-hand ones. `key` may be 0
+    /// when only modifiers are sent.
+    Key { modifiers: u8, key: u8 },
+    /// A media or system key (a HID consumer usage).
+    Media { usage: u16 },
+    /// Moves between DPI steps.
+    Dpi { action: DpiAction },
+    /// Does nothing.
+    Off,
+    /// Something AnyGear doesn't change, such as a macro or a profile switch. Kept as it is.
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DpiAction {
+    /// The next step up.
+    Up,
+    /// The next step down.
+    Down,
+    /// Up through the steps, then back to the first.
+    Cycle,
+    /// Back to the step it starts at.
+    Default,
+    /// The shift step while the button is held (a "sniper" button).
+    Shift,
 }
 
 /// One layer of a keymap, named by the device's definition ("Windows", "Windows Fn", ...).
@@ -345,6 +404,17 @@ pub enum CapabilityValue {
     KeyMap {
         layer: u8,
         keys: Vec<KeyCode>,
+    },
+    /// Sets a mouse's DPI steps (1 to 5), the one it starts at and the shift step.
+    DpiStages {
+        stages: Vec<u16>,
+        default: u8,
+        shift: u8,
+    },
+    /// Sets what one mouse button does (`button` counts from 0). `Other` is refused.
+    MouseButton {
+        button: u8,
+        action: ButtonAction,
     },
 }
 

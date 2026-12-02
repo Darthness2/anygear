@@ -35,6 +35,10 @@ pub enum HidppError {
     InvalidValue,
     #[error("onboard memory is on, so the device uses the settings saved in it. Turn onboard memory off to change this")]
     OnboardMemoryOn,
+    #[error("the device didn't keep the change: reading it back gave something else")]
+    NotKept,
+    #[error("one button has to stay the left click, or the mouse couldn't click anything")]
+    NeedsLeftClick,
     #[error("could not talk to the device: {0}")]
     Io(String),
 }

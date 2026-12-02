@@ -2,6 +2,8 @@
 # The wireless ID 0x4093 was read from the owner's receiver pairing register on 2026-11-27.
 # Verified on real hardware the same day: battery, DPI, polling rate and onboard memory read
 # correctly, and DPI, polling rate and onboard memory changed and were restored.
+# DPI steps and buttons live in the profile saved in onboard memory (HID++ 0x8100, format 4,
+# 5 buttons, sectors of 255 bytes), read from the owner's mouse on 2026-12-02.
 id = "logitech-g-pro-x-superlight"
 name = "Logitech G Pro X Superlight"
 kind = "mouse"
@@ -9,7 +11,10 @@ family = "logitech-hidpp20"
 # Experimental until several people confirm it works.
 status = "experimental"
 
-capabilities = ["battery", "dpi", "polling_rate", "onboard_memory"]
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons"]
+
+# In the order the mouse numbers them.
+buttons = ["Left", "Right", "Middle", "Back", "Forward"]
 
 [[match]]
 vendor_id = 0x046d

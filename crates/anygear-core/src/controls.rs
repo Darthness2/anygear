@@ -4,7 +4,7 @@
 //! definition allows.
 
 use crate::capability::{
-    CapabilityState, CapabilityValue, ControlsState, DeviceControls, LiveInputs,
+    CapabilityState, CapabilityValue, ControlsState, DeviceControls, LiveInputs, MouseButton,
 };
 use crate::definitions::{self, Definition, Status};
 use crate::device::PhysicalDevice;
@@ -126,7 +126,11 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
 fn hidpp_state(def: &Definition, dev: &mut Hidpp<HidTransport>) -> Result<ControlsState, String> {
     match logitech::read_all(dev) {
         Ok(caps) => Ok(ControlsState::Ready {
-            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+            capabilities: caps
+                .into_iter()
+                .filter(|c| def.allows_state(c))
+                .map(|c| narrow(def, c))
+                .collect(),
         }),
         Err(HidppError::NotResponding) => Ok(ControlsState::NotResponding),
         Err(e) => Err(capitalise(&e.to_string())),
@@ -152,6 +156,35 @@ fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
             top,
             bottom,
             max: def.dead_zone.as_ref().map_or(0, |r| r.max),
+        },
+        CapabilityState::DpiStages {
+            stages,
+            default,
+            shift,
+            min,
+            max,
+            step,
+        } => {
+            let (min, max) = clamp(min, max, &def.dpi);
+            CapabilityState::DpiStages {
+                stages,
+                default,
+                shift,
+                min,
+                max,
+                step,
+            }
+        }
+        // Only the buttons the definition names, by those names.
+        CapabilityState::MouseButtons { buttons } => CapabilityState::MouseButtons {
+            buttons: buttons
+                .into_iter()
+                .zip(def.buttons.iter().flatten())
+                .map(|(b, name)| MouseButton {
+                    name: name.clone(),
+                    ..b
+                })
+                .collect(),
         },
         other => other,
     }

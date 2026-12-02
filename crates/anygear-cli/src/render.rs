@@ -217,6 +217,29 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::Dks { keys, slots } => {
                         format!("DKS              {} keys (up to {slots})", keys.len())
                     }
+                    CapabilityState::DpiStages {
+                        stages,
+                        default,
+                        shift,
+                        ..
+                    } => format!(
+                        "DPI steps        {}  (starts at {}, shift {})",
+                        stages
+                            .iter()
+                            .map(|s| s.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        stages.get(usize::from(*default)).copied().unwrap_or(0),
+                        stages.get(usize::from(*shift)).copied().unwrap_or(0)
+                    ),
+                    CapabilityState::MouseButtons { buttons } => format!(
+                        "Buttons          {}",
+                        buttons
+                            .iter()
+                            .map(|b| format!("{}: {}", b.name, button_action(&b.action)))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
                     CapabilityState::KeyPairs { pairs, slots } => format!(
                         "Key pairs        {} of {slots} in use{}",
                         pairs.len(),
@@ -233,6 +256,35 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
         }
     }
     lines.join("\n")
+}
+
+/// What a mouse button does, in a few words.
+fn button_action(action: &anygear_core::ButtonAction) -> String {
+    use anygear_core::{ButtonAction, DpiAction};
+    match action {
+        ButtonAction::Mouse { button } => match button {
+            1 => "left click".into(),
+            2 => "right click".into(),
+            3 => "middle click".into(),
+            4 => "back".into(),
+            5 => "forward".into(),
+            n => format!("mouse button {n}"),
+        },
+        ButtonAction::Key { modifiers, key } => {
+            format!("key {key:#04x} (modifiers {modifiers:#04x})")
+        }
+        ButtonAction::Media { usage } => format!("media key {usage:#06x}"),
+        ButtonAction::Dpi { action } => match action {
+            DpiAction::Up => "DPI up",
+            DpiAction::Down => "DPI down",
+            DpiAction::Cycle => "DPI cycle",
+            DpiAction::Default => "DPI back to start",
+            DpiAction::Shift => "DPI shift",
+        }
+        .into(),
+        ButtonAction::Off => "nothing".into(),
+        ButtonAction::Other => "something else".into(),
+    }
 }
 
 /// Audio devices as plain text, outputs then inputs.

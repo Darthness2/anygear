@@ -1,0 +1,4 @@
+{
+  "note": "Media and system keys a mouse button may send (HID consumer usages). The service (crates/anygear-core/src/logitech_onboard.rs) and the app (src/app/mouseActions.ts) are both tested against this list.",
+  "usages": [205, 181, 182, 183, 226, 233, 234, 111, 112, 548, 549, 547, 545, 394, 402, 404]
+}

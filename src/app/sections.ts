@@ -1,10 +1,10 @@
 /**
  * A device's page is split into sections, each a tab: a keyboard has Key travel, Keymap,
- * Lighting, Advanced keys and Settings; a mouse Sensitivity and Settings; a wheel Steering. Which ones a
+ * Lighting, Advanced keys and Settings; a mouse Sensitivity, Buttons and Settings; a wheel Steering. Which ones a
  * device gets follows from the capabilities it reports. Pure, so it can be tested.
  */
 
-export type SectionId = "keys" | "keymap" | "lighting" | "advanced" | "sensitivity" | "steering" | "pedals" | "settings";
+export type SectionId = "keys" | "keymap" | "lighting" | "advanced" | "sensitivity" | "buttons" | "steering" | "pedals" | "settings";
 
 export interface Section {
   id: SectionId;
@@ -16,7 +16,8 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "keymap", title: "Keymap", kinds: ["key_map"] },
   { id: "lighting", title: "Lighting", kinds: ["lighting", "key_colors"] },
   { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
-  { id: "sensitivity", title: "Sensitivity", kinds: ["dpi"] },
+  { id: "sensitivity", title: "Sensitivity", kinds: ["dpi", "dpi_stages"] },
+  { id: "buttons", title: "Buttons", kinds: ["mouse_buttons"] },
   { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering"] },
   { id: "pedals", title: "Pedals", kinds: ["live_input"] },
   { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },

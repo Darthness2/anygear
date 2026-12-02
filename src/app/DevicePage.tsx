@@ -8,6 +8,7 @@ import { KeyboardSettingsPanel } from "./keyboardSettings.tsx";
 import { KeymapCard, originalFrom, type Original } from "./keymap.tsx";
 import { physicalKeys } from "./keys.ts";
 import { LightingPanel } from "./lighting.tsx";
+import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
@@ -172,6 +173,9 @@ export function DevicePage({
   const liveInput = caps.find((c): c is Extract<CapabilityState, { kind: "live_input" }> => c.kind === "live_input");
   const range = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_range" }> => c.kind === "wheel_range");
   const keyMap = caps.find((c): c is Extract<CapabilityState, { kind: "key_map" }> => c.kind === "key_map");
+  const dpi = caps.find((c): c is Extract<CapabilityState, { kind: "dpi" }> => c.kind === "dpi");
+  const stages = caps.find((c): c is Extract<CapabilityState, { kind: "dpi_stages" }> => c.kind === "dpi_stages");
+  const onboard = caps.some((c) => c.kind === "onboard_memory" && c.enabled);
   // Drawn and named as built, so a remapped key keeps its place and its name on the other tabs.
   const builtKeys = actuation ? physicalKeys(actuation.keys, keyMap?.layout) : [];
 
@@ -328,7 +332,12 @@ export function DevicePage({
             .map((cap) => {
               switch (cap.kind) {
                 case "dpi":
-                  return <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                  // With onboard memory on, the mouse's own DPI steps set it; that card replaces this one.
+                  return onboard && stages ? null : <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "dpi_stages":
+                  return <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard={onboard} busy={busy} apply={apply} />;
+                case "mouse_buttons":
+                  return <ButtonsCard key={cap.kind} cap={cap} onboard={onboard} busy={busy} apply={apply} />;
                 case "polling_rate":
                   // A keyboard's polling rate sits with its other settings.
                   return controls?.kind === "keyboard" ? null : <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;

@@ -170,6 +170,24 @@ export interface LiveInputs {
   hat: number | null;
 }
 
+export type DpiAction = "up" | "down" | "cycle" | "default" | "shift";
+
+/** Mirrors `anygear_core::ButtonAction`: what a mouse button does. */
+export type ButtonAction =
+  | { kind: "mouse"; button: number }
+  /** A key (HID usage) with modifier bits: 1 Ctrl, 2 Shift, 4 Alt, 8 Windows, the right-hand ones 16 to 128. */
+  | { kind: "key"; modifiers: number; key: number }
+  | { kind: "media"; usage: number }
+  | { kind: "dpi"; action: DpiAction }
+  | { kind: "off" }
+  /** Something AnyGear doesn't change, such as a macro; kept as it is. */
+  | { kind: "other" };
+
+export interface MouseButton {
+  name: string;
+  action: ButtonAction;
+}
+
 /** Mirrors `anygear_core::CapabilityState`. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
@@ -188,7 +206,10 @@ export type CapabilityState =
   | { kind: "key_colors"; keys: KeyColor[] }
   | ({ kind: "keyboard_options" } & KeyboardOptions)
   | { kind: "live_input"; pedals: string[] }
-  | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[] };
+  | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[] }
+  /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
+  | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }
+  | { kind: "mouse_buttons"; buttons: MouseButton[] };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -208,7 +229,9 @@ export type CapabilityValue =
   | { kind: "lighting"; value: { zone: string; effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean } }
   | { kind: "key_colors"; value: KeyColor[] }
   | { kind: "keyboard_options"; value: KeyboardOptions }
-  | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } };
+  | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } }
+  | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
+  | { kind: "mouse_button"; value: { button: number; action: ButtonAction } };
 
 export interface DeviceControls {
   name: string;

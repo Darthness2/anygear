@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::capability::{
-    CapabilityState, CapabilityValue, KeyCode, KeyColor, KeyPair, KeyPos, PairMode,
+    ButtonAction, CapabilityState, CapabilityValue, KeyCode, KeyColor, KeyPair, KeyPos, PairMode,
 };
 use crate::store;
 
@@ -404,6 +404,27 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 out.push(CapabilityValue::KeyColors(keys.clone()))
             }
             CapabilityState::KeyboardOptions(o) => out.push(CapabilityValue::KeyboardOptions(*o)),
+            CapabilityState::DpiStages {
+                stages,
+                default,
+                shift,
+                ..
+            } => out.push(CapabilityValue::DpiStages {
+                stages: stages.clone(),
+                default: *default,
+                shift: *shift,
+            }),
+            // A button doing something AnyGear doesn't change (a macro, say) is left out.
+            CapabilityState::MouseButtons { buttons } => out.extend(
+                buttons
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, b)| b.action != ButtonAction::Other)
+                    .map(|(i, b)| CapabilityValue::MouseButton {
+                        button: i as u8,
+                        action: b.action,
+                    }),
+            ),
             CapabilityState::KeyMap { layers, .. } => {
                 for (i, layer) in layers.iter().enumerate() {
                     let keys: Vec<KeyCode> = layer
@@ -435,7 +456,8 @@ fn rank(v: &CapabilityValue) -> u8 {
         CapabilityValue::KeyMap { .. } => 1,
         CapabilityValue::TapHold { .. }
         | CapabilityValue::Dks { .. }
-        | CapabilityValue::PlainKey { .. } => 2,
+        | CapabilityValue::PlainKey { .. }
+        | CapabilityValue::MouseButton { .. } => 2,
         CapabilityValue::KeyPair(_) | CapabilityValue::ClearKeyPair(_) => 3,
         CapabilityValue::Actuation { .. }
         | CapabilityValue::RapidTrigger { .. }
@@ -444,6 +466,7 @@ fn rank(v: &CapabilityValue) -> u8 {
         CapabilityValue::KeyColors(_) => 6,
         CapabilityValue::KeyboardOptions(_) => 7,
         CapabilityValue::Dpi(_)
+        | CapabilityValue::DpiStages { .. }
         | CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_) => 8,
         CapabilityValue::PollingRate(_) => 9,
@@ -592,7 +615,7 @@ pub fn diff(caps: &[CapabilityState], values: &[CapabilityValue]) -> Vec<Capabil
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::capability::{KeyDepth, KeyLayer, KeyRapid, TapHoldKey, TapHoldKind};
+    use crate::capability::{KeyDepth, KeyLayer, KeyRapid, MouseButton, TapHoldKey, TapHoldKind};
 
     fn keyboard(depth_esc: u16, esc: u16, f1_fn: u16) -> Vec<CapabilityState> {
         vec![
@@ -700,6 +723,62 @@ mod tests {
             Some(CapabilityValue::KeyMap { .. })
         ));
         assert_eq!(values.last(), Some(&CapabilityValue::PollingRate(8000)));
+    }
+
+    #[test]
+    fn a_mouse_snapshot_leaves_out_buttons_anygear_does_not_change() {
+        let caps = vec![
+            CapabilityState::PollingRate {
+                hz: 1000,
+                choices: vec![500, 1000],
+                changeable: true,
+            },
+            CapabilityState::OnboardMemory { enabled: true },
+            CapabilityState::DpiStages {
+                stages: vec![400, 800],
+                default: 1,
+                shift: 0,
+                min: 100,
+                max: 25600,
+                step: 50,
+            },
+            CapabilityState::MouseButtons {
+                buttons: vec![
+                    MouseButton {
+                        name: "Left".into(),
+                        action: ButtonAction::Mouse { button: 1 },
+                    },
+                    MouseButton {
+                        name: "Back".into(),
+                        action: ButtonAction::Other,
+                    },
+                ],
+            },
+        ];
+        let values = snapshot(&caps);
+        assert_eq!(
+            values,
+            vec![
+                CapabilityValue::OnboardMemory(true),
+                CapabilityValue::MouseButton {
+                    button: 0,
+                    action: ButtonAction::Mouse { button: 1 }
+                },
+                CapabilityValue::DpiStages {
+                    stages: vec![400, 800],
+                    default: 1,
+                    shift: 0
+                },
+                CapabilityValue::PollingRate(1000),
+            ]
+        );
+        let back = CapabilityValue::MouseButton {
+            button: 1,
+            action: ButtonAction::Mouse { button: 4 },
+        };
+        let mut wanted = values.clone();
+        wanted.push(back.clone());
+        assert_eq!(diff(&caps, &wanted), vec![back]);
     }
 
     #[test]

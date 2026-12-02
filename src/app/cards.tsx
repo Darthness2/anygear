@@ -291,8 +291,8 @@ export function OnboardCard({ cap, busy, apply }: { cap: Cap<"onboard_memory">; 
     >
       <p className="card-note">
         {cap.enabled
-          ? "The mouse uses the settings saved inside it, for example by G HUB, wherever you plug it in."
-          : "AnyGear controls sensitivity and polling rate. Turn this on to go back to the settings saved inside the mouse."}
+          ? "The mouse uses the settings saved inside it, wherever you plug it in: its DPI steps, buttons and polling rate. AnyGear changes those saved settings."
+          : "AnyGear sets the sensitivity directly, and the buttons do what they always do. Turn this on to use the DPI steps and buttons saved in the mouse."}
       </p>
     </Card>
   );

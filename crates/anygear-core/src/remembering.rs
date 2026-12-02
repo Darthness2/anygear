@@ -8,9 +8,12 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use crate::capability::{CapabilityState, CapabilityValue, ControlsState, DeviceControls};
+use crate::capability::{
+    ButtonAction, CapabilityState, CapabilityValue, ControlsState, DeviceControls,
+};
 use crate::controls::Controls;
 use crate::device::PhysicalDevice;
+use crate::logitech_onboard;
 
 pub struct Remembering<C: Controls> {
     inner: C,
@@ -22,8 +25,16 @@ fn key(d: &PhysicalDevice) -> String {
     format!("{:04x}:{:04x}", d.vendor_id, d.product_id)
 }
 
+/// Whether a later queued change replaces an earlier one: the same setting, and for buttons the
+/// same button.
 fn same_kind(a: &CapabilityValue, b: &CapabilityValue) -> bool {
-    std::mem::discriminant(a) == std::mem::discriminant(b)
+    match (a, b) {
+        (
+            CapabilityValue::MouseButton { button: x, .. },
+            CapabilityValue::MouseButton { button: y, .. },
+        ) => x == y,
+        _ => std::mem::discriminant(a) == std::mem::discriminant(b),
+    }
 }
 
 /// Applies a change to remembered settings, refusing what the device wouldn't accept.
@@ -73,6 +84,11 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
             *hz = rate;
         }
         CapabilityValue::OnboardMemory(on) => {
+            // With onboard memory on, the polling rate is changed in the saved profile, when
+            // AnyGear can read it.
+            let profile = caps
+                .iter()
+                .any(|c| matches!(c, CapabilityState::MouseButtons { .. }));
             let Some(CapabilityState::OnboardMemory { enabled }) = caps
                 .iter_mut()
                 .find(|c| matches!(c, CapabilityState::OnboardMemory { .. }))
@@ -82,10 +98,68 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
             *enabled = on;
             for cap in caps.iter_mut() {
                 match cap {
-                    CapabilityState::Dpi { changeable, .. }
-                    | CapabilityState::PollingRate { changeable, .. } => *changeable = !on,
+                    CapabilityState::Dpi { changeable, .. } => *changeable = !on,
+                    CapabilityState::PollingRate { changeable, .. } => *changeable = !on || profile,
                     _ => {}
                 }
+            }
+        }
+        CapabilityValue::DpiStages {
+            stages: new,
+            default: new_default,
+            shift: new_shift,
+        } => {
+            let Some(CapabilityState::DpiStages {
+                stages,
+                default,
+                shift,
+                min,
+                max,
+                step,
+            }) = caps
+                .iter_mut()
+                .find(|c| matches!(c, CapabilityState::DpiStages { .. }))
+            else {
+                return Err(refused());
+            };
+            let n = new.len();
+            let fits =
+                |d: &u16| (*min..=*max).contains(d) && (d - *min).is_multiple_of((*step).max(1));
+            if !(1..=5).contains(&n)
+                || usize::from(new_default) >= n
+                || usize::from(new_shift) >= n
+                || !new.iter().all(fits)
+            {
+                return Err(refused());
+            }
+            *stages = new;
+            *default = new_default;
+            *shift = new_shift;
+        }
+        CapabilityValue::MouseButton { button, action } => {
+            let Some(CapabilityState::MouseButtons { buttons }) = caps
+                .iter_mut()
+                .find(|c| matches!(c, CapabilityState::MouseButtons { .. }))
+            else {
+                return Err(refused());
+            };
+            if !logitech_onboard::action_allowed(action) {
+                return Err(refused());
+            }
+            let Some(slot) = buttons.get_mut(usize::from(button)) else {
+                return Err(refused());
+            };
+            let before = slot.action;
+            slot.action = action;
+            if !buttons
+                .iter()
+                .any(|b| b.action == ButtonAction::Mouse { button: 1 })
+            {
+                buttons[usize::from(button)].action = before;
+                return Err(
+                    "One button has to stay the left click, or the mouse couldn't click anything."
+                        .into(),
+                );
             }
         }
         CapabilityValue::WheelRange(_)
@@ -246,6 +320,82 @@ impl<C: Controls> Controls for Remembering<C> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability::MouseButton;
+
+    fn mouse_profile() -> Vec<CapabilityState> {
+        let button = |name: &str, n: u8| MouseButton {
+            name: name.into(),
+            action: ButtonAction::Mouse { button: n },
+        };
+        vec![
+            CapabilityState::DpiStages {
+                stages: vec![400, 800],
+                default: 0,
+                shift: 0,
+                min: 100,
+                max: 25600,
+                step: 50,
+            },
+            CapabilityState::MouseButtons {
+                buttons: vec![button("Left", 1), button("Right", 2)],
+            },
+        ]
+    }
+
+    #[test]
+    fn queued_steps_and_buttons_are_checked() {
+        let mut caps = mouse_profile();
+        let stages = |stages: Vec<u16>| CapabilityValue::DpiStages {
+            stages,
+            default: 0,
+            shift: 0,
+        };
+        assert!(apply_to(&mut caps, stages(vec![800, 1650])).is_ok());
+        assert!(
+            apply_to(&mut caps, stages(vec![825])).is_err(),
+            "off the steps"
+        );
+        assert!(apply_to(&mut caps, stages(vec![])).is_err());
+        assert!(apply_to(&mut caps, stages(vec![100; 6])).is_err());
+
+        let set =
+            |button: u8, action: ButtonAction| CapabilityValue::MouseButton { button, action };
+        let lost = apply_to(&mut caps, set(0, ButtonAction::Mouse { button: 2 })).unwrap_err();
+        assert!(lost.contains("left click"));
+        let CapabilityState::MouseButtons { buttons } = &caps[1] else {
+            panic!()
+        };
+        assert_eq!(
+            buttons[0].action,
+            ButtonAction::Mouse { button: 1 },
+            "put back"
+        );
+        assert!(apply_to(&mut caps, set(1, ButtonAction::Mouse { button: 1 })).is_ok());
+        assert!(apply_to(&mut caps, set(0, ButtonAction::Off)).is_ok());
+        assert!(
+            apply_to(&mut caps, set(2, ButtonAction::Off)).is_err(),
+            "no such button"
+        );
+        assert!(apply_to(&mut caps, set(0, ButtonAction::Other)).is_err());
+    }
+
+    #[test]
+    fn queued_changes_to_different_buttons_are_both_kept() {
+        let a = CapabilityValue::MouseButton {
+            button: 0,
+            action: ButtonAction::Off,
+        };
+        let b = CapabilityValue::MouseButton {
+            button: 1,
+            action: ButtonAction::Off,
+        };
+        assert!(!same_kind(&a, &b));
+        assert!(same_kind(&a, &a.clone()));
+        assert!(same_kind(
+            &CapabilityValue::Dpi(400),
+            &CapabilityValue::Dpi(800)
+        ));
+    }
 
     /// A fake mouse that can be put to sleep, recording what was written to it.
     struct FakeMouse {

@@ -1,8 +1,10 @@
-//! The Logitech HID++ 2.0 family: battery, DPI, polling rate and onboard memory.
+//! The Logitech HID++ 2.0 family: battery, DPI, polling rate and onboard memory, plus the
+//! profile saved in onboard memory (DPI steps, polling rate and buttons, `logitech_onboard`).
 //! Command layouts follow Solaar's implementation (see the milestone 1 plan).
 
-use crate::capability::{CapabilityState, CapabilityValue};
+use crate::capability::{CapabilityState, CapabilityValue, MouseButton};
 use crate::hidpp::{Hidpp, HidppError};
+use crate::logitech_onboard::{self as onboard, Profile};
 use crate::transport::Transport;
 
 pub const BATTERY_STATUS: u16 = 0x1000;
@@ -82,6 +84,16 @@ pub fn decode_dpi_list(bytes: &[u8]) -> Vec<u16> {
     list
 }
 
+/// The profile saved in onboard memory, or nothing when its layout is one AnyGear doesn't
+/// know or its checksum is wrong: then it is shown and changed no further.
+fn saved_profile<T: Transport>(dev: &mut Hidpp<T>) -> Result<Option<Profile>, HidppError> {
+    match onboard::read_profile(dev) {
+        Ok(p) => Ok(Some(p)),
+        Err(HidppError::Unsupported | HidppError::Rejected(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
 /// Reads every capability the device has, in display order.
 pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>, HidppError> {
     let mut out = Vec::new();
@@ -94,14 +106,20 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
     } else {
         None
     };
-    let changeable = onboard != Some(true);
+    let profile = match onboard {
+        Some(_) => saved_profile(dev)?,
+        None => None,
+    };
+    let host = onboard != Some(true);
+    let mut dpi_list = Vec::new();
     if dev.has(ADJUSTABLE_DPI)? {
         let choices = dpi_choices(dev)?;
         let value = dpi(dev)?;
+        dpi_list.clone_from(&choices);
         out.push(CapabilityState::Dpi {
             value,
             choices,
-            changeable,
+            changeable: host,
         });
     }
     if dev.has(REPORT_RATE)? {
@@ -110,11 +128,39 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
         out.push(CapabilityState::PollingRate {
             hz,
             choices,
-            changeable,
+            // With onboard memory on, the rate is changed in the saved profile.
+            changeable: host || profile.is_some(),
         });
     }
     if let Some(enabled) = onboard {
         out.push(CapabilityState::OnboardMemory { enabled });
+    }
+    if let Some(p) = profile {
+        let (stages, default, shift) = p.stages();
+        if let [first, second, ..] = dpi_list[..] {
+            if !stages.is_empty() {
+                out.push(CapabilityState::DpiStages {
+                    stages,
+                    default,
+                    shift,
+                    min: first,
+                    max: *dpi_list.last().unwrap_or(&first),
+                    step: second.saturating_sub(first).max(1),
+                });
+            }
+        }
+        out.push(CapabilityState::MouseButtons {
+            buttons: p
+                .buttons()
+                .into_iter()
+                .enumerate()
+                .map(|(i, action)| MouseButton {
+                    // The definition names them; see `controls`.
+                    name: format!("Button {}", i + 1),
+                    action,
+                })
+                .collect(),
+        });
     }
     Ok(out)
 }
@@ -193,6 +239,25 @@ fn onboard_enabled<T: Transport>(dev: &mut Hidpp<T>) -> Result<bool, HidppError>
     Ok(dev.call(ONBOARD_PROFILES, 2, &[])?[0] == ONBOARD_MODE)
 }
 
+/// Changes the saved profile and writes it back, unless nothing actually changed (onboard
+/// memory is flash, so it is never written for nothing).
+fn change_profile<T: Transport>(
+    dev: &mut Hidpp<T>,
+    reload: bool,
+    change: impl FnOnce(&mut Profile) -> Result<(), HidppError>,
+) -> Result<(), HidppError> {
+    if !dev.has(ONBOARD_PROFILES)? {
+        return Err(HidppError::Unsupported);
+    }
+    let before = onboard::read_profile(dev)?;
+    let mut after = before.clone();
+    change(&mut after)?;
+    if after.bytes == before.bytes {
+        return Ok(());
+    }
+    onboard::write_profile(dev, &after, reload)
+}
+
 /// Applies one change after checking it against what the device itself reports.
 pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result<(), HidppError> {
     let onboard = dev.has(ONBOARD_PROFILES)? && onboard_enabled(dev)?;
@@ -214,14 +279,53 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
             if !dev.has(REPORT_RATE)? {
                 return Err(HidppError::Unsupported);
             }
-            if onboard {
-                return Err(HidppError::OnboardMemoryOn);
-            }
             if !polling_choices(dev)?.contains(&hz) {
                 return Err(HidppError::InvalidValue);
             }
-            let ms = (1000 / hz) as u8;
-            dev.call(REPORT_RATE, 2, &[ms])?;
+            if onboard {
+                change_profile(dev, true, |p| {
+                    p.set_rate_hz(hz);
+                    Ok(())
+                })?;
+            } else {
+                let ms = (1000 / hz) as u8;
+                dev.call(REPORT_RATE, 2, &[ms])?;
+            }
+        }
+        CapabilityValue::DpiStages {
+            stages,
+            default,
+            shift,
+        } => {
+            if !dev.has(ADJUSTABLE_DPI)? {
+                return Err(HidppError::Unsupported);
+            }
+            let n = stages.len();
+            let choices = dpi_choices(dev)?;
+            if !(1..=5).contains(&n)
+                || usize::from(default) >= n
+                || usize::from(shift) >= n
+                || !stages.iter().all(|s| choices.contains(s))
+            {
+                return Err(HidppError::InvalidValue);
+            }
+            change_profile(dev, onboard, |p| {
+                p.set_stages(&stages, default, shift);
+                Ok(())
+            })?;
+        }
+        CapabilityValue::MouseButton { button, action } => {
+            if !onboard::action_allowed(action) {
+                return Err(HidppError::InvalidValue);
+            }
+            change_profile(dev, onboard, |p| {
+                p.set_button(button, action)?;
+                if p.keeps_left_click() {
+                    Ok(())
+                } else {
+                    Err(HidppError::NeedsLeftClick)
+                }
+            })?;
         }
         CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_)
@@ -256,8 +360,11 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::capability::{ButtonAction, DpiAction};
     use crate::hidpp::tests::{rep, req, root};
-    use crate::transport::MockTransport;
+    use crate::logitech_onboard::seal;
+    use crate::logitech_onboard::tests::superlight as recorded;
+    use crate::transport::{Exchange, MockTransport};
 
     #[test]
     fn voltage_table() {
@@ -292,6 +399,7 @@ mod tests {
             (req(1, 6, 0, &[]), vec![rep(1, 6, 0, &[0x0f, 0x0a, 0x00])]), // 3850 mV, not charging
             root(1, ONBOARD_PROFILES, 12),
             (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[onboard_mode])]),
+            (req(1, 12, 0, &[]), vec![rep(1, 12, 0, &[0])]),
             root(1, ADJUSTABLE_DPI, 9),
             (
                 req(1, 9, 1, &[0, 0, 0]),
@@ -345,16 +453,116 @@ mod tests {
         assert!(dev.transport().finished());
     }
 
+    /// Where the real Superlight has onboard profiles.
+    const OB: u8 = 7;
+
+    /// The real Superlight's memory description: model 1, profile format 4, macro format 1,
+    /// 5 profiles, 1 factory profile, 5 buttons, 16 sectors of 255 bytes.
+    fn describe() -> Exchange {
+        (
+            req(1, OB, 0, &[]),
+            vec![rep(1, OB, 0, &[1, 4, 1, 5, 1, 5, 16, 0, 255])],
+        )
+    }
+
+    fn current(sector: u8) -> Exchange {
+        (req(1, OB, 4, &[]), vec![rep(1, OB, 4, &[0, sector])])
+    }
+
+    /// Reading a whole sector, 16 bytes at a time; the last read ends at the sector's end.
+    fn sector_reads(sector: u16, bytes: &[u8]) -> Vec<Exchange> {
+        let size = bytes.len() as u16;
+        let mut out = Vec::new();
+        let mut offset = 0u16;
+        while offset < size {
+            let at = offset.min(size - 16);
+            let [sh, sl] = sector.to_be_bytes();
+            let [oh, ol] = at.to_be_bytes();
+            let from = usize::from(at);
+            out.push((
+                req(1, OB, 5, &[sh, sl, oh, ol]),
+                vec![rep(1, OB, 5, &bytes[from..from + 16])],
+            ));
+            offset = at + 16;
+        }
+        out
+    }
+
+    /// The directory: profile 1 enabled, 2 to 5 not.
+    fn directory() -> Vec<u8> {
+        let mut d = vec![0xffu8; 255];
+        d[..20].copy_from_slice(&[
+            0, 1, 1, 0xff, 0, 2, 0, 0xff, 0, 3, 0, 0xff, 0, 4, 0, 0xff, 0, 5, 0, 0xff,
+        ]);
+        seal(&mut d);
+        d
+    }
+
+    /// Writing sector 1 with `bytes`, reading it back, and (onboard memory on) reloading it.
+    fn sector_write(bytes: &[u8], reload: bool) -> Vec<Exchange> {
+        let mut out = vec![current(1)];
+        out.extend(sector_reads(0, &directory()));
+        out.push((
+            req(1, OB, 6, &[0, 1, 0, 0, 0, 255]),
+            vec![rep(1, OB, 6, &[])],
+        ));
+        for chunk in bytes.chunks(16) {
+            let mut data = [0xffu8; 16];
+            data[..chunk.len()].copy_from_slice(chunk);
+            out.push((req(1, OB, 7, &data), vec![rep(1, OB, 7, &[])]));
+        }
+        out.push((req(1, OB, 8, &[]), vec![rep(1, OB, 8, &[])]));
+        out.extend(sector_reads(1, bytes));
+        if reload {
+            out.push((req(1, OB, 3, &[0, 1]), vec![rep(1, OB, 3, &[])]));
+        }
+        out
+    }
+
+    fn profile_read() -> Vec<Exchange> {
+        let mut out = vec![describe(), current(1)];
+        out.extend(sector_reads(1, &recorded().bytes));
+        out
+    }
+
+    /// The start of every change: onboard memory found, and whether it is on.
+    fn mode(on: bool) -> Vec<Exchange> {
+        vec![
+            root(1, ONBOARD_PROFILES, OB),
+            (
+                req(1, OB, 2, &[]),
+                vec![rep(1, OB, 2, &[if on { ONBOARD_MODE } else { HOST_MODE }])],
+            ),
+        ]
+    }
+
+    fn dpi_list() -> Vec<Exchange> {
+        vec![
+            root(1, ADJUSTABLE_DPI, 10),
+            (
+                req(1, 10, 1, &[0, 0, 0]),
+                vec![rep(
+                    1,
+                    10,
+                    1,
+                    &[0, 0x00, 0x64, 0xe0, 0x32, 0x64, 0x00, 0, 0],
+                )],
+            ),
+        ]
+    }
+
     /// Mirrors the owner's real Superlight on 2026-11-27: HID++ 4.2, unified battery at
     /// index 6 (91%), onboard profiles at 7 (on), report rate at 9 (1 ms), DPI at 10 (800,
-    /// 100 to 25600 in steps of 50).
+    /// 100 to 25600 in steps of 50), and the profile in its memory as read on 2026-12-02.
     #[test]
     fn reads_the_real_superlight_layout() {
-        let mock = MockTransport::new(vec![
+        let mut script = vec![
             root(1, UNIFIED_BATTERY, 6),
             (req(1, 6, 1, &[]), vec![rep(1, 6, 1, &[91, 8, 0, 0])]),
-            root(1, ONBOARD_PROFILES, 7),
-            (req(1, 7, 2, &[]), vec![rep(1, 7, 2, &[ONBOARD_MODE])]),
+        ];
+        script.extend(mode(true));
+        script.extend(profile_read());
+        script.extend([
             root(1, ADJUSTABLE_DPI, 10),
             (
                 req(1, 10, 1, &[0, 0, 0]),
@@ -373,7 +581,9 @@ mod tests {
             (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
             (req(1, 9, 1, &[]), vec![rep(1, 9, 1, &[1])]),
         ]);
-        let caps = read_all(&mut Hidpp::new(mock, 1)).unwrap();
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        let caps = read_all(&mut dev).unwrap();
+        assert!(dev.transport().finished());
         assert_eq!(
             caps[0],
             CapabilityState::Battery {
@@ -389,15 +599,215 @@ mod tests {
                 ..
             }
         ));
+        // Onboard memory is on, so the rate is changed in the saved profile.
         assert!(matches!(
             &caps[2],
             CapabilityState::PollingRate {
                 hz: 1000,
-                changeable: false,
+                changeable: true,
                 ..
             }
         ));
         assert_eq!(caps[3], CapabilityState::OnboardMemory { enabled: true });
+        assert_eq!(
+            caps[4],
+            CapabilityState::DpiStages {
+                stages: vec![400, 800, 1600, 3200, 6400],
+                default: 1,
+                shift: 1,
+                min: 100,
+                max: 25600,
+                step: 50,
+            }
+        );
+        let CapabilityState::MouseButtons { buttons } = &caps[5] else {
+            panic!()
+        };
+        assert_eq!(
+            buttons.iter().map(|b| b.action).collect::<Vec<_>>(),
+            (1..=5)
+                .map(|button| ButtonAction::Mouse { button })
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn a_bad_checksum_hides_the_saved_profile() {
+        let mut bytes = recorded().bytes;
+        bytes[3] ^= 1;
+        let mut script = vec![root(1, UNIFIED_BATTERY, 0), root(1, BATTERY_VOLTAGE, 0)];
+        script.push(root(1, BATTERY_STATUS, 0));
+        script.extend(mode(true));
+        script.extend([describe(), current(1)]);
+        script.extend(sector_reads(1, &bytes));
+        script.extend([root(1, ADJUSTABLE_DPI, 0), root(1, REPORT_RATE, 0)]);
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        let caps = read_all(&mut dev).unwrap();
+        assert_eq!(caps, vec![CapabilityState::OnboardMemory { enabled: true }]);
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn sets_dpi_steps_in_the_saved_profile() {
+        let mut want = recorded();
+        want.set_stages(&[800, 1600, 3200], 1, 2);
+        seal(&mut want.bytes);
+        let mut script = mode(true);
+        script.extend(dpi_list());
+        script.extend(profile_read());
+        script.extend(sector_write(&want.bytes, true));
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(
+            &mut dev,
+            CapabilityValue::DpiStages {
+                stages: vec![800, 1600, 3200],
+                default: 1,
+                shift: 2,
+            },
+        )
+        .unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn sets_a_button_without_reloading_in_host_mode() {
+        let mut want = recorded();
+        want.set_button(
+            4,
+            ButtonAction::Dpi {
+                action: DpiAction::Cycle,
+            },
+        )
+        .unwrap();
+        seal(&mut want.bytes);
+        let mut script = mode(false);
+        script.extend(profile_read());
+        script.extend(sector_write(&want.bytes, false));
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(
+            &mut dev,
+            CapabilityValue::MouseButton {
+                button: 4,
+                action: ButtonAction::Dpi {
+                    action: DpiAction::Cycle,
+                },
+            },
+        )
+        .unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn sets_the_polling_rate_in_the_saved_profile_while_onboard_memory_is_on() {
+        let mut want = recorded();
+        want.set_rate_hz(500);
+        seal(&mut want.bytes);
+        let mut script = mode(true);
+        script.extend([
+            root(1, REPORT_RATE, 9),
+            (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
+        ]);
+        script.extend(profile_read());
+        script.extend(sector_write(&want.bytes, true));
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(&mut dev, CapabilityValue::PollingRate(500)).unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn writes_nothing_when_nothing_changes() {
+        let mut script = mode(true);
+        script.extend(dpi_list());
+        script.extend(profile_read());
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(
+            &mut dev,
+            CapabilityValue::DpiStages {
+                stages: vec![400, 800, 1600, 3200, 6400],
+                default: 1,
+                shift: 1,
+            },
+        )
+        .unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn keeps_a_left_click() {
+        let mut script = mode(true);
+        script.extend(profile_read());
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        assert_eq!(
+            apply(
+                &mut dev,
+                CapabilityValue::MouseButton {
+                    button: 0,
+                    action: ButtonAction::Mouse { button: 2 },
+                },
+            )
+            .unwrap_err(),
+            HidppError::NeedsLeftClick
+        );
+        assert!(dev.transport().finished(), "nothing was written");
+    }
+
+    #[test]
+    fn refuses_steps_off_the_list_and_actions_it_does_not_offer() {
+        let mut script = mode(true);
+        script.extend(dpi_list());
+        script.extend(mode(true).into_iter().skip(1));
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        assert_eq!(
+            apply(
+                &mut dev,
+                CapabilityValue::DpiStages {
+                    stages: vec![800, 1234],
+                    default: 0,
+                    shift: 0,
+                },
+            )
+            .unwrap_err(),
+            HidppError::InvalidValue
+        );
+        assert_eq!(
+            apply(
+                &mut dev,
+                CapabilityValue::MouseButton {
+                    button: 3,
+                    action: ButtonAction::Other,
+                },
+            )
+            .unwrap_err(),
+            HidppError::InvalidValue
+        );
+        assert!(dev.transport().finished());
+    }
+
+    /// A rewritten sector that reads back differently is reported, not taken as done.
+    #[test]
+    fn notices_a_write_that_did_not_land() {
+        let mut want = recorded();
+        want.set_rate_hz(500);
+        seal(&mut want.bytes);
+        let mut script = mode(true);
+        script.extend([
+            root(1, REPORT_RATE, 9),
+            (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
+        ]);
+        script.extend(profile_read());
+        let mut write = sector_write(&want.bytes, true);
+        write.pop(); // no reload
+        let n = write.len();
+        let back = &mut write[n - 16..];
+        let mut old = recorded().bytes;
+        old[0] = 1;
+        back.clone_from_slice(&sector_reads(1, &old));
+        script.extend(write);
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        assert_eq!(
+            apply(&mut dev, CapabilityValue::PollingRate(500)).unwrap_err(),
+            HidppError::NotKept
+        );
     }
 
     #[test]
@@ -464,15 +874,15 @@ mod tests {
     }
 
     #[test]
-    fn refuses_changes_while_onboard_memory_is_on() {
+    fn refuses_dpi_while_onboard_memory_is_on() {
         let mock = MockTransport::new(vec![
             root(1, ONBOARD_PROFILES, 12),
             (req(1, 12, 2, &[]), vec![rep(1, 12, 2, &[ONBOARD_MODE])]),
-            root(1, REPORT_RATE, 10),
+            root(1, ADJUSTABLE_DPI, 10),
         ]);
         let mut dev = Hidpp::new(mock, 1);
         assert_eq!(
-            apply(&mut dev, CapabilityValue::PollingRate(500)).unwrap_err(),
+            apply(&mut dev, CapabilityValue::Dpi(1600)).unwrap_err(),
             HidppError::OnboardMemoryOn
         );
     }

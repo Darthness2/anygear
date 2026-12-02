@@ -44,6 +44,8 @@ pub const CAPABILITIES: &[&str] = &[
     "keyboard_options",
     "live_input",
     "key_map",
+    "dpi_stages",
+    "mouse_buttons",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -166,6 +168,9 @@ pub struct Definition {
     pub light_zones: Option<Vec<String>>,
     /// The keymap's layers, by name, in the keyboard's order.
     pub layers: Option<Vec<String>>,
+    /// A mouse's buttons, by name, in the order the mouse numbers them. Only these are shown
+    /// and may be changed.
+    pub buttons: Option<Vec<String>>,
     pub live_input: Option<LiveInputDef>,
 }
 
@@ -194,6 +199,8 @@ impl Definition {
             CapabilityState::KeyboardOptions(_) => "keyboard_options",
             CapabilityState::LiveInput { .. } => "live_input",
             CapabilityState::KeyMap { .. } => "key_map",
+            CapabilityState::DpiStages { .. } => "dpi_stages",
+            CapabilityState::MouseButtons { .. } => "mouse_buttons",
         })
     }
 
@@ -347,6 +354,23 @@ impl Definition {
                     && plain(*code)
             }
             CapabilityValue::KeyMap { layer, keys } => self.keymap_ok(*layer, keys, |_| None),
+            CapabilityValue::DpiStages {
+                stages,
+                default,
+                shift,
+            } => {
+                let n = stages.len();
+                self.allows_name("dpi_stages")
+                    && (1..=5).contains(&n)
+                    && usize::from(*default) < n
+                    && usize::from(*shift) < n
+                    && stages.iter().all(|s| Self::within(&self.dpi, *s))
+            }
+            CapabilityValue::MouseButton { button, action } => {
+                self.allows_name("mouse_buttons")
+                    && usize::from(*button) < self.buttons.as_ref().map_or(0, |b| b.len())
+                    && crate::logitech_onboard::action_allowed(*action)
+            }
         }
     }
 }
@@ -388,6 +412,17 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
             .is_some_and(|l| (1..=16).contains(&l.len()))
     {
         return Err(format!("{name}: key_map needs 1 to 16 named layers"));
+    }
+    if def.capabilities.iter().any(|c| c == "mouse_buttons")
+        && !def
+            .buttons
+            .as_ref()
+            .is_some_and(|b| (1..=16).contains(&b.len()))
+    {
+        return Err(format!("{name}: mouse_buttons needs 1 to 16 named buttons"));
+    }
+    if def.capabilities.iter().any(|c| c == "dpi_stages") && def.dpi.is_none() {
+        return Err(format!("{name}: dpi_stages needs a [dpi] range"));
     }
     if def.capabilities.iter().any(|c| c == "live_input") {
         let Some(live) = &def.live_input else {
@@ -549,6 +584,52 @@ mod tests {
         assert!(def.allows_value(&CapabilityValue::Dpi(800)));
         assert!(!def.allows_value(&CapabilityValue::Dpi(30000)));
         assert!(!def.allows_value(&CapabilityValue::Dpi(50)));
+    }
+
+    #[test]
+    fn the_superlight_gate_checks_steps_and_buttons() {
+        use crate::capability::{ButtonAction, DpiAction};
+        let def = for_wireless(0x046d, 0x4093).unwrap();
+        assert_eq!(def.buttons.as_ref().map(|b| b.len()), Some(5));
+        let stages = |stages: Vec<u16>, default: u8, shift: u8| CapabilityValue::DpiStages {
+            stages,
+            default,
+            shift,
+        };
+        assert!(def.allows_value(&stages(vec![400, 800, 1600], 1, 0)));
+        assert!(def.allows_value(&stages(vec![25600], 0, 0)));
+        assert!(!def.allows_value(&stages(vec![], 0, 0)));
+        assert!(!def.allows_value(&stages(vec![400; 6], 0, 0)));
+        assert!(!def.allows_value(&stages(vec![400, 800], 2, 0)));
+        assert!(!def.allows_value(&stages(vec![400, 800], 0, 2)));
+        assert!(!def.allows_value(&stages(vec![400, 30000], 0, 0)));
+        let button =
+            |button: u8, action: ButtonAction| CapabilityValue::MouseButton { button, action };
+        assert!(def.allows_value(&button(
+            4,
+            ButtonAction::Dpi {
+                action: DpiAction::Shift
+            }
+        )));
+        assert!(def.allows_value(&button(
+            3,
+            ButtonAction::Key {
+                modifiers: 1,
+                key: 0x06
+            }
+        )));
+        assert!(def.allows_value(&button(3, ButtonAction::Media { usage: 0xe9 })));
+        assert!(
+            !def.allows_value(&button(5, ButtonAction::Off)),
+            "only five buttons"
+        );
+        assert!(!def.allows_value(&button(0, ButtonAction::Other)));
+        assert!(!def.allows_value(&button(0, ButtonAction::Mouse { button: 8 })));
+        assert!(!def.allows_value(&button(0, ButtonAction::Media { usage: 0x30 })));
+        // Other devices never take them.
+        let g29 = for_wired(0x046d, 0xc24f).unwrap();
+        assert!(!g29.allows_value(&button(0, ButtonAction::Off)));
+        assert!(!g29.allows_value(&stages(vec![800], 0, 0)));
     }
 
     #[test]

@@ -13,6 +13,7 @@ import type {
   KeyboardOptions,
   LightEffect,
   LiveInputs,
+  MouseButton,
   Profile,
   ProfileList,
   Rgb,
@@ -36,12 +37,16 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x373b, product_id: 0x1220, manufacturer: "ATK", product: "RS7 Air", interfaces: [i(0, 0x01, 0x02), i(0, 0x01, 0x06), i(0, 0x01, 0x06), i(0, 0x01, 0x80), i(0, 0x0c, 0x01), i(1, 0xff60, 0x61)] },
 ];
 
-/** A Superlight behind the receiver, for checking the Settings panel without hardware. */
+/** A Superlight behind the receiver, as the owner's was read on 2026-12-02. */
 const superlight = {
   battery: { kind: "battery", percent: 72, charging: false } as const,
   dpi: 800,
   hz: 1000,
-  onboard: false,
+  onboard: true,
+  stages: { stages: [400, 800, 1600, 3200, 6400], default: 1, shift: 1 },
+  buttons: ["Left", "Right", "Middle", "Back", "Forward"].map(
+    (name, i): MouseButton => ({ name, action: { kind: "mouse", button: i + 1 } }),
+  ),
 };
 
 const DPI_CHOICES = Array.from({ length: 511 }, (_, i) => 100 + i * 50);
@@ -60,8 +65,11 @@ function superlightControls(): DeviceControls {
       capabilities: [
         superlight.battery,
         { kind: "dpi", value: superlight.dpi, choices: DPI_CHOICES, changeable: !superlight.onboard },
-        { kind: "polling_rate", hz: superlight.hz, choices: [125, 250, 500, 1000], changeable: !superlight.onboard },
+        // With onboard memory on, the rate is changed in the saved profile.
+        { kind: "polling_rate", hz: superlight.hz, choices: [125, 250, 500, 1000], changeable: true },
         { kind: "onboard_memory", enabled: superlight.onboard },
+        { kind: "dpi_stages", ...superlight.stages, min: 100, max: 25600, step: 50 },
+        { kind: "mouse_buttons", buttons: superlight.buttons.map((b) => ({ ...b })) },
       ],
     },
   };
@@ -376,12 +384,26 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "wheel_centering") wheel.centering = value.value;
     return g29Controls();
   }
-  if (value.kind !== "onboard_memory" && superlight.onboard) {
+  if (value.kind === "dpi" && superlight.onboard) {
     throw "Onboard memory is on, so the device uses the settings saved in it. Turn onboard memory off to change this.";
   }
   if (value.kind === "dpi") superlight.dpi = value.value;
   if (value.kind === "polling_rate") superlight.hz = value.value;
-  if (value.kind === "onboard_memory") superlight.onboard = value.value;
+  if (value.kind === "onboard_memory") {
+    superlight.onboard = value.value;
+    if (value.value) superlight.dpi = superlight.stages.stages[superlight.stages.default];
+  }
+  if (value.kind === "dpi_stages") {
+    superlight.stages = value.value;
+    if (superlight.onboard) superlight.dpi = value.value.stages[value.value.default];
+  }
+  if (value.kind === "mouse_button") {
+    const next = superlight.buttons.map((b, i) => (i === value.value.button ? { ...b, action: value.value.action } : b));
+    if (!next.some((b) => b.action.kind === "mouse" && b.action.button === 1)) {
+      throw "One button has to stay the left click, or the mouse couldn't click anything.";
+    }
+    superlight.buttons = next;
+  }
   return superlightControls();
 }
 
