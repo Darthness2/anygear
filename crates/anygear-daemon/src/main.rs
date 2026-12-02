@@ -3,6 +3,7 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use anygear_core::profiles::Profiles;
 use anygear_core::remembering::Remembering;
 use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
@@ -23,14 +24,22 @@ async fn main() -> ExitCode {
         eprintln!("anygeard: could not work out where to keep settings");
         return ExitCode::from(1);
     };
-    // Remembering keeps sleeping wireless devices editable (see remembering.rs).
-    let controls = Remembering::new(HidControls::new(Store::new(settings)));
+    let profiles_dir = settings
+        .parent()
+        .map(|dir| dir.join("profiles"))
+        .unwrap_or_else(|| "profiles".into());
+    // Remembering keeps sleeping wireless devices editable (see remembering.rs). The controls
+    // keep each device's original settings before AnyGear first changes it.
+    let controls = Remembering::new(
+        HidControls::new(Store::new(settings)).with_profiles(Profiles::new(&profiles_dir)),
+    );
     let ctx = Context::full(
         Arc::new(HidDiscovery),
         Arc::new(controls),
         Arc::from(anygear_core::audio::system()),
         Some(Arc::new(|| std::process::exit(0))),
-    );
+    )
+    .with_profiles(Profiles::new(&profiles_dir));
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {

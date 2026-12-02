@@ -904,6 +904,48 @@ button:not(:disabled):active {
   font-size: var(--text-xs);
 }
 
+/* Quiet: secondary actions inside a panel (Cancel, Reset, Import). */
+.btn-ghost {
+  background: transparent;
+  color: var(--fg-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+/* Destructive, asked for a second time in place: outlined in the failure colour. */
+.btn-danger {
+  border-color: color-mix(in srgb, var(--fail) 50%, var(--line));
+  background: transparent;
+  color: var(--fail);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--fail) 10%, transparent);
+}
+
+/* A short text field, matched to .select. */
+.input {
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--line-strong);
+}
+
+.input::placeholder {
+  color: var(--fg-faint);
+}
+
 /* The base focus ring rounds to --radius-sm; round controls keep their own shape. */
 .switch:focus-visible,
 .chip:focus-visible,

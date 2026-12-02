@@ -54,14 +54,16 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 
 ## Components (shared vocabulary)
 
-- **Button**: primary (inverted), secondary (`--bg-raised` with a `--line` border), ghost (text only). 36px tall, `--radius-sm`.
+- **Button**: primary (inverted), secondary (`--bg-raised` with a `--line` border), ghost (text only), danger (outlined in `--fail`, only as the second, in-place step of deleting). 36px tall (30px small), `--radius-sm`.
 - **Panel**: `--bg-raised`, 1px `--line` border, `--radius-md`. A key panel may carry crosshair corners (principle 5).
 - **Status dot**: 8px circle in a state colour, with a soft halo of the same colour while live.
 - **Badge**: pill with a `--line` border and `--fg-muted` text; tinted only when it shows a state, such as "Experimental" in `--warn`.
 - **Device row**: name in Sans 600, maker in `--fg-muted`, ID in Mono `--fg-faint`.
 - **Value control**: setting name on the left, current value in Mono on the right, slider or stepper beneath.
 - **Keyboard map**: the keyboard drawn from its own key matrix. Each key carries its label and its value in Mono, and fills from the bottom as deep as its actuation point (the fill glides when it changes). Selected keys get a `--fg` outline; click to select, drag to paint a selection. Settings for the selection sit underneath, never in a pop-up. Keys with a second job carry a small badge (MT, TGL, DKS).
-- **Device sections**: a device page is a set of tabs (a large segmented control under the header), one per area: a keyboard has Key travel, Lighting, Advanced keys and Settings; a wheel Steering and Pedals. The last tab opened is remembered per device.
+- **Device sections**: a device page is a set of tabs (a large segmented control under the header), one per area: a keyboard has Key travel, Keymap, Lighting, Advanced keys and Settings; a wheel Steering and Pedals. The last tab opened is remembered per device. In a narrow window the tabs shrink to their words; the bar never shows a scroll bar.
+- **Keymap**: the keyboard map showing what each key does, one layer at a time (a small segmented control picks the layer). A key that is empty on an Fn layer is dashed and shows what it falls through to; a key changed from how the keyboard came carries a small dot, and the legend counts them. The picker sits beside the map (under it when narrow): what the keys do now, "Press a key", Reset, then chips for each kind of key and the choices themselves. Letters, symbols and F-keys are a compact grid of key labels; everything else is a quiet list of names. The current choice is filled.
+- **Profiles menu**: the last control in a device's header, showing the active profile ("edited" when it has changed since). It opens the page's one floating panel, the only surface with a shadow: the list (click to apply; switching away from edits asks once, in place), export, rename and delete per row, then "Save current settings as", and import. "Original" is how the device was before AnyGear changed it and can't be renamed or deleted.
 - **Dark stage**: pictures of lit hardware (home cards, the lighting preview) sit on a fixed dark stage in both themes, because a keyboard glows in the dark.
 - **Gear card**: the home screen's large card for a configurable device: a picture on a dark stage (a keyboard drawn from its own keys in its current lighting, line drawings for mice and wheels), then name, kind and one live value. Sound devices stay compact tiles.
 - **Lighting preview**: the whole keyboard lit as it is, including its logo and side strips, animated only to show the effect that is on (a live reading, not decoration). In the Custom effect it becomes the canvas: click or drag across keys to paint.

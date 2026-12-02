@@ -6,7 +6,8 @@
 
 use serde::Deserialize;
 
-use crate::capability::{CapabilityState, CapabilityValue, KeyPos, PairMode, TapHoldKind};
+use crate::capability::{CapabilityState, CapabilityValue, KeyCode, KeyPos, PairMode, TapHoldKind};
+use crate::keycodes;
 
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
@@ -42,6 +43,7 @@ pub const CAPABILITIES: &[&str] = &[
     "key_colors",
     "keyboard_options",
     "live_input",
+    "key_map",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -52,12 +54,13 @@ const PER_KEY: &[&str] = &[
     "tap_hold",
     "dks",
     "key_colors",
+    "key_map",
 ];
 
 /// A plain key AnyGear lets a mod-tap, toggle or DKS key type: letters, digits, symbols,
 /// function and navigation keys (USB HID 0x04 to 0xA4) and modifiers (0xE0 to 0xE7).
 fn plain(code: u16) -> bool {
-    (0x04..=0xa4).contains(&code) || (0xe0..=0xe7).contains(&code)
+    keycodes::basic(code)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -85,16 +88,33 @@ pub struct Range {
 }
 
 /// The key matrix of a keyboard.
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Matrix {
     pub rows: u8,
     pub cols: u8,
+    /// What each position types on the factory first layer, row by row; 0 where there is no
+    /// key. Used to draw the keyboard and to know which positions are keys, so a key set to do
+    /// nothing stays a key. Never sent to a device.
+    #[serde(default)]
+    pub layout: Vec<Vec<u16>>,
 }
 
 impl Matrix {
-    fn holds(&self, k: &KeyPos) -> bool {
-        k.row < self.rows && k.col < self.cols
+    pub fn holds(&self, k: &KeyPos) -> bool {
+        k.row < self.rows
+            && k.col < self.cols
+            && (self.layout.is_empty()
+                || self
+                    .layout
+                    .get(usize::from(k.row))
+                    .and_then(|r| r.get(usize::from(k.col)))
+                    .is_some_and(|c| *c != 0))
+    }
+
+    /// The layout row by row, or nothing when the definition gives none.
+    pub fn layout_codes(&self) -> Vec<u16> {
+        self.layout.iter().flatten().copied().collect()
     }
 }
 
@@ -144,6 +164,8 @@ pub struct Definition {
     pub tap_term: Option<Range>,
     /// Lighting zones: "keys", "logo", "side".
     pub light_zones: Option<Vec<String>>,
+    /// The keymap's layers, by name, in the keyboard's order.
+    pub layers: Option<Vec<String>>,
     pub live_input: Option<LiveInputDef>,
 }
 
@@ -171,12 +193,42 @@ impl Definition {
             CapabilityState::KeyColors { .. } => "key_colors",
             CapabilityState::KeyboardOptions(_) => "keyboard_options",
             CapabilityState::LiveInput { .. } => "live_input",
+            CapabilityState::KeyMap { .. } => "key_map",
         })
+    }
+
+    /// Whether keys on `layer` may be set to these codes. `original` gives what a key did when
+    /// AnyGear first saw the keyboard: a key may always go back to that, even to one of the
+    /// keyboard's own functions AnyGear doesn't offer.
+    pub fn keymap_ok(
+        &self,
+        layer: u8,
+        keys: &[KeyCode],
+        original: impl Fn(KeyPos) -> Option<u16>,
+    ) -> bool {
+        let layers = self.layers.as_ref().map_or(0, |l| l.len()).min(16) as u8;
+        let positions: Vec<KeyPos> = keys
+            .iter()
+            .map(|k| KeyPos {
+                row: k.row,
+                col: k.col,
+            })
+            .collect();
+        self.allows_name("key_map")
+            && layer < layers
+            && self.keys_ok(&positions)
+            && keys.iter().zip(&positions).all(|(k, pos)| {
+                keycodes::assignable(k.code, layer, layers) || original(*pos) == Some(k.code)
+            })
     }
 
     /// Every key is on the matrix, and there is at least one.
     fn keys_ok(&self, keys: &[KeyPos]) -> bool {
-        !keys.is_empty() && self.matrix.is_some_and(|m| keys.iter().all(|k| m.holds(k)))
+        !keys.is_empty()
+            && self
+                .matrix
+                .as_ref()
+                .is_some_and(|m| keys.iter().all(|k| m.holds(k)))
     }
 
     fn within(range: &Option<Range>, value: u16) -> bool {
@@ -294,6 +346,7 @@ impl Definition {
                     && self.keys_ok(&[*key])
                     && plain(*code)
             }
+            CapabilityValue::KeyMap { layer, keys } => self.keymap_ok(*layer, keys, |_| None),
         }
     }
 }
@@ -317,6 +370,24 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
             .any(|c| PER_KEY.contains(&c.as_str()))
     {
         return Err(format!("{name}: per-key capabilities need a [matrix]"));
+    }
+    if let Some(m) = &def.matrix {
+        if !m.layout.is_empty()
+            && (m.layout.len() != usize::from(m.rows)
+                || m.layout.iter().any(|r| r.len() != usize::from(m.cols)))
+        {
+            return Err(format!(
+                "{name}: the layout must have one code per matrix position"
+            ));
+        }
+    }
+    if def.capabilities.iter().any(|c| c == "key_map")
+        && !def
+            .layers
+            .as_ref()
+            .is_some_and(|l| (1..=16).contains(&l.len()))
+    {
+        return Err(format!("{name}: key_map needs 1 to 16 named layers"));
     }
     if def.capabilities.iter().any(|c| c == "live_input") {
         let Some(live) = &def.live_input else {
@@ -382,6 +453,65 @@ pub fn for_wireless(vendor_id: u16, wireless_id: u16) -> Option<Definition> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rs7() -> Definition {
+        for_wired(0x373b, 0x1220).expect("bundled RS7 Air")
+    }
+
+    fn keys(code: u16) -> Vec<KeyCode> {
+        vec![KeyCode {
+            row: 0,
+            col: 1,
+            code,
+        }]
+    }
+
+    #[test]
+    fn the_keymap_gate_follows_layers_gaps_and_codes() {
+        let def = rs7();
+        assert!(def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: keys(0x04)
+        }));
+        assert!(def.allows_value(&CapabilityValue::KeyMap {
+            layer: 3,
+            keys: keys(0x01)
+        }));
+        // A fifth layer, the bootloader, a gap in the matrix.
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 4,
+            keys: keys(0x04)
+        }));
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: keys(0x7c00)
+        }));
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: vec![KeyCode {
+                row: 5,
+                col: 3,
+                code: 0x04
+            }],
+        }));
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: vec![]
+        }));
+        // One of the keyboard's own functions only goes back where it was.
+        let original = |k: KeyPos| (k.row == 0 && k.col == 1).then_some(0x7e40);
+        assert!(def.keymap_ok(1, &keys(0x7e40), original));
+        assert!(!def.keymap_ok(1, &keys(0x7e41), original));
+        assert!(!def.keymap_ok(
+            1,
+            &[KeyCode {
+                row: 0,
+                col: 2,
+                code: 0x7e40
+            }],
+            original
+        ));
+    }
 
     #[test]
     fn every_definition_file_is_bundled_and_valid() {

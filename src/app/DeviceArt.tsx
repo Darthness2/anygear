@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { css, type Rgb } from "./color.ts";
 import type { IconKind } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
-import { layoutKeys, posKey, type KeyAt } from "./keys.ts";
+import { layoutKeys, physicalKeys, posKey, type KeyAt } from "./keys.ts";
 import type { CapabilityState, DeviceControls } from "./types.ts";
 
 /** How a keyboard's keys are lit, for its picture. */
@@ -26,7 +26,8 @@ function cap<K extends CapabilityState["kind"]>(c: DeviceControls | null | undef
 
 /** The picture for a device, from what it reports: a keyboard is drawn from its own keys. */
 export function artFor(controls: DeviceControls | null | undefined, icon: IconKind): Art {
-  const keys = cap(controls, "actuation")?.keys;
+  const current = cap(controls, "actuation")?.keys;
+  const keys = current && physicalKeys(current, cap(controls, "key_map")?.layout);
   if (keys && keys.length > 0) {
     const zone = cap(controls, "lighting")?.zones.find((z) => z.id === "keys");
     const effect = zone?.effects.find((e) => e.id === zone.effect);

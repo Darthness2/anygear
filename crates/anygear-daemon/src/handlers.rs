@@ -3,7 +3,12 @@
 use std::sync::{Arc, Mutex};
 
 use anygear_core::audio::{Audio, AudioValue, MockAudio};
-use anygear_core::{group_devices, CapabilityValue, Controls, Discovery, PhysicalDevice};
+use anygear_core::profiles::{self, Profile, ProfileList, Profiles};
+use anygear_core::store::device_key;
+use anygear_core::{
+    group_devices, CapabilityValue, Controls, ControlsState, DeviceControls, Discovery,
+    PhysicalDevice,
+};
 use anygear_ipc::{
     DeviceRef, Request, Response, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR,
     INVALID_PARAMS, INVALID_REQUEST, METHOD_AUDIO_LIST, METHOD_AUDIO_SET, METHOD_DEVICES_LIST,
@@ -23,6 +28,21 @@ pub struct Context {
     pub device_lock: Mutex<()>,
     /// What `service.shutdown` does. `None` ignores it (tests).
     pub shutdown: Option<Arc<dyn Fn() + Send + Sync>>,
+    /// Saved profiles. Tests use a fresh temporary directory.
+    pub profiles: Profiles,
+}
+
+/// A profile directory of its own for each test context.
+fn temp_profiles() -> Profiles {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "anygear-test-profiles-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    Profiles::new(dir)
 }
 
 impl Context {
@@ -48,7 +68,186 @@ impl Context {
             audio,
             device_lock: Mutex::new(()),
             shutdown,
+            profiles: temp_profiles(),
         })
+    }
+
+    /// Keeps profiles in `profiles` instead of a temporary directory.
+    pub fn with_profiles(self: Arc<Self>, profiles: Profiles) -> Arc<Self> {
+        let mut ctx = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("context already shared"));
+        ctx.profiles = profiles;
+        Arc::new(ctx)
+    }
+}
+
+#[derive(Deserialize)]
+struct ProfileParams {
+    #[serde(flatten)]
+    device: DeviceRef,
+    #[serde(default)]
+    name: String,
+    /// The new name, for `profiles.rename`.
+    #[serde(default)]
+    to: String,
+    /// The profile to add, for `profiles.import`.
+    #[serde(default)]
+    profile: Option<Profile>,
+}
+
+/// What `profiles.apply` returns: the device as it is now, and its profiles.
+#[derive(serde::Serialize)]
+struct Applied {
+    controls: DeviceControls,
+    profiles: ProfileList,
+}
+
+fn io_error(e: std::io::Error) -> (i32, String) {
+    if e.kind() == std::io::ErrorKind::InvalidInput {
+        (DEVICE_ERROR, e.to_string())
+    } else {
+        (DEVICE_ERROR, format!("AnyGear couldn't save profiles: {e}"))
+    }
+}
+
+/// The device's settings right now, as `CapabilityState`s.
+fn current(ctx: &Context, found: &PhysicalDevice) -> Result<DeviceControls, (i32, String)> {
+    match ctx
+        .controls
+        .controls(found)
+        .map_err(|e| (DEVICE_ERROR, e))?
+    {
+        Some(c) if matches!(c.state, ControlsState::Ready { .. }) => Ok(c),
+        Some(_) => Err((
+            DEVICE_ERROR,
+            "The device isn't answering. Wake it up, then try again.".into(),
+        )),
+        None => Err((
+            DEVICE_ERROR,
+            "AnyGear can't change settings on this device yet.".into(),
+        )),
+    }
+}
+
+fn capabilities(c: &DeviceControls) -> &[anygear_core::CapabilityState] {
+    match &c.state {
+        ControlsState::Ready { capabilities } => capabilities,
+        ControlsState::NotResponding => &[],
+    }
+}
+
+/// Answers `profiles.*`.
+fn profiles_request(ctx: &Context, method: &str, p: ProfileParams) -> Result<Value, (i32, String)> {
+    let key = device_key(p.device.vendor_id, p.device.product_id);
+    let list = |ctx: &Context| serde_json::to_value(ctx.profiles.list(&key)).unwrap_or(Value::Null);
+    match method {
+        "profiles.list" => Ok(list(ctx)),
+        "profiles.save" => {
+            let found = find(ctx, p.device)?;
+            let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let now = current(ctx, &found)?;
+            ctx.profiles
+                .save(
+                    Profile {
+                        format: profiles::FORMAT,
+                        name: p.name,
+                        device: key.clone(),
+                        saved_at: profiles::now(),
+                        values: profiles::snapshot(capabilities(&now)),
+                    },
+                    true,
+                )
+                .map_err(io_error)?;
+            Ok(list(ctx))
+        }
+        "profiles.apply" => {
+            let profile = ctx
+                .profiles
+                .get(&key, &p.name)
+                .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
+            let found = find(ctx, p.device)?;
+            let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
+            let now = current(ctx, &found)?;
+            let changes = profiles::diff(capabilities(&now), &profile.values);
+            let controls = if changes.is_empty() {
+                now
+            } else {
+                match ctx.controls.set_many(&found, changes) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let _ = ctx.profiles.mark_changed(&key);
+                        return Err((DEVICE_ERROR, e));
+                    }
+                }
+            };
+            ctx.profiles
+                .set_active(&key, &profile.name)
+                .map_err(io_error)?;
+            serde_json::to_value(Applied {
+                controls,
+                profiles: ctx.profiles.list(&key),
+            })
+            .map_err(|e| (INTERNAL_ERROR, e.to_string()))
+        }
+        "profiles.rename" => {
+            ctx.profiles
+                .rename(&key, &p.name, &p.to)
+                .map_err(io_error)?;
+            Ok(list(ctx))
+        }
+        "profiles.delete" => {
+            ctx.profiles.delete(&key, &p.name).map_err(io_error)?;
+            Ok(list(ctx))
+        }
+        "profiles.export" => {
+            let profile = ctx
+                .profiles
+                .get(&key, &p.name)
+                .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
+            serde_json::to_value(profile).map_err(|e| (INTERNAL_ERROR, e.to_string()))
+        }
+        "profiles.import" => {
+            let Some(profile) = p.profile else {
+                return Err((INVALID_PARAMS, "expected a profile".into()));
+            };
+            if profile.format != profiles::FORMAT {
+                return Err((
+                    DEVICE_ERROR,
+                    "That profile was saved by a newer AnyGear. Update AnyGear, then try again."
+                        .into(),
+                ));
+            }
+            if profile.device != key {
+                return Err((
+                    DEVICE_ERROR,
+                    "That profile is for a different device.".into(),
+                ));
+            }
+            if profile.values.is_empty() || profile.values.len() > 2000 {
+                return Err((DEVICE_ERROR, "That profile has no usable settings.".into()));
+            }
+            // An imported file is untrusted: every value must pass this device's definition.
+            let found = find(ctx, p.device)?;
+            ctx.controls.check(&found, &profile.values).map_err(|_| {
+                (
+                    DEVICE_ERROR,
+                    "That profile has settings this device doesn't allow, so it wasn't added."
+                        .to_string(),
+                )
+            })?;
+            let name = ctx.profiles.free_name(&key, &profile.name);
+            ctx.profiles
+                .save(
+                    Profile {
+                        name,
+                        saved_at: profiles::now(),
+                        ..profile
+                    },
+                    false,
+                )
+                .map_err(io_error)?;
+            Ok(list(ctx))
+        }
+        other => Err((METHOD_NOT_FOUND, format!("unknown method: {other}"))),
     }
 }
 
@@ -121,11 +320,28 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             blocking(id, ctx, move |ctx| {
                 let found = find(ctx, params.device)?;
                 let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
-                ctx.controls
+                let result = ctx
+                    .controls
                     .set(&found, params.value)
-                    .map_err(|e| (DEVICE_ERROR, e))
+                    .map_err(|e| (DEVICE_ERROR, e));
+                // Even a failed change may have changed something; never claim a match.
+                let _ = ctx
+                    .profiles
+                    .mark_changed(&device_key(found.vendor_id, found.product_id));
+                result
             })
             .await
+        }
+        method if method.starts_with("profiles.") => {
+            let Ok(params) = serde_json::from_value::<ProfileParams>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected vendor_id and product_id",
+                );
+            };
+            let method = method.to_string();
+            blocking(id, ctx, move |ctx| profiles_request(ctx, &method, params)).await
         }
         "device.inputs" => {
             let Ok(device) = serde_json::from_value::<DeviceRef>(request.params) else {

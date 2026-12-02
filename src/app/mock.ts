@@ -6,12 +6,15 @@ import type {
   Device,
   DeviceControls,
   DksKey,
+  KeyCode,
   KeyDepth,
   KeyPair,
   KeyRapid,
   KeyboardOptions,
   LightEffect,
   LiveInputs,
+  Profile,
+  ProfileList,
   Rgb,
   TapHoldKey,
 } from "./types.ts";
@@ -95,6 +98,32 @@ const RS7_KEYMAP = [
   [0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0xe5, 0x00, 0x52, 0x00],
   [0xe0, 0xe3, 0xe2, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0xe6, 0x5221, 0x00, 0x50, 0x51, 0x4f],
 ];
+/** Its other three layers as read on 2026-12-01: Windows Fn, Mac, Mac Fn (0x0001 = transparent). */
+const T = 0x0001;
+const RS7_FN = [
+  [0x7e40, 0xb3, 0xb5, 0xb2, 0xaf, 0xac, 0xab, 0xae, 0xad, 0xa8, 0xaa, 0xa9, 0xb1, T, T],
+  [T, T, T, T, T, T, T, T, T, T, T, T, T, T, T],
+  [0x7820, 0x7827, 0x7821, 0x7823, 0x7829, T, T, T, T, T, T, T, T, T, T],
+  [T, 0x7828, 0x7822, 0x7824, 0x782a, T, 0x7e43, T, T, T, T, T, 0, T, T],
+  [0x7e01, 0x7e44, 0x7e45, 0x7e46, 0x7e47, T, 0x7e04, 0x7e02, T, T, T, 0x7e01, 0, T, 0],
+  [T, 0x7e03, T, 0, 0, T, 0, 0, 0, T, T, 0, T, T, T],
+];
+const RS7_MAC = RS7_KEYMAP.map((row, r) =>
+  row.map((code, c) => {
+    if (r === 0 && c >= 1 && c <= 12) return [0, 0, 0xc1, 0xc2, 0x3e, 0x3f, 0xac, 0xae, 0xab, 0xa8, 0xaa, 0xa9][c - 1];
+    if (r === 1 && c === 14) return 0x49;
+    if (r === 5 && c === 1) return 0xe2;
+    if (r === 5 && c === 2) return 0xe3;
+    if (r === 5 && c === 9) return 0xe7;
+    if (r === 5 && c === 10) return 0x5223;
+    return code;
+  }),
+);
+const RS7_MAC_FN = RS7_FN.map((row, r) =>
+  row.map((code, c) => (r === 0 && c >= 1 && c <= 12 ? 0x3a + c - 1 : r === 0 && c === 13 ? T : (r === 3 && c === 6) || (r === 5 && c === 1) ? T : code)),
+);
+const RS7_LAYER_NAMES = ["Windows", "Windows Fn", "Mac", "Mac Fn"];
+
 const RS7_DEPTH: Record<string, number> = { "2:1": 50, "2:2": 50, "2:3": 50, "3:0": 3300, "3:1": 50, "3:2": 50, "3:3": 50, "3:4": 2000, "5:1": 3300 };
 const RS7_RT_OFF = new Set(["3:4", "4:0", "4:3", "5:0", "5:1", "5:2"]);
 
@@ -121,7 +150,10 @@ const rs7 = {
   colors: new Map<string, Rgb>(),
   options: { mac: false, swap_wasd: false, win_lock: false, anti_ghosting: 1, anti_accidental: true, ai_match: true, sleep: 0 } as KeyboardOptions,
   hz: 8000,
+  layers: [RS7_KEYMAP, RS7_FN, RS7_MAC, RS7_MAC_FN].map((l) => l.map((row) => [...row])),
 };
+
+const rs7Layout: KeyCode[] = RS7_KEYMAP.flatMap((row, r) => row.flatMap((code, c) => (code ? [{ row: r, col: c, code }] : [])));
 
 const E = (id: number, name: string, color = false, speed = false, colorful = false): LightEffect => ({ id, name, color, speed, colorful, per_key: false });
 const KEY_EFFECTS: LightEffect[] = [
@@ -147,7 +179,7 @@ function rs7Controls(): DeviceControls {
     state: {
       status: "ready",
       capabilities: [
-        { kind: "actuation", keys: rs7.depths.map((k) => ({ ...k })), min: 50, max: 3300 },
+        { kind: "actuation", keys: rs7.depths.map((k) => ({ ...k, code: rs7.layers[0][k.row][k.col] })), min: 50, max: 3300 },
         { kind: "rapid_trigger", keys: rs7.rapid.map((k) => ({ ...k })), min: 1, max: 3300 },
         { kind: "dead_zone", ...rs7.dead, max: 1000 },
         { kind: "key_pairs", pairs: rs7.pairs.map((p) => ({ ...p })), slots: 20 },
@@ -167,6 +199,14 @@ function rs7Controls(): DeviceControls {
         { kind: "key_colors", keys: rs7.depths.map((k) => ({ row: k.row, col: k.col, color: rs7.colors.get(`${k.row}:${k.col}`) ?? ([0, 0, 0] as Rgb) })) },
         { kind: "keyboard_options", ...rs7.options },
         { kind: "polling_rate", hz: rs7.hz, choices: [1000, 2000, 4000, 8000], changeable: true },
+        {
+          kind: "key_map",
+          layout: rs7Layout,
+          layers: RS7_LAYER_NAMES.map((name, i) => ({
+            name,
+            keys: rs7Layout.map((k) => ({ row: k.row, col: k.col, code: rs7.layers[i][k.row][k.col] })),
+          })),
+        },
       ],
     },
   };
@@ -187,10 +227,9 @@ function rs7Set(value: CapabilityValue): DeviceControls {
     rs7.dks = rs7.dks.filter((k) => !same(k, key));
   };
   const setCode = (key: { row: number; col: number }, code: number) => {
-    const k = rs7.depths.find((x) => same(x, key));
-    if (k) k.code = code;
+    rs7.layers[0][key.row][key.col] = code;
   };
-  const used = (base: number) => new Set(rs7.depths.map((k) => k.code - base));
+  const used = (base: number) => new Set(rs7.layers[0].flat().map((code) => code - base));
   if (value.kind === "tap_hold") {
     const v = value.value;
     const first = v.kind === "mod_tap" ? 0 : 20;
@@ -221,7 +260,92 @@ function rs7Set(value: CapabilityValue): DeviceControls {
   if (value.kind === "key_colors") for (const k of value.value) rs7.colors.set(`${k.row}:${k.col}`, [...k.color] as Rgb);
   if (value.kind === "keyboard_options") rs7.options = { ...value.value };
   if (value.kind === "polling_rate") rs7.hz = value.value;
+  if (value.kind === "key_map") {
+    for (const k of value.value.keys) {
+      if (value.value.layer === 0) unbind(k);
+      rs7.layers[value.value.layer][k.row][k.col] = k.code;
+    }
+  }
   return rs7Controls();
+}
+
+/** Profiles in memory: snapshots of the mock keyboard (other devices keep only names). */
+type Snapshot = typeof rs7;
+const profileStore = new Map<string, { saved: Map<string, { at: number; state: Snapshot | null }>; active: string | null; changed: boolean; original: { at: number; state: Snapshot | null } | null }>();
+const storeFor = (d: Device) => {
+  const key = `${d.vendor_id}:${d.product_id}`;
+  if (!profileStore.has(key)) profileStore.set(key, { saved: new Map(), active: null, changed: false, original: null });
+  return profileStore.get(key)!;
+};
+const snap = (d: Device): Snapshot | null => (d.product_id === 0x1220 ? structuredClone(rs7) : null);
+
+function mockProfileList(d: Device): ProfileList {
+  const s = storeFor(d);
+  return {
+    profiles: [
+      ...(s.original ? [{ name: "Original", saved_at: s.original.at, original: true }] : []),
+      ...[...s.saved.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, p]) => ({ name, saved_at: p.at, original: false })),
+    ],
+    active: s.active,
+    changed: s.changed,
+  };
+}
+
+/** Before the first change, like the service: keep how it was as "Original". */
+function noteChange(d: Device) {
+  const s = storeFor(d);
+  if (!s.original) s.original = { at: Math.floor(Date.now() / 1000), state: snap(d) };
+  if (s.active) s.changed = true;
+}
+
+export function mockProfiles(d: Device, method: string, name = "", to = ""): ProfileList | Profile | { controls: DeviceControls; profiles: ProfileList } {
+  const s = storeFor(d);
+  const clean = name.trim();
+  const get = (n: string) => (n === "Original" ? s.original : s.saved.get(n));
+  switch (method) {
+    case "save":
+      if (!clean || clean.toLowerCase() === "original" || clean.length > 40) throw "That name can't be used.";
+      s.saved.set(clean, { at: Math.floor(Date.now() / 1000), state: snap(d) });
+      s.active = clean;
+      s.changed = false;
+      return mockProfileList(d);
+    case "rename": {
+      const p = s.saved.get(name);
+      const next = to.trim();
+      if (!p) throw "That profile doesn't exist.";
+      if (!next || next.toLowerCase() === "original") throw "That name can't be used.";
+      if (next !== name && s.saved.has(next)) throw "Another profile already has that name.";
+      s.saved.delete(name);
+      s.saved.set(next, p);
+      if (s.active === name) s.active = next;
+      return mockProfileList(d);
+    }
+    case "delete":
+      if (!s.saved.delete(name)) throw "That profile doesn't exist.";
+      if (s.active === name) s.active = null;
+      return mockProfileList(d);
+    case "apply": {
+      const p = get(name);
+      if (!p) throw "That profile doesn't exist.";
+      if (p.state) Object.assign(rs7, structuredClone(p.state));
+      s.active = name;
+      s.changed = false;
+      const controls = mockControls(d, null);
+      if (!controls) throw "AnyGear can't change settings on this device yet.";
+      return { controls, profiles: mockProfileList(d) };
+    }
+    case "export": {
+      const p = get(name);
+      if (!p) throw "That profile doesn't exist.";
+      const values: CapabilityValue[] = (p.state?.layers ?? []).map((layer, i) => ({
+        kind: "key_map",
+        value: { layer: i, keys: rs7Layout.map((k) => ({ row: k.row, col: k.col, code: layer[k.row][k.col] })) },
+      }));
+      return { format: 1, name, device: `${d.vendor_id.toString(16).padStart(4, "0")}:${d.product_id.toString(16).padStart(4, "0")}`, saved_at: p.at, values };
+    }
+    default:
+      return mockProfileList(d);
+  }
 }
 
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
@@ -245,6 +369,7 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "onboard_memory") superlight.onboard = value.value;
     return { ...superlightControls(), asleep: true, pending: [...sleepingQueue] };
   }
+  noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
   if (d.product_id === 0xc24f) {
     if (value.kind === "wheel_range") wheel.degrees = value.value;

@@ -86,6 +86,40 @@ export interface DksKey extends KeyPos {
 
 export type Rgb = [number, number, number];
 
+/** What one key does on a layer (a QMK keycode, see keycodes.ts). */
+export interface KeyCode extends KeyPos {
+  code: number;
+}
+
+export interface KeyLayer {
+  name: string;
+  keys: KeyCode[];
+}
+
+/** Mirrors `anygear_core::profiles::ProfileInfo`. */
+export interface ProfileInfo {
+  name: string;
+  /** Seconds since 1970. */
+  saved_at: number;
+  /** How the device was before AnyGear first changed it. */
+  original: boolean;
+}
+
+export interface ProfileList {
+  profiles: ProfileInfo[];
+  active: string | null;
+  /** Changed since the active profile was saved or applied. */
+  changed: boolean;
+}
+
+export interface Profile {
+  format: number;
+  name: string;
+  device: string;
+  saved_at: number;
+  values: CapabilityValue[];
+}
+
 /** One lighting effect and which settings it uses. */
 export interface LightEffect {
   id: number;
@@ -153,7 +187,8 @@ export type CapabilityState =
   | { kind: "lighting"; zones: LightZone[] }
   | { kind: "key_colors"; keys: KeyColor[] }
   | ({ kind: "keyboard_options" } & KeyboardOptions)
-  | { kind: "live_input"; pedals: string[] };
+  | { kind: "live_input"; pedals: string[] }
+  | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[] };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -172,7 +207,8 @@ export type CapabilityValue =
   | { kind: "plain_key"; value: { key: KeyPos; code: number } }
   | { kind: "lighting"; value: { zone: string; effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean } }
   | { kind: "key_colors"; value: KeyColor[] }
-  | { kind: "keyboard_options"; value: KeyboardOptions };
+  | { kind: "keyboard_options"; value: KeyboardOptions }
+  | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } };
 
 export interface DeviceControls {
   name: string;

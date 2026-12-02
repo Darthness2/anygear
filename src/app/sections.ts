@@ -1,10 +1,10 @@
 /**
- * A device's page is split into sections, each a tab: a keyboard has Key travel, Lighting,
- * Advanced keys and Settings; a mouse Sensitivity and Settings; a wheel Steering. Which ones a
+ * A device's page is split into sections, each a tab: a keyboard has Key travel, Keymap,
+ * Lighting, Advanced keys and Settings; a mouse Sensitivity and Settings; a wheel Steering. Which ones a
  * device gets follows from the capabilities it reports. Pure, so it can be tested.
  */
 
-export type SectionId = "keys" | "lighting" | "advanced" | "sensitivity" | "steering" | "pedals" | "settings";
+export type SectionId = "keys" | "keymap" | "lighting" | "advanced" | "sensitivity" | "steering" | "pedals" | "settings";
 
 export interface Section {
   id: SectionId;
@@ -13,6 +13,7 @@ export interface Section {
 
 const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "keys", title: "Key travel", kinds: ["actuation", "rapid_trigger", "dead_zone"] },
+  { id: "keymap", title: "Keymap", kinds: ["key_map"] },
   { id: "lighting", title: "Lighting", kinds: ["lighting", "key_colors"] },
   { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
   { id: "sensitivity", title: "Sensitivity", kinds: ["dpi"] },

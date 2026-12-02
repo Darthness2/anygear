@@ -342,3 +342,94 @@ async fn audio_list_and_set() {
         .unwrap_err();
     assert!(matches!(gone, ClientError::Rpc { code, .. } if code == DEVICE_ERROR));
 }
+
+#[tokio::test]
+async fn profiles_save_apply_export_and_import() {
+    let mouse = superlight_controls(ControlsState::Ready {
+        capabilities: vec![CapabilityState::Dpi {
+            value: 800,
+            choices: vec![400, 800, 1600],
+            changeable: true,
+        }],
+    });
+    let controls = MockControls {
+        controls: Some(mouse.clone()),
+        set_result: Ok(mouse),
+    };
+    let endpoint = start_with("profiles", two_products(), controls).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    let receiver = json!({"vendor_id": 0x046d, "product_id": 0xc547});
+    let with = |extra: Value| {
+        let mut v = receiver.clone();
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+
+    let list: Value = client
+        .call("profiles.save", with(json!({"name": " Work "})))
+        .await
+        .unwrap();
+    assert_eq!(list["profiles"][0]["name"], "Work");
+    assert_eq!(list["active"], "Work");
+    assert_eq!(list["changed"], false);
+
+    let exported: Value = client
+        .call("profiles.export", with(json!({"name": "Work"})))
+        .await
+        .unwrap();
+    assert_eq!(exported["device"], "046d:c547");
+    assert_eq!(exported["values"], json!([{"kind": "dpi", "value": 800}]));
+
+    // A profile for another device is refused.
+    let mut wheel = exported.clone();
+    wheel["device"] = json!("046d:c24f");
+    let err = client
+        .call::<Value>("profiles.import", with(json!({"profile": wheel})))
+        .await
+        .unwrap_err();
+    match err {
+        ClientError::Rpc { code, message } => {
+            assert_eq!(code, DEVICE_ERROR);
+            assert!(message.contains("different device"), "{message}");
+        }
+        other => panic!("expected a device error, got {other:?}"),
+    }
+
+    // The same profile again gets a free name and doesn't become active.
+    let list: Value = client
+        .call("profiles.import", with(json!({"profile": exported})))
+        .await
+        .unwrap();
+    assert_eq!(list["profiles"][1]["name"], "Work (2)");
+    assert_eq!(list["active"], "Work");
+
+    // Already matching: applying changes nothing and keeps it active.
+    let applied: Value = client
+        .call("profiles.apply", with(json!({"name": "Work (2)"})))
+        .await
+        .unwrap();
+    assert_eq!(applied["profiles"]["active"], "Work (2)");
+    assert_eq!(applied["controls"]["name"], "Logitech G Pro X Superlight");
+
+    // Any other change marks the active profile as changed.
+    let _: Value = client
+        .call(
+            METHOD_DEVICE_SET,
+            with(json!({"value": {"kind": "dpi", "value": 1600}})),
+        )
+        .await
+        .unwrap();
+    let list: Value = client
+        .call("profiles.list", receiver.clone())
+        .await
+        .unwrap();
+    assert_eq!(list["changed"], true);
+
+    let list: Value = client
+        .call("profiles.delete", with(json!({"name": "Work"})))
+        .await
+        .unwrap();
+    assert_eq!(list["profiles"].as_array().unwrap().len(), 1);
+}

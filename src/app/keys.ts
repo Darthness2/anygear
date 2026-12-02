@@ -154,6 +154,19 @@ export function layoutKeys(keys: KeyAt[]): { keys: PlacedKey[]; width: number; r
 
 export const posKey = (p: { row: number; col: number }) => `${p.row}:${p.col}`;
 
+/**
+ * Keys as they are built (the factory layout), for drawing and naming physical keys: a remapped
+ * Space bar is still drawn wide and called Space. Without a layout the keys are returned as they are.
+ */
+export function physicalKeys<T extends KeyAt>(keys: T[], layout: KeyAt[] | undefined): T[] {
+  if (!layout || layout.length === 0) return keys;
+  const built = new Map(layout.map((k) => [posKey(k), k.code]));
+  return keys.map((k) => {
+    const code = built.get(posKey(k));
+    return code === undefined || code === k.code ? k : { ...k, code };
+  });
+}
+
 /** Micrometres as millimetres: two decimals, or three when that's what was set. */
 export function mm(um: number): string {
   return um % 10 === 0 ? (um / 1000).toFixed(2) : (um / 1000).toFixed(3);

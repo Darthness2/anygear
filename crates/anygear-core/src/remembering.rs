@@ -100,7 +100,8 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         | CapabilityValue::PlainKey { .. }
         | CapabilityValue::Lighting { .. }
         | CapabilityValue::KeyColors(_)
-        | CapabilityValue::KeyboardOptions(_) => {
+        | CapabilityValue::KeyboardOptions(_)
+        | CapabilityValue::KeyMap { .. } => {
             // Wired wheels and keyboards never sleep; there is nothing to remember these against.
             return Err(refused());
         }
@@ -133,6 +134,42 @@ impl<C: Controls> Remembering<C> {
 }
 
 impl<C: Controls> Controls for Remembering<C> {
+    fn check(&self, device: &PhysicalDevice, values: &[CapabilityValue]) -> Result<(), String> {
+        self.inner.check(device, values)
+    }
+
+    fn set_many(
+        &self,
+        device: &PhysicalDevice,
+        values: Vec<CapabilityValue>,
+    ) -> Result<DeviceControls, String> {
+        let k = key(device);
+        let behind_receiver = self
+            .last
+            .lock()
+            .unwrap()
+            .get(&k)
+            .is_some_and(|c| c.through_receiver);
+        if behind_receiver {
+            // One at a time, so changes made while it sleeps are queued like any other.
+            let mut last = None;
+            for value in values {
+                last = Some(self.set(device, value)?);
+            }
+            return match last {
+                Some(c) => Ok(c),
+                None => self
+                    .controls(device)?
+                    .ok_or_else(|| "AnyGear can't change settings on this device yet.".into()),
+            };
+        }
+        let updated = self.inner.set_many(device, values)?;
+        if matches!(updated.state, ControlsState::Ready { .. }) {
+            self.last.lock().unwrap().insert(k, updated.clone());
+        }
+        Ok(updated)
+    }
+
     fn inputs(
         &self,
         device: &PhysicalDevice,

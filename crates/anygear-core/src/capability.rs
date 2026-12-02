@@ -93,6 +93,27 @@ pub enum CapabilityState {
     LiveInput {
         pedals: Vec<String>,
     },
+    /// What every key does on each layer. Codes follow QMK's numbering (see `keycodes`).
+    KeyMap {
+        layers: Vec<KeyLayer>,
+        /// What each key is on the factory first layer: how to draw it, whatever it does now.
+        layout: Vec<KeyCode>,
+    },
+}
+
+/// One layer of a keymap, named by the device's definition ("Windows", "Windows Fn", ...).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyLayer {
+    pub name: String,
+    pub keys: Vec<KeyCode>,
+}
+
+/// What one key does on a layer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeyCode {
+    pub row: u8,
+    pub col: u8,
+    pub code: u16,
 }
 
 /// A controller's state right now.
@@ -319,6 +340,12 @@ pub enum CapabilityValue {
     /// Sets these keys' own colours.
     KeyColors(Vec<KeyColor>),
     KeyboardOptions(KeyboardOptions),
+    /// Sets what these keys do on one layer. A mod-tap, toggle or DKS key changed on the first
+    /// layer becomes a plain key and its entry is emptied.
+    KeyMap {
+        layer: u8,
+        keys: Vec<KeyCode>,
+    },
 }
 
 /// What the app shows in a device's Settings panel.

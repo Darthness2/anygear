@@ -19,8 +19,9 @@ use std::io;
 use std::time::{Duration, Instant};
 
 use crate::capability::{
-    CapabilityState, CapabilityValue, DksAction, DksKey, KeyColor, KeyDepth, KeyPair, KeyPos,
-    KeyRapid, KeyboardOptions, LightEffect, LightZone, PairMode, TapHoldKey, TapHoldKind,
+    CapabilityState, CapabilityValue, DksAction, DksKey, KeyCode, KeyColor, KeyDepth, KeyLayer,
+    KeyPair, KeyPos, KeyRapid, KeyboardOptions, LightEffect, LightZone, PairMode, TapHoldKey,
+    TapHoldKind,
 };
 use crate::transport::Transport;
 
@@ -180,6 +181,11 @@ pub struct RawLight {
 #[derive(Debug, Clone, Default)]
 pub struct Features {
     pub pair_slots: u8,
+    /// The keymap's layer names; empty when the keymap isn't shown.
+    pub layers: Vec<String>,
+    /// The factory first layer, row by row (0 = no key there), from the definition. Without
+    /// one, a position is a key when the first layer gives it a code.
+    pub layout: Vec<u16>,
     pub zones: Vec<Zone>,
     pub key_colors: bool,
     pub options: bool,
@@ -323,13 +329,14 @@ impl<T: Transport> Atk<T> {
         })
     }
 
-    /// What each matrix position types on the base layer, row by row (0 = no key there).
-    pub fn keymap(&self, m: Matrix) -> Result<Vec<u16>, AtkError> {
+    /// What each matrix position does on a layer, row by row (0 = nothing).
+    pub fn keymap(&self, m: Matrix, layer: u8) -> Result<Vec<u16>, AtkError> {
         let total = usize::from(m.rows) * usize::from(m.cols) * 2;
+        let start = total * usize::from(layer);
         let mut bytes = Vec::with_capacity(total);
         while bytes.len() < total {
-            let offset = bytes.len();
-            let len = KEYMAP_CHUNK.min(total - offset);
+            let offset = start + bytes.len();
+            let len = KEYMAP_CHUNK.min(total - bytes.len());
             let r = self.exchange(&[KEYMAP, (offset >> 8) as u8, offset as u8, len as u8])?;
             bytes.extend_from_slice(&r[4..4 + len]);
         }
@@ -447,15 +454,15 @@ pub struct RawDks {
 }
 
 impl<T: Transport> Atk<T> {
-    /// A key's keycode on the base layer.
-    pub fn keycode(&self, k: KeyPos) -> Result<u16, AtkError> {
-        let r = self.exchange(&[KEY_GET, 0, k.row, k.col])?;
+    /// A key's keycode on a layer.
+    pub fn keycode(&self, layer: u8, k: KeyPos) -> Result<u16, AtkError> {
+        let r = self.exchange(&[KEY_GET, layer, k.row, k.col])?;
         Ok(be(&r, 4))
     }
 
-    pub fn set_keycode(&self, k: KeyPos, code: u16) -> Result<(), AtkError> {
+    pub fn set_keycode(&self, layer: u8, k: KeyPos, code: u16) -> Result<(), AtkError> {
         let [hi, lo] = code.to_be_bytes();
-        self.exchange(&[KEY_SET, 0, k.row, k.col, hi, lo])?;
+        self.exchange(&[KEY_SET, layer, k.row, k.col, hi, lo])?;
         Ok(())
     }
 
@@ -761,16 +768,23 @@ pub fn read_all<T: Transport>(
 ) -> Result<Vec<CapabilityState>, AtkError> {
     let pair_slots = features.pair_slots;
     let limits = atk.travel_limits()?;
-    let keymap = atk.keymap(m)?;
+    let keymap = atk.keymap(m, 0)?;
+    let base = if features.layout.len() == keymap.len() {
+        &features.layout
+    } else {
+        &keymap
+    };
+    let index = |k: KeyPos| usize::from(k.row) * usize::from(m.cols) + usize::from(k.col);
+    let is_key = |k: KeyPos| base[index(k)] != 0;
     let mut depths = Vec::new();
     let mut rapids = Vec::new();
     for row in 0..m.rows {
         for col in 0..m.cols {
             let code = keymap[usize::from(row) * usize::from(m.cols) + usize::from(col)];
-            if code == 0 {
+            let k = KeyPos { row, col };
+            if !is_key(k) {
                 continue;
             }
-            let k = KeyPos { row, col };
             depths.push(KeyDepth {
                 row,
                 col,
@@ -879,15 +893,46 @@ pub fn read_all<T: Transport>(
         let colors = atk.key_colors(m)?;
         let keys = positions(m)
             .zip(colors)
-            .zip(&keymap)
-            .filter(|(_, code)| **code != 0)
-            .map(|((k, color), _)| KeyColor {
+            .filter(|(k, _)| is_key(*k))
+            .map(|(k, color)| KeyColor {
                 row: k.row,
                 col: k.col,
                 color,
             })
             .collect();
         caps.push(CapabilityState::KeyColors { keys });
+    }
+    if !features.layers.is_empty() {
+        let mut layers = Vec::new();
+        for (i, name) in features.layers.iter().enumerate() {
+            let codes = if i == 0 {
+                keymap.clone()
+            } else {
+                atk.keymap(m, i as u8)?
+            };
+            let keys = positions(m)
+                .zip(codes)
+                .filter(|(k, _)| is_key(*k))
+                .map(|(k, code)| KeyCode {
+                    row: k.row,
+                    col: k.col,
+                    code,
+                })
+                .collect();
+            layers.push(KeyLayer {
+                name: name.clone(),
+                keys,
+            });
+        }
+        let layout = positions(m)
+            .filter(|k| is_key(*k))
+            .map(|k| KeyCode {
+                row: k.row,
+                col: k.col,
+                code: base[index(k)],
+            })
+            .collect();
+        caps.push(CapabilityState::KeyMap { layers, layout });
     }
     if features.options {
         caps.push(CapabilityState::KeyboardOptions(atk.options()?.0));
@@ -926,17 +971,46 @@ fn slot_for<T: Transport>(
     range: std::ops::Range<u8>,
     what: &'static str,
 ) -> Result<u8, AtkError> {
-    if let Some(s) = slot_of(atk.keycode(key)?).filter(|s| range.contains(s)) {
+    if let Some(s) = slot_of(atk.keycode(0, key)?).filter(|s| range.contains(s)) {
         return Ok(s);
     }
-    free_slot(&atk.keymap(m)?, slot_of, range).ok_or(AtkError::Full(what))
+    free_slot(&atk.keymap(m, 0)?, slot_of, range).ok_or(AtkError::Full(what))
 }
 
-/// Sets a key's keycode and reads it back.
+/// Sets a key's keycode on the first layer and reads it back.
 fn bind<T: Transport>(atk: &Atk<T>, key: KeyPos, code: u16) -> Result<(), AtkError> {
-    atk.set_keycode(key, code)?;
-    if atk.keycode(key)? != code {
+    bind_on(atk, 0, key, code)
+}
+
+fn bind_on<T: Transport>(atk: &Atk<T>, layer: u8, key: KeyPos, code: u16) -> Result<(), AtkError> {
+    atk.set_keycode(layer, key, code)?;
+    if atk.keycode(layer, key)? != code {
         return Err(AtkError::NotKept);
+    }
+    Ok(())
+}
+
+/// Empties the mod-tap, toggle or DKS entries these old first-layer codes pointed at, unless a
+/// key still points at them.
+fn release_entries<T: Transport>(atk: &Atk<T>, m: Matrix, old: &[u16]) -> Result<(), AtkError> {
+    let special: Vec<u16> = old
+        .iter()
+        .copied()
+        .filter(|c| td_slot(*c).is_some() || dks_slot(*c).is_some())
+        .collect();
+    if special.is_empty() {
+        return Ok(());
+    }
+    let keymap = atk.keymap(m, 0)?;
+    for code in special {
+        if keymap.contains(&code) {
+            continue;
+        }
+        if let Some(slot) = td_slot(code) {
+            atk.set_tap_dance(slot, 0, 0, EMPTY_TERM)?;
+        } else if let Some(slot) = dks_slot(code) {
+            atk.set_dks(slot, &RawDks::default())?;
+        }
     }
     Ok(())
 }
@@ -973,10 +1047,10 @@ pub fn apply<T: Transport>(
             bind(atk, *key, TD_BASE + u16::from(slot))?;
         }
         CapabilityValue::Dks { key, actions } => {
-            let reused = dks_slot(atk.keycode(*key)?);
+            let reused = dks_slot(atk.keycode(0, *key)?);
             let slot = match reused {
                 Some(s) => s,
-                None => free_slot(&atk.keymap(m)?, dks_slot, 0..DKS_SLOTS)
+                None => free_slot(&atk.keymap(m, 0)?, dks_slot, 0..DKS_SLOTS)
                     .ok_or(AtkError::Full("DKS"))?,
             };
             // Travel points: an entry being edited keeps its own; a new one uses the keyboard's
@@ -1082,20 +1156,39 @@ pub fn apply<T: Transport>(
         }
         CapabilityValue::PollingRate(hz) => atk.set_polling_rate(*hz)?,
         CapabilityValue::PlainKey { key, code } => {
-            let current = atk.keycode(*key)?;
+            let current = atk.keycode(0, *key)?;
             if td_slot(current).is_none() && dks_slot(current).is_none() {
                 return Err(AtkError::NotSpecial);
             }
             bind(atk, *key, *code)?;
             // Empty the entry it used, unless another key still points at it.
-            if atk.keymap(m)?.contains(&current) {
-                return Ok(());
+            release_entries(atk, m, &[current])?;
+        }
+        CapabilityValue::KeyMap { layer, keys } => {
+            // The definition has checked every code; mod-tap, toggle and DKS codes are never
+            // set this way.
+            if keys
+                .iter()
+                .any(|k| td_slot(k.code).is_some() || dks_slot(k.code).is_some())
+            {
+                return Err(AtkError::Invalid);
             }
-            if let Some(slot) = td_slot(current) {
-                atk.set_tap_dance(slot, 0, 0, EMPTY_TERM)?;
-            } else if let Some(slot) = dks_slot(current) {
-                atk.set_dks(slot, &RawDks::default())?;
+            let mut old = Vec::new();
+            for k in keys {
+                let pos = KeyPos {
+                    row: k.row,
+                    col: k.col,
+                };
+                let current = atk.keycode(*layer, pos)?;
+                if current == k.code {
+                    continue;
+                }
+                bind_on(atk, *layer, pos, k.code)?;
+                if *layer == 0 {
+                    old.push(current);
+                }
             }
+            release_entries(atk, m, &old)?;
         }
         CapabilityValue::Actuation { keys, depth } => {
             for &k in keys {
@@ -1265,6 +1358,124 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_later_layer_from_its_own_offset() {
+        // Layer 1 of a 1x2 matrix starts 4 bytes in.
+        let m = Matrix { rows: 1, cols: 2 };
+        let a = atk(vec![(
+            req(&[0x12, 0, 4, 4]),
+            vec![rep(&[0x12, 0, 4, 4, 0x00, 0xb3, 0x00, 0x01])],
+        )]);
+        assert_eq!(a.keymap(m, 1).unwrap(), vec![0xb3, 0x01]);
+    }
+
+    #[test]
+    fn remaps_a_key_on_a_fn_layer_and_reads_it_back() {
+        let m = Matrix { rows: 1, cols: 2 };
+        let a = atk(vec![
+            (
+                req(&[0x04, 1, 0, 1]),
+                vec![rep(&[0x04, 1, 0, 1, 0x00, 0x01])],
+            ),
+            (
+                req(&[0x05, 1, 0, 1, 0x00, 0xa8]),
+                vec![rep(&[0x05, 1, 0, 1, 0x00, 0xa8])],
+            ),
+            (
+                req(&[0x04, 1, 0, 1]),
+                vec![rep(&[0x04, 1, 0, 1, 0x00, 0xa8])],
+            ),
+            // Already as asked: not written.
+            (
+                req(&[0x04, 1, 0, 0]),
+                vec![rep(&[0x04, 1, 0, 0, 0x7e, 0x40])],
+            ),
+        ]);
+        apply(
+            &a,
+            m,
+            &CapabilityValue::KeyMap {
+                layer: 1,
+                keys: vec![
+                    KeyCode {
+                        row: 0,
+                        col: 1,
+                        code: 0xa8,
+                    },
+                    KeyCode {
+                        row: 0,
+                        col: 0,
+                        code: 0x7e40,
+                    },
+                ],
+            },
+        )
+        .unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn remapping_a_mod_tap_key_empties_its_entry() {
+        let m = Matrix { rows: 1, cols: 2 };
+        let a = atk(vec![
+            (
+                req(&[0x04, 0, 0, 1]),
+                vec![rep(&[0x04, 0, 0, 1, 0x57, 0x02])],
+            ),
+            (
+                req(&[0x05, 0, 0, 1, 0x00, 0x04]),
+                vec![rep(&[0x05, 0, 0, 1, 0x00, 0x04])],
+            ),
+            (
+                req(&[0x04, 0, 0, 1]),
+                vec![rep(&[0x04, 0, 0, 1, 0x00, 0x04])],
+            ),
+            (
+                req(&[0x12, 0, 0, 4]),
+                vec![rep(&[0x12, 0, 0, 4, 0x00, 0x29, 0x00, 0x04])],
+            ),
+            (
+                req(&[0xfe, 0x0d, 0x02, 2, 0, 0, 0, 0, 0x00, 0xc8]),
+                vec![rep(&[0xfe, 0x0d, 0x02, 2])],
+            ),
+        ]);
+        apply(
+            &a,
+            m,
+            &CapabilityValue::KeyMap {
+                layer: 0,
+                keys: vec![KeyCode {
+                    row: 0,
+                    col: 1,
+                    code: 0x04,
+                }],
+            },
+        )
+        .unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn never_points_a_key_at_an_entry_through_the_keymap() {
+        let a = atk(vec![]);
+        for code in [TD_BASE + 3, DKS_BASE] {
+            let result = apply(
+                &a,
+                M,
+                &CapabilityValue::KeyMap {
+                    layer: 0,
+                    keys: vec![KeyCode {
+                        row: 0,
+                        col: 0,
+                        code,
+                    }],
+                },
+            );
+            assert!(matches!(result, Err(AtkError::Invalid)));
+        }
+        assert!(a.t.writes.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn reads_the_keymap_in_chunks() {
         let m = Matrix { rows: 1, cols: 16 };
         let mut first = vec![0x12, 0, 0, 28];
@@ -1277,7 +1488,7 @@ mod tests {
             (req(&[0x12, 0, 0, 28]), vec![rep(&first)]),
             (req(&[0x12, 0, 28, 4]), vec![rep(&second)]),
         ]);
-        let map = a.keymap(m).unwrap();
+        let map = a.keymap(m, 0).unwrap();
         assert_eq!(map.len(), 16);
         assert_eq!(map[0], 4);
         assert_eq!(map[14], 0);

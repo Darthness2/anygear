@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deviceControls, deviceSet, errorText } from "./backend.ts";
+import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
 import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
 import { KeyboardSettingsPanel } from "./keyboardSettings.tsx";
+import { KeymapCard, originalFrom, type Original } from "./keymap.tsx";
+import { physicalKeys } from "./keys.ts";
 import { LightingPanel } from "./lighting.tsx";
+import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
-import { deviceName, formatId, hex4, type CapabilityState, type Device, type DeviceControls } from "./types.ts";
+import { deviceName, formatId, hex4, type CapabilityState, type Device, type DeviceControls, type ProfileList } from "./types.ts";
 
 /** Settings change slowly; refresh on this interval (also catches a mouse waking up). */
 const REFRESH_MS = 5000;
@@ -48,6 +51,23 @@ export function DevicePage({
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastId = useRef(0);
+  const [profileList, setProfileList] = useState<ProfileList | null>(null);
+  const [original, setOriginal] = useState<Original | null>(null);
+
+  // Profiles, and how the keymap was before AnyGear changed it (for "changed" marks and Reset).
+  const loadProfiles = useCallback(async () => {
+    try {
+      const list = await profiles(device, "list");
+      setProfileList(list);
+      if (list.profiles.some((p) => p.original)) {
+        const first = await readProfile(device, "Original");
+        setOriginal(originalFrom(first.values));
+      } else setOriginal(null);
+    } catch {
+      // Profiles are an extra: the page works without them.
+      setProfileList(null);
+    }
+  }, [device]);
 
   const refresh = useCallback(async () => {
     try {
@@ -67,6 +87,11 @@ export function DevicePage({
     return () => window.clearInterval(timer);
   }, [refresh]);
 
+  const configurable = load.state === "ready" && load.controls !== null;
+  useEffect(() => {
+    if (configurable) void loadProfiles();
+  }, [configurable, loadProfiles]);
+
   const show = (t: Omit<ToastMessage, "id">) => setToast({ ...t, id: ++toastId.current });
   const closeToast = useCallback(() => setToast(null), []);
 
@@ -83,6 +108,52 @@ export function DevicePage({
       show({ tone: "fail", text: errorText(error) });
     } finally {
       setBusy(false);
+      void loadProfiles();
+    }
+  };
+
+  const onProfile = async (a: ProfileAction): Promise<boolean> => {
+    setBusy(true);
+    try {
+      switch (a.kind) {
+        case "apply": {
+          const done = await applyProfile(device, a.name);
+          setLoad({ state: "ready", controls: done.controls });
+          onControls(done.controls);
+          setProfileList(done.profiles);
+          show({ tone: "ok", text: `${a.name} is applied` });
+          break;
+        }
+        case "save":
+          setProfileList(await profiles(device, "save", a.name));
+          show({ tone: "ok", text: `Saved as ${a.name.trim()}` });
+          break;
+        case "rename":
+          setProfileList(await profiles(device, "rename", a.name, a.to));
+          show({ tone: "ok", text: `Renamed to ${a.to.trim()}` });
+          break;
+        case "delete":
+          setProfileList(await profiles(device, "delete", a.name));
+          show({ tone: "ok", text: `${a.name} is deleted` });
+          break;
+        case "export":
+          if (await exportProfile(device, a.name)) show({ tone: "ok", text: `${a.name} is saved to a file` });
+          break;
+        case "import": {
+          const list = await importProfile(device);
+          if (!list) return false;
+          setProfileList(list);
+          show({ tone: "ok", text: "Profile imported. Pick it in the list to apply it." });
+          break;
+        }
+      }
+      return true;
+    } catch (error) {
+      show({ tone: "fail", text: errorText(error) });
+      return false;
+    } finally {
+      setBusy(false);
+      if (a.kind === "apply") void loadProfiles();
     }
   };
 
@@ -100,6 +171,9 @@ export function DevicePage({
   const polling = caps.find((c): c is Extract<CapabilityState, { kind: "polling_rate" }> => c.kind === "polling_rate");
   const liveInput = caps.find((c): c is Extract<CapabilityState, { kind: "live_input" }> => c.kind === "live_input");
   const range = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_range" }> => c.kind === "wheel_range");
+  const keyMap = caps.find((c): c is Extract<CapabilityState, { kind: "key_map" }> => c.kind === "key_map");
+  // Drawn and named as built, so a remapped key keeps its place and its name on the other tabs.
+  const builtKeys = actuation ? physicalKeys(actuation.keys, keyMap?.layout) : [];
 
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
@@ -171,6 +245,10 @@ export function DevicePage({
               Experimental
             </span>
           )}
+          {/* Last, so its menu opens leftward inside the page. */}
+          {profileList && controls && controls.state.status === "ready" && (
+            <ProfileMenu list={profileList} busy={busy} onAction={onProfile} />
+          )}
         </div>
       </header>
 
@@ -237,8 +315,9 @@ export function DevicePage({
           data-switched={switched || undefined}
           role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
           {section === "lighting" && lighting && (
-            <LightingPanel lighting={lighting} keyColors={keyColors} keys={actuation?.keys ?? []} bindings={bindings} busy={busy} apply={apply} />
+            <LightingPanel lighting={lighting} keyColors={keyColors} keys={builtKeys} bindings={bindings} busy={busy} apply={apply} />
           )}
+          {section === "keymap" && keyMap && <KeymapCard keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
           {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
           {section === "settings" && (options || (polling && controls?.kind === "keyboard")) && (
@@ -260,12 +339,12 @@ export function DevicePage({
                 case "wheel_centering":
                   return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "actuation":
-                  return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
+                  return <KeyTravelCard key={cap.kind} actuation={{ ...cap, keys: builtKeys }} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
                 case "dead_zone":
                   return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "key_pairs":
                   return actuation ? (
-                    <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} bindings={bindings} busy={busy} apply={apply} />
+                    <KeyPairsCard key={cap.kind} cap={cap} keys={builtKeys} bindings={bindings} busy={busy} apply={apply} />
                   ) : null;
                 case "tap_hold":
                 case "dks":

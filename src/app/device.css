@@ -35,6 +35,19 @@
   }
 }
 
+/* A keyboard has five tabs: in a narrow window they shrink to their words before the bar
+   would ever need to scroll, and a scroll bar never shows under them. */
+.section-tabs {
+  scrollbar-width: none;
+}
+
+@media (max-width: 1000px) {
+  .section-tabs button {
+    min-width: 0;
+    padding: 0 var(--space-3);
+  }
+}
+
 /* ---------- Shared: flat editors inside a card ---------- */
 
 /* Editors sit straight on the card: no panel border or fill, separated by space and a heading. */
@@ -274,4 +287,375 @@
 /* Fields read better at a measured width than stretched across a wide card. */
 .ka-editor {
   max-width: 40rem;
+}
+
+/* ---------- Keymap ---------- */
+
+/* The side column holds the key picker, a little wider than the travel editor. */
+@container section (min-width: 1000px) {
+  .km {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+}
+
+/* Keys show what they do, so there is no travel fill. */
+.km-key {
+  background: var(--bg);
+}
+
+/* Empty on this layer: it does what it does on the first one, shown faint and dashed. */
+.km-key[data-through] {
+  border-style: dashed;
+  color: var(--fg-faint);
+}
+
+.km-key[data-off] .kb-label {
+  color: var(--fg-faint);
+}
+
+/* Changed from how it came: a small dot in the corner (the legend says what it means). */
+.km-key[data-changed]::after,
+.km-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--fg);
+}
+
+.km-key[data-changed]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.km-dot {
+  display: inline-block;
+  margin-right: var(--space-2);
+  vertical-align: 0.15em;
+}
+
+.km-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  animation: section-fade var(--dur-fast) linear both;
+}
+
+.km-now {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.km-now-value {
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: right;
+}
+
+.km-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.km-capture {
+  padding: var(--space-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.km-groups {
+  gap: var(--space-1);
+}
+
+.km-groups .chip {
+  height: 26px;
+  padding: 0 var(--space-2);
+}
+
+/* Choices are a quiet list, like lighting effects; only what the keys do now is filled. */
+.km-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 2px var(--space-1);
+}
+
+.km-choices[data-dense] {
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  gap: var(--space-1);
+}
+
+.km-choices[data-dense] .km-choice {
+  padding: 0 var(--space-1);
+  border-color: var(--line);
+  text-align: center;
+}
+
+.km-choice {
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.km-choice:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.km-choice[aria-checked="true"],
+.km-choice[aria-checked="true"]:hover:not(:disabled) {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.km-choice:disabled {
+  cursor: not-allowed;
+}
+
+.km-shortcut {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.km-shortcut-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.km-shortcut-row .select {
+  flex: 1;
+}
+
+/* ---------- Profiles (device header) ---------- */
+
+/* The header's entrance makes it its own layer; lift that layer so the menu opens over the tabs.
+   In a narrow window its controls move to a row of their own instead of squeezing the name. */
+.device-head {
+  position: relative;
+  z-index: 2;
+  flex-wrap: wrap;
+  row-gap: var(--space-3);
+}
+
+.device-head .head-text {
+  flex: 1 1 14rem;
+}
+
+.device-head .head-side {
+  margin-left: auto;
+}
+
+.pm {
+  position: relative;
+}
+
+.pm-button {
+  max-width: 16rem;
+}
+
+.pm-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-edited {
+  color: var(--fg-faint);
+  font-weight: 400;
+}
+
+/* The one floating surface on the page, so the one with a shadow. */
+.pm-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 22rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  padding: var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  animation: pm-in var(--dur-fast) var(--ease) both;
+}
+
+@keyframes pm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-panel {
+    animation: none;
+  }
+}
+
+.pm-head h2 {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.pm-head p,
+.pm-empty {
+  margin-top: 2px;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.pm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 16rem;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.pm-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+}
+
+.pm-row:hover {
+  background: var(--bg-hover);
+}
+
+.pm-apply {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 34px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-apply:disabled {
+  cursor: not-allowed;
+}
+
+.pm-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+}
+
+.pm-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-row[data-active] .pm-name {
+  font-weight: 600;
+}
+
+.pm-note {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.pm-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-right: var(--space-1);
+}
+
+.pm-rename,
+.pm-confirm {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.pm-rename .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-confirm span {
+  flex-basis: 100%;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.pm-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.pm-save-label {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.pm-save-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.pm-save-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pm-update,
+.pm-import {
+  align-self: flex-start;
+}
+
+.pm-import {
+  margin-top: calc(-1 * var(--space-2));
 }

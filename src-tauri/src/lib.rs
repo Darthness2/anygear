@@ -134,6 +134,133 @@ async fn audio_formats(id: String) -> Result<Vec<AudioFormat>, String> {
         .map_err(message)
 }
 
+/// Lists, saves, applies, renames or deletes a device's profiles through the service.
+#[tauri::command]
+async fn profiles_call(
+    method: String,
+    vendor_id: u16,
+    product_id: u16,
+    name: Option<String>,
+    to: Option<String>,
+) -> Result<Value, String> {
+    // "export" here only reads a profile back (the app shows what the original was).
+    const METHODS: [&str; 6] = ["list", "save", "apply", "rename", "delete", "export"];
+    if !METHODS.contains(&method.as_str()) {
+        return Err("Unknown profile action.".into());
+    }
+    client()
+        .await?
+        .call(
+            &format!("profiles.{method}"),
+            json!({
+                "vendor_id": vendor_id,
+                "product_id": product_id,
+                "name": name.unwrap_or_default(),
+                "to": to.unwrap_or_default(),
+            }),
+        )
+        .await
+        .map_err(message)
+}
+
+/// A file name for a profile: letters, digits, spaces, dashes and brackets only.
+fn file_name(name: &str) -> String {
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_()".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    format!("{} (AnyGear).json", safe.trim())
+}
+
+/// Saves a profile to a file the person picks. False when they cancel.
+#[tauri::command]
+async fn profile_export(
+    app: tauri::AppHandle,
+    vendor_id: u16,
+    product_id: u16,
+    name: String,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let profile: Value = client()
+        .await?
+        .call(
+            "profiles.export",
+            json!({ "vendor_id": vendor_id, "product_id": product_id, "name": name }),
+        )
+        .await
+        .map_err(message)?;
+    let text = serde_json::to_string_pretty(&profile).map_err(|e| e.to_string())?;
+    let default = file_name(&name);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Export profile")
+            .set_file_name(&default)
+            .add_filter("AnyGear profile", &["json"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = path
+            .into_path()
+            .map_err(|e| format!("That location can't be used: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| format!("The profile couldn't be saved: {e}"))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Adds a profile from a file the person picks. `None` when they cancel; otherwise the device's
+/// profiles afterwards. The service checks every setting in it before adding it.
+#[tauri::command]
+async fn profile_import(
+    app: tauri::AppHandle,
+    vendor_id: u16,
+    product_id: u16,
+) -> Result<Option<Value>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Import profile")
+            .add_filter("AnyGear profile", &["json"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let path = path
+        .into_path()
+        .map_err(|e| format!("That file can't be opened: {e}"))?;
+    let size = std::fs::metadata(&path).map_err(|e| e.to_string())?.len();
+    if size > 2 * 1024 * 1024 {
+        return Err("That file is too large to be an AnyGear profile.".into());
+    }
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("That file can't be read: {e}"))?;
+    let profile: Value = serde_json::from_str(&text)
+        .map_err(|_| "That file isn't an AnyGear profile.".to_string())?;
+    client()
+        .await?
+        .call(
+            "profiles.import",
+            json!({ "vendor_id": vendor_id, "product_id": product_id, "profile": profile }),
+        )
+        .await
+        .map(Some)
+        .map_err(message)
+}
+
 /// Stops the background service before an update, so the installer can replace its program
 /// file, and keeps it stopped until the app restarts.
 #[tauri::command]
@@ -168,6 +295,7 @@ async fn tokio_sleep(d: std::time::Duration) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         // Remember the window's size and place. Whether it is visible is decided at start-up
@@ -206,6 +334,9 @@ pub fn run() {
             audio_formats,
             audio_levels,
             device_inputs,
+            profiles_call,
+            profile_export,
+            profile_import,
             tray::set_close_to_tray,
             tray::update_tray_outputs
         ])

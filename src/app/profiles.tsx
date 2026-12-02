@@ -1,0 +1,215 @@
+import { Check, ChevronDown, Download, Pencil, Trash2, Upload } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { ProfileInfo, ProfileList } from "./types.ts";
+
+/** What the menu asks the page to do; the page runs it, shows the result and refreshes. */
+export type ProfileAction =
+  | { kind: "apply"; name: string }
+  | { kind: "save"; name: string }
+  | { kind: "rename"; name: string; to: string }
+  | { kind: "delete"; name: string }
+  | { kind: "export"; name: string }
+  | { kind: "import" };
+
+/**
+ * A device's saved setups, in its header: the one in use, switching between them, saving the
+ * current settings, and moving them to and from files. "Original" is how the device was before
+ * AnyGear first changed it.
+ */
+export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      setRenaming(null);
+      setConfirm(null);
+    }
+  }, [open]);
+
+  const active = list.active;
+  const run = async (a: ProfileAction, close = false) => {
+    const ok = await onAction(a);
+    if (ok && close) setOpen(false);
+    return ok;
+  };
+
+  const choose = (p: ProfileInfo) => {
+    // Switching away from edited settings loses them; ask once, in place.
+    if (list.changed && active && p.name !== active && confirm !== `apply:${p.name}`) {
+      setConfirm(`apply:${p.name}`);
+      return;
+    }
+    setConfirm(null);
+    void run({ kind: "apply", name: p.name }, true);
+  };
+
+  const label = active ?? "Profiles";
+
+  return (
+    <div className="pm" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="btn btn-secondary btn-small pm-button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span className="pm-label">{label}</span>
+        {active && list.changed && (
+          <span className="pm-edited" title="Changed since it was saved">
+            edited
+          </span>
+        )}
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="pm-panel" role="dialog" aria-label="Profiles">
+          <div className="pm-head">
+            <h2>Profiles</h2>
+            <p>Whole setups, saved on this computer.</p>
+          </div>
+
+          {list.profiles.length === 0 ? (
+            <p className="pm-empty">No profiles yet. Save the current settings to make one.</p>
+          ) : (
+            <ul className="pm-list">
+              {list.profiles.map((p) => (
+                <li key={p.name} className="pm-row" data-active={p.name === active || undefined}>
+                  {renaming === p.name ? (
+                    <form
+                      className="pm-rename"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (await run({ kind: "rename", name: p.name, to: newName })) setRenaming(null);
+                      }}
+                    >
+                      <input
+                        className="input"
+                        aria-label={`New name for ${p.name}`}
+                        value={newName}
+                        maxLength={40}
+                        autoFocus
+                        onChange={(e) => setNewName(e.target.value)}
+                      />
+                      <button type="submit" className="btn btn-primary btn-small" disabled={busy || !newName.trim()}>
+                        Rename
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-small" onClick={() => setRenaming(null)}>
+                        Cancel
+                      </button>
+                    </form>
+                  ) : confirm === `apply:${p.name}` ? (
+                    <div className="pm-confirm">
+                      <span>Changes since you saved {active} will be lost.</span>
+                      <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => choose(p)}>
+                        Apply {p.name}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirm(null)}>
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <button type="button" className="pm-apply" disabled={busy} onClick={() => choose(p)} aria-current={p.name === active || undefined}>
+                        <span className="pm-check" aria-hidden="true">
+                          {p.name === active && <Check size={14} />}
+                        </span>
+                        <span className="pm-name">{p.name}</span>
+                        {p.original && <span className="pm-note">before AnyGear</span>}
+                      </button>
+                      <span className="pm-tools">
+                        <button type="button" className="icon-only" aria-label={`Export ${p.name}`} title="Export to a file" onClick={() => void run({ kind: "export", name: p.name })}>
+                          <Download size={14} />
+                        </button>
+                        {!p.original && (
+                          <>
+                            <button
+                              type="button"
+                              className="icon-only"
+                              aria-label={`Rename ${p.name}`}
+                              title="Rename"
+                              onClick={() => {
+                                setRenaming(p.name);
+                                setNewName(p.name);
+                              }}
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            {confirm === `delete:${p.name}` ? (
+                              <button type="button" className="btn btn-danger btn-small" disabled={busy} onClick={() => void run({ kind: "delete", name: p.name })}>
+                                Delete
+                              </button>
+                            ) : (
+                              <button type="button" className="icon-only" aria-label={`Delete ${p.name}`} title="Delete" onClick={() => setConfirm(`delete:${p.name}`)}>
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form
+            className="pm-save"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (await run({ kind: "save", name })) setName("");
+            }}
+          >
+            <label className="pm-save-label" htmlFor="pm-new">
+              Save current settings as
+            </label>
+            <div className="pm-save-row">
+              <input id="pm-new" className="input" placeholder="Name, like Gaming" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+              <button type="submit" className="btn btn-primary btn-small" disabled={busy || !name.trim()}>
+                Save
+              </button>
+            </div>
+            {active && active !== "Original" && list.changed && (
+              <button type="button" className="btn btn-ghost btn-small pm-update" disabled={busy} onClick={() => void run({ kind: "save", name: active })}>
+                Update {active} with the current settings
+              </button>
+            )}
+          </form>
+
+          <button type="button" className="btn btn-ghost btn-small pm-import" disabled={busy} onClick={() => void run({ kind: "import" })}>
+            <Upload size={14} aria-hidden="true" />
+            Import from a file
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

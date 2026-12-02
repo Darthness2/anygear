@@ -205,6 +205,15 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                             format!("after {} min", o.sleep)
                         }
                     ),
+                    CapabilityState::KeyMap { layers, .. } => format!(
+                        "Keymap           {} layers: {}",
+                        layers.len(),
+                        layers
+                            .iter()
+                            .map(|l| l.name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
                     CapabilityState::Dks { keys, slots } => {
                         format!("DKS              {} keys (up to {slots})", keys.len())
                     }

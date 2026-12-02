@@ -18,11 +18,11 @@ test("reads and writes hex colours", () => {
   assert.equal(fromHex("zzzzzz"), null);
 });
 
-test("splits a Hall effect keyboard into four sections", () => {
-  const rs7 = ["actuation", "rapid_trigger", "dead_zone", "key_pairs", "tap_hold", "dks", "lighting", "key_colors", "keyboard_options", "polling_rate"];
+test("splits a Hall effect keyboard into five sections", () => {
+  const rs7 = ["actuation", "rapid_trigger", "dead_zone", "key_pairs", "tap_hold", "dks", "lighting", "key_colors", "keyboard_options", "polling_rate", "key_map"];
   assert.deepEqual(
     sectionsFor(rs7).map((s) => s.title),
-    ["Key travel", "Lighting", "Advanced keys", "Settings"],
+    ["Key travel", "Keymap", "Lighting", "Advanced keys", "Settings"],
   );
 });
 

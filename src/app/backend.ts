@@ -1,6 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
-import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockSet } from "./mock.ts";
-import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, ServiceStatus, LiveInputs } from "./types.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockSet } from "./mock.ts";
+import type {
+  AudioDevice,
+  AudioFormat,
+  AudioValue,
+  CapabilityValue,
+  Device,
+  DeviceControls,
+  LiveInputs,
+  Profile,
+  ProfileList,
+  ServiceStatus,
+} from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -36,6 +47,38 @@ export async function deviceInputs(d: Device): Promise<LiveInputs | null> {
 export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {
   if (useMock) return mockSet(d, value);
   return invoke<DeviceControls>("device_set", { vendorId: d.vendor_id, productId: d.product_id, value });
+}
+
+type ProfileAction = "list" | "save" | "rename" | "delete";
+
+/** Lists, saves (current settings, as `name`), renames (`name` to `to`) or deletes profiles. */
+export async function profiles(d: Device, method: ProfileAction, name?: string, to?: string): Promise<ProfileList> {
+  if (useMock) return mockProfiles(d, method, name, to) as ProfileList;
+  return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, to });
+}
+
+/** Applies a saved profile: only what differs is changed. */
+export async function applyProfile(d: Device, name: string): Promise<{ controls: DeviceControls; profiles: ProfileList }> {
+  if (useMock) return mockProfiles(d, "apply", name) as { controls: DeviceControls; profiles: ProfileList };
+  return invoke("profiles_call", { method: "apply", vendorId: d.vendor_id, productId: d.product_id, name });
+}
+
+/** A saved profile's settings (the app reads the original keymap from it). */
+export async function readProfile(d: Device, name: string): Promise<Profile> {
+  if (useMock) return mockProfiles(d, "export", name) as Profile;
+  return invoke<Profile>("profiles_call", { method: "export", vendorId: d.vendor_id, productId: d.product_id, name });
+}
+
+/** Saves a profile to a file the person picks; false when they cancel. */
+export async function exportProfile(d: Device, name: string): Promise<boolean> {
+  if (useMock) return true;
+  return invoke<boolean>("profile_export", { vendorId: d.vendor_id, productId: d.product_id, name });
+}
+
+/** Adds a profile from a file the person picks; null when they cancel. */
+export async function importProfile(d: Device): Promise<ProfileList | null> {
+  if (useMock) return null;
+  return invoke<ProfileList | null>("profile_import", { vendorId: d.vendor_id, productId: d.product_id });
 }
 
 /** Tauri rejects with the Rust error string; anything else is turned into one. */
