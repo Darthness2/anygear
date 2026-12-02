@@ -1,0 +1,21 @@
+AnyGear 0.7.0 adds keyboard lighting, live wheel and pedals, and a cleaner, faster look throughout.
+
+New
+- Keyboard lighting (ATK RS7 Air): a live picture of your keyboard lit as it is, including the logo and side strips. Pick from 23 effects, set brightness, speed and colour with a full colour picker, or choose Custom and paint keys one by one by clicking or dragging across them.
+- Keyboard settings: Mac layout, swap WASD and arrows, Windows key lock, anti-accidental touch, AI Match, keys at once, polling rate (1K to 8K) and when the lights turn off.
+- Wheels: a live wheel that turns with yours, and pedal bars that fill as you press them (Logitech G29).
+- Each device now has its own tabs: Key travel, Lighting, Advanced keys and Settings for a keyboard; Sensitivity and Settings for a mouse; Steering and Pedals for a wheel.
+- A new home screen: your gear as cards with pictures and live facts, such as lighting, DPI, battery and rotation.
+
+Improved
+- Pages open faster and switching tabs is instant.
+- Easier to read: stronger text contrast in both themes and clearer headings.
+- On wide windows the keyboard map and its settings sit side by side, and keys only show their value when it differs from the rest.
+- Lighting effects are grouped into Still, Moving and Reacts to typing.
+- Reading devices is about 100 ms quicker.
+
+Good to know
+- Keyboard and wheel support is marked Experimental. It has been checked on one RS7 Air and one G29.
+- Changing the polling rate restarts the keyboard for a moment.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
