@@ -133,6 +133,13 @@ impl<C: Controls> Remembering<C> {
 }
 
 impl<C: Controls> Controls for Remembering<C> {
+    fn inputs(
+        &self,
+        device: &PhysicalDevice,
+    ) -> Result<Option<crate::capability::LiveInputs>, String> {
+        self.inner.inputs(device)
+    }
+
     fn controls(&self, device: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
         let k = key(device);
         let Some(mut current) = self.inner.controls(device)? else {

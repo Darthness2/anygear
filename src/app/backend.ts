@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockSet } from "./mock.ts";
-import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, ServiceStatus } from "./types.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockSet } from "./mock.ts";
+import type { AudioDevice, AudioFormat, AudioValue, CapabilityValue, Device, DeviceControls, ServiceStatus, LiveInputs } from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -25,6 +25,12 @@ export async function serviceStatus(): Promise<ServiceStatus> {
 export async function deviceControls(d: Device): Promise<DeviceControls | null> {
   if (useMock) return mockControls(d, new URLSearchParams(location.search).get("mock"));
   return invoke<DeviceControls | null>("device_controls", { vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** A wheel's live steering, pedals and buttons; null when the device has no live input. */
+export async function deviceInputs(d: Device): Promise<LiveInputs | null> {
+  if (useMock) return mockInputs(d);
+  return invoke<LiveInputs | null>("device_inputs", { vendorId: d.vendor_id, productId: d.product_id });
 }
 
 export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {

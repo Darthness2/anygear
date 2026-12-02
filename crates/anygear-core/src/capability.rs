@@ -88,6 +88,30 @@ pub enum CapabilityState {
     },
     /// A keyboard's switches: layout, protection against mistakes, sleep.
     KeyboardOptions(KeyboardOptions),
+    /// The device can show its live state (a wheel's steering and pedals): ask with
+    /// `device.inputs`. Lists the pedals by name.
+    LiveInput {
+        pedals: Vec<String>,
+    },
+}
+
+/// A controller's state right now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LiveInputs {
+    /// -1 (full left) to 1 (full right).
+    pub steering: Option<f32>,
+    pub pedals: Vec<PedalReading>,
+    /// The buttons held, numbered from 1.
+    pub buttons: Vec<u16>,
+    /// The hat switch: 0 up, then clockwise in eighths; `None` when centred.
+    pub hat: Option<u8>,
+}
+
+/// One pedal: 0 up, 1 fully pressed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PedalReading {
+    pub name: String,
+    pub value: f32,
 }
 
 /// The lighting of one zone. Brightness and speed run from 0 to their maximum.

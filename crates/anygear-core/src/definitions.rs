@@ -41,6 +41,7 @@ pub const CAPABILITIES: &[&str] = &[
     "lighting",
     "key_colors",
     "keyboard_options",
+    "live_input",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -97,6 +98,26 @@ impl Matrix {
     }
 }
 
+/// Which axes of a controller are the steering and the pedals (see `joystick`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LiveInputDef {
+    /// "x", "y", "z", "rx", "ry", "rz", "slider" or "dial".
+    pub steering: Option<String>,
+    #[serde(default)]
+    pub pedals: Vec<PedalDef>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PedalDef {
+    pub name: String,
+    pub axis: String,
+    /// The axis reads highest when the pedal is up.
+    #[serde(default)]
+    pub inverted: bool,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
@@ -123,6 +144,7 @@ pub struct Definition {
     pub tap_term: Option<Range>,
     /// Lighting zones: "keys", "logo", "side".
     pub light_zones: Option<Vec<String>>,
+    pub live_input: Option<LiveInputDef>,
 }
 
 impl Definition {
@@ -148,6 +170,7 @@ impl Definition {
             CapabilityState::Lighting { .. } => "lighting",
             CapabilityState::KeyColors { .. } => "key_colors",
             CapabilityState::KeyboardOptions(_) => "keyboard_options",
+            CapabilityState::LiveInput { .. } => "live_input",
         })
     }
 
@@ -294,6 +317,21 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
             .any(|c| PER_KEY.contains(&c.as_str()))
     {
         return Err(format!("{name}: per-key capabilities need a [matrix]"));
+    }
+    if def.capabilities.iter().any(|c| c == "live_input") {
+        let Some(live) = &def.live_input else {
+            return Err(format!("{name}: live_input needs a [live_input] section"));
+        };
+        let axes = live
+            .steering
+            .iter()
+            .chain(live.pedals.iter().map(|p| &p.axis));
+        if let Some(bad) = axes
+            .into_iter()
+            .find(|a| crate::joystick::axis_usage(a).is_none())
+        {
+            return Err(format!("{name}: unknown axis {bad}"));
+        }
     }
     if def.capabilities.iter().any(|c| c == "key_pairs") && def.key_pair_slots.is_none() {
         return Err(format!("{name}: key_pairs needs key_pair_slots"));

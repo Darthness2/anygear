@@ -1,0 +1,312 @@
+//! The live state of a game controller, such as a wheel and its pedals, read on demand.
+//!
+//! The controller's own HID report descriptor says where each axis and button sits in its
+//! input report, so nothing here is specific to one model; the definition only names which
+//! axis is the steering and which are pedals. Reading is a GET_REPORT request (the G29 sends
+//! nothing while it's still). Only reads: nothing is ever written.
+
+use crate::capability::{LiveInputs, PedalReading};
+use crate::definitions::LiveInputDef;
+use crate::device::PhysicalDevice;
+
+/// One input field from the report descriptor. Bits count from the start of the report's data
+/// (after the report ID, when there is one).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Field {
+    pub report_id: u8,
+    pub page: u16,
+    pub usage: u16,
+    pub bit: usize,
+    pub size: usize,
+    pub min: i32,
+    pub max: i32,
+}
+
+const GENERIC_DESKTOP: u16 = 0x01;
+const BUTTON: u16 = 0x09;
+const HAT: u16 = 0x39;
+
+/// An axis name from a definition to its HID usage.
+pub fn axis_usage(name: &str) -> Option<u16> {
+    Some(match name {
+        "x" => 0x30,
+        "y" => 0x31,
+        "z" => 0x32,
+        "rx" => 0x33,
+        "ry" => 0x34,
+        "rz" => 0x35,
+        "slider" => 0x36,
+        "dial" => 0x37,
+        _ => return None,
+    })
+}
+
+fn signed(data: u32, bytes: usize) -> i32 {
+    match bytes {
+        1 => data as u8 as i8 as i32,
+        2 => data as u16 as i16 as i32,
+        _ => data as i32,
+    }
+}
+
+/// The input fields of a report descriptor. Padding and constant fields are skipped.
+pub fn parse_descriptor(d: &[u8]) -> Vec<Field> {
+    let mut fields = Vec::new();
+    let (mut page, mut min, mut max, mut size, mut count, mut report_id) =
+        (0u16, 0i32, 0i32, 0usize, 0usize, 0u8);
+    let mut usages: Vec<u16> = Vec::new();
+    let (mut usage_min, mut usage_max) = (None::<u16>, None::<u16>);
+    // Bit position per report ID.
+    let mut bits: std::collections::HashMap<u8, usize> = std::collections::HashMap::new();
+    let mut i = 0;
+    while i < d.len() {
+        let prefix = d[i];
+        if prefix == 0xfe {
+            // Long item: skip it.
+            let len = *d.get(i + 1).unwrap_or(&0) as usize;
+            i += 3 + len;
+            continue;
+        }
+        let len = match prefix & 3 {
+            3 => 4,
+            n => n as usize,
+        };
+        let raw = d.get(i + 1..i + 1 + len).unwrap_or(&[]);
+        let data = raw
+            .iter()
+            .rev()
+            .fold(0u32, |acc, b| (acc << 8) | u32::from(*b));
+        let (kind, tag) = ((prefix >> 2) & 3, prefix >> 4);
+        match (kind, tag) {
+            // Main items.
+            (0, 0x8) => {
+                let bit = bits.entry(report_id).or_insert(0);
+                if data & 1 == 0 {
+                    for n in 0..count {
+                        let usage = if let Some(u) = usages.get(n).or(usages.last()).copied() {
+                            u
+                        } else if let (Some(lo), Some(hi)) = (usage_min, usage_max) {
+                            (lo + n as u16).min(hi)
+                        } else {
+                            0
+                        };
+                        fields.push(Field {
+                            report_id,
+                            page,
+                            usage,
+                            bit: *bit + n * size,
+                            size,
+                            min,
+                            max,
+                        });
+                    }
+                }
+                *bit += size * count;
+                usages.clear();
+                usage_min = None;
+                usage_max = None;
+            }
+            (0, _) => {
+                usages.clear();
+                usage_min = None;
+                usage_max = None;
+            }
+            // Global items.
+            (1, 0x0) => page = data as u16,
+            (1, 0x1) => min = signed(data, len),
+            (1, 0x2) => {
+                max = if min < 0 {
+                    signed(data, len)
+                } else {
+                    data as i32
+                }
+            }
+            (1, 0x7) => size = data as usize,
+            (1, 0x8) => report_id = data as u8,
+            (1, 0x9) => count = data as usize,
+            // Local items.
+            (2, 0x0) => usages.push(data as u16),
+            (2, 0x1) => usage_min = Some(data as u16),
+            (2, 0x2) => usage_max = Some(data as u16),
+            _ => {}
+        }
+        i += 1 + len;
+    }
+    fields
+}
+
+/// A field's raw value from report data (bits are little-endian).
+pub fn raw(data: &[u8], f: &Field) -> Option<u32> {
+    let mut v = 0u32;
+    for b in 0..f.size.min(32) {
+        let at = f.bit + b;
+        let byte = *data.get(at / 8)?;
+        if byte >> (at % 8) & 1 == 1 {
+            v |= 1 << b;
+        }
+    }
+    Some(v)
+}
+
+/// 0 to 1 across the field's logical range.
+fn normalized(data: &[u8], f: &Field) -> Option<f32> {
+    let span = (f.max - f.min) as f32;
+    if span <= 0.0 {
+        return None;
+    }
+    Some(((raw(data, f)? as f32 - f.min as f32) / span).clamp(0.0, 1.0))
+}
+
+/// Reads the steering, pedals, buttons and hat from report data, as the definition names them.
+pub fn decode(fields: &[Field], data: &[u8], def: &LiveInputDef) -> LiveInputs {
+    let axis = |name: &str| {
+        let usage = axis_usage(name)?;
+        fields
+            .iter()
+            .find(|f| f.page == GENERIC_DESKTOP && f.usage == usage)
+    };
+    let steering = def
+        .steering
+        .as_deref()
+        .and_then(axis)
+        .and_then(|f| normalized(data, f))
+        .map(|v| v * 2.0 - 1.0);
+    let pedals = def
+        .pedals
+        .iter()
+        .filter_map(|p| {
+            let v = normalized(data, axis(&p.axis)?)?;
+            Some(PedalReading {
+                name: p.name.clone(),
+                value: if p.inverted { 1.0 - v } else { v },
+            })
+        })
+        .collect();
+    let buttons = fields
+        .iter()
+        .filter(|f| f.page == BUTTON && raw(data, f) == Some(1))
+        .map(|f| f.usage)
+        .collect();
+    let hat = fields
+        .iter()
+        .find(|f| f.page == GENERIC_DESKTOP && f.usage == HAT)
+        .and_then(|f| raw(data, f))
+        .filter(|v| *v <= 7)
+        .map(|v| v as u8);
+    LiveInputs {
+        steering,
+        pedals,
+        buttons,
+        hat,
+    }
+}
+
+/// Reads the controller's current state from its joystick or gamepad collection.
+pub fn read(device: &PhysicalDevice, def: &LiveInputDef) -> Result<LiveInputs, String> {
+    let interface = device
+        .interfaces
+        .iter()
+        .find(|i| i.usage_page == GENERIC_DESKTOP && matches!(i.usage, 4 | 5))
+        .ok_or("This device has no game controller input.")?;
+    let path = std::ffi::CString::new(interface.path.clone()).map_err(|e| e.to_string())?;
+    let handle = crate::transport::open_path(&path)
+        .map_err(|e| format!("Could not open the controller: {e}"))?;
+    let mut descriptor = [0u8; 4096];
+    let n = handle
+        .get_report_descriptor(&mut descriptor)
+        .map_err(|e| format!("Could not read the controller's layout: {e}"))?;
+    let fields = parse_descriptor(&descriptor[..n]);
+    let report_id = fields.first().map_or(0, |f| f.report_id);
+    let mut report = [0u8; 65];
+    report[0] = report_id;
+    let n = handle
+        .get_input_report(&mut report)
+        .map_err(|e| format!("The controller didn't report its state: {e}"))?;
+    // The first byte is the report ID; the fields count from after it.
+    Ok(decode(&fields, &report[1..n.max(1)], def))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::PedalDef;
+
+    /// The G29's joystick report descriptor, read from the owner's wheel.
+    const G29: &[u8] = &[
+        0x05, 0x01, 0x09, 0x04, 0xa1, 0x01, 0x09, 0x39, 0x15, 0x00, 0x25, 0x07, 0x35, 0x00, 0x46,
+        0x3b, 0x01, 0x65, 0x14, 0x75, 0x04, 0x95, 0x01, 0x81, 0x42, 0x05, 0x09, 0x19, 0x01, 0x29,
+        0x19, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x19, 0x45, 0x00, 0x65, 0x00, 0x81, 0x02,
+        0x75, 0x03, 0x95, 0x01, 0x81, 0x03, 0x05, 0x01, 0x09, 0x30, 0x15, 0x00, 0x27, 0xff, 0xff,
+        0x00, 0x00, 0x35, 0x00, 0x47, 0xff, 0xff, 0x00, 0x00, 0x75, 0x10, 0x95, 0x01, 0x81, 0x02,
+        0x09, 0x32, 0x09, 0x35, 0x09, 0x31, 0x15, 0x00, 0x26, 0xff, 0x00, 0x35, 0x00, 0x46, 0xff,
+        0x00, 0x75, 0x08, 0x95, 0x03, 0x81, 0x02, 0x06, 0x00, 0xff, 0x09, 0x01, 0x15, 0x00, 0x26,
+        0xff, 0x00, 0x75, 0x08, 0x95, 0x02, 0x81, 0x02, 0x09, 0x01, 0x15, 0x00, 0x26, 0xff, 0x00,
+        0x75, 0x08, 0x95, 0x01, 0x81, 0x02, 0x09, 0x02, 0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08,
+        0x95, 0x10, 0x91, 0x02, 0xc0,
+    ];
+
+    fn g29() -> LiveInputDef {
+        let pedal = |name: &str, axis: &str| PedalDef {
+            name: name.into(),
+            axis: axis.into(),
+            inverted: true,
+        };
+        LiveInputDef {
+            steering: Some("x".into()),
+            pedals: vec![
+                pedal("Gas", "z"),
+                pedal("Brake", "rz"),
+                pedal("Clutch", "y"),
+            ],
+        }
+    }
+
+    #[test]
+    fn finds_the_g29s_wheel_pedals_buttons_and_hat() {
+        let fields = parse_descriptor(G29);
+        let find = |page, usage| {
+            fields
+                .iter()
+                .find(|f| f.page == page && f.usage == usage)
+                .copied()
+                .unwrap()
+        };
+        assert_eq!(find(1, 0x39).bit, 0, "hat");
+        assert_eq!(find(9, 1).bit, 4, "button 1");
+        assert_eq!(find(9, 25).bit, 28, "button 25");
+        let x = find(1, 0x30);
+        assert_eq!((x.bit, x.size, x.max), (32, 16, 65535));
+        assert_eq!(find(1, 0x32).bit, 48, "Z");
+        assert_eq!(find(1, 0x35).bit, 56, "Rz");
+        assert_eq!(find(1, 0x31).bit, 64, "Y");
+    }
+
+    #[test]
+    fn decodes_the_g29_at_rest() {
+        // A real report: wheel a touch right of centre, every pedal up, nothing pressed.
+        let data = [
+            0x08, 0x00, 0x00, 0x00, 0x72, 0x80, 0xff, 0xff, 0xff, 0x80, 0x80, 0x94,
+        ];
+        let live = decode(&parse_descriptor(G29), &data, &g29());
+        let s = live.steering.unwrap();
+        assert!(s > 0.0 && s < 0.01, "{s}");
+        assert!(live.pedals.iter().all(|p| p.value == 0.0));
+        assert_eq!(live.pedals[0].name, "Gas");
+        assert!(live.buttons.is_empty());
+        assert_eq!(live.hat, None, "8 means centred");
+    }
+
+    #[test]
+    fn decodes_pedals_pressed_and_buttons_held() {
+        // Wheel hard left, gas fully down, brake half, buttons 1 and 3, hat up.
+        let data = [
+            0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0xff, 0x80, 0x80, 0x94,
+        ];
+        let live = decode(&parse_descriptor(G29), &data, &g29());
+        assert_eq!(live.steering, Some(-1.0));
+        assert_eq!(live.pedals[0].value, 1.0);
+        assert!((live.pedals[1].value - 0.5).abs() < 0.01);
+        assert_eq!(live.buttons, vec![1, 3]);
+        assert_eq!(live.hat, Some(0));
+    }
+}

@@ -105,6 +105,18 @@ async fn audio_set(id: String, value: AudioValue) -> Result<Vec<AudioDevice>, St
 }
 
 #[tauri::command]
+async fn device_inputs(vendor_id: u16, product_id: u16) -> Result<Value, String> {
+    client()
+        .await?
+        .call(
+            "device.inputs",
+            serde_json::json!({ "vendor_id": vendor_id, "product_id": product_id }),
+        )
+        .await
+        .map_err(message)
+}
+
+#[tauri::command]
 async fn audio_levels() -> Result<Vec<AudioLevel>, String> {
     client()
         .await?
@@ -193,6 +205,7 @@ pub fn run() {
             audio_set,
             audio_formats,
             audio_levels,
+            device_inputs,
             tray::set_close_to_tray,
             tray::update_tray_outputs
         ])

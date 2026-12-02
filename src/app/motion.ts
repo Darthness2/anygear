@@ -7,7 +7,7 @@ export function installSegmentedThumbs(root: HTMLElement): () => void {
   const seen = new WeakSet<HTMLElement>();
 
   const place = (group: HTMLElement, animate: boolean) => {
-    const on = group.querySelector<HTMLElement>(':scope > [aria-checked="true"]');
+    const on = group.querySelector<HTMLElement>(':scope > [aria-checked="true"], :scope > [aria-selected="true"]');
     if (!on) {
       group.removeAttribute("data-thumb");
       return;
@@ -45,7 +45,7 @@ export function installSegmentedThumbs(root: HTMLElement): () => void {
   };
 
   const changes = new MutationObserver(scan);
-  changes.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked"] });
+  changes.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-checked", "aria-selected"] });
   scan();
   return () => {
     changes.disconnect();

@@ -1,5 +1,6 @@
 import { ChevronRight, LayoutGrid, Settings } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import type { Art } from "./DeviceArt.tsx";
 import type { GroupId, IconKind } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 
@@ -18,6 +19,8 @@ export interface SidebarItem {
   live?: boolean;
   /** Plugged in a moment ago: highlighted briefly so people see what appeared. */
   fresh?: boolean;
+  /** Its picture on the home screen. */
+  art?: Art;
 }
 
 export interface SidebarGroup {

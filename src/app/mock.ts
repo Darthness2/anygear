@@ -9,6 +9,10 @@ import type {
   KeyDepth,
   KeyPair,
   KeyRapid,
+  KeyboardOptions,
+  LightEffect,
+  LiveInputs,
+  Rgb,
   TapHoldKey,
 } from "./types.ts";
 
@@ -76,6 +80,7 @@ function g29Controls(): DeviceControls {
       capabilities: [
         { kind: "wheel_range", degrees: wheel.degrees, min: 40, max: 900 },
         { kind: "wheel_centering", percent: wheel.centering },
+        { kind: "live_input", pedals: ["Gas", "Brake", "Clutch"] },
       ],
     },
   };
@@ -107,7 +112,28 @@ const rs7 = {
   ] as KeyPair[],
   tapHold: [] as TapHoldKey[],
   dks: [] as DksKey[],
+  // Read from the owner's keyboard on 2026-12-01.
+  lights: {
+    keys: { effect: 36, brightness: 14, speed: 48, color: [25, 0, 255] as Rgb, colorful: false },
+    logo: { effect: 0, brightness: 10, speed: 100, color: [236, 243, 255] as Rgb, colorful: false },
+    side: { effect: 4, brightness: 100, speed: 32, color: [255, 247, 250] as Rgb, colorful: false },
+  } as Record<string, { effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean }>,
+  colors: new Map<string, Rgb>(),
+  options: { mac: false, swap_wasd: false, win_lock: false, anti_ghosting: 1, anti_accidental: true, ai_match: true, sleep: 0 } as KeyboardOptions,
+  hz: 8000,
 };
+
+const E = (id: number, name: string, color = false, speed = false, colorful = false): LightEffect => ({ id, name, color, speed, colorful, per_key: false });
+const KEY_EFFECTS: LightEffect[] = [
+  E(0, "Off"), { ...E(1, "Custom"), per_key: true }, E(2, "Static", true), E(3, "Focus", true), E(4, "Up-down rainbow", true),
+  E(5, "Left-right rainbow", true), E(6, "Breathing", true, true), E(7, "Ribbons", true, true), E(8, "Laser", true, true),
+  E(9, "Pinwheel", true, true), E(11, "Vortex", true, true), E(13, "Spectrum cycle", false, true), E(14, "Streamer", false, true),
+  E(19, "Colourful swirls", false, true), E(23, "Double vortex", false, true), E(25, "Christmas", false, true),
+  E(26, "Spectrum breathing", true, true), E(28, "Spectrum float", true, true), E(30, "Digital rain"),
+  E(31, "Light up on press", true, true, true), E(36, "Cross", true, true, true), E(39, "Ripple on press", true, true, true),
+  E(41, "Rainbow on press", true, true, true),
+];
+const STRIP_EFFECTS: LightEffect[] = [E(4, "Off"), E(3, "Static", true), E(2, "Breathing", true, true), E(0, "Streamer", false, true), E(1, "Spectrum cycle", false, true)];
 
 function rs7Controls(): DeviceControls {
   return {
@@ -127,6 +153,20 @@ function rs7Controls(): DeviceControls {
         { kind: "key_pairs", pairs: rs7.pairs.map((p) => ({ ...p })), slots: 20 },
         { kind: "tap_hold", keys: rs7.tapHold.map((k) => ({ ...k })), slots: 20 },
         { kind: "dks", keys: rs7.dks.map((k) => ({ ...k, actions: k.actions.map((a) => ({ ...a })) })), slots: 20 },
+        {
+          kind: "lighting",
+          zones: (["keys", "logo", "side"] as const).map((id) => ({
+            id,
+            ...rs7.lights[id],
+            color: [...rs7.lights[id].color] as Rgb,
+            effects: id === "keys" ? KEY_EFFECTS : STRIP_EFFECTS,
+            brightness_max: 100,
+            speed_max: id === "keys" ? 255 : 100,
+          })),
+        },
+        { kind: "key_colors", keys: rs7.depths.map((k) => ({ row: k.row, col: k.col, color: rs7.colors.get(`${k.row}:${k.col}`) ?? ([0, 0, 0] as Rgb) })) },
+        { kind: "keyboard_options", ...rs7.options },
+        { kind: "polling_rate", hz: rs7.hz, choices: [1000, 2000, 4000, 8000], changeable: true },
       ],
     },
   };
@@ -174,6 +214,13 @@ function rs7Set(value: CapabilityValue): DeviceControls {
     unbind(value.value.key);
     setCode(value.value.key, value.value.code);
   }
+  if (value.kind === "lighting") {
+    const { zone, ...rest } = value.value;
+    rs7.lights[zone] = { ...rest, color: [...rest.color] as Rgb };
+  }
+  if (value.kind === "key_colors") for (const k of value.value) rs7.colors.set(`${k.row}:${k.col}`, [...k.color] as Rgb);
+  if (value.kind === "keyboard_options") rs7.options = { ...value.value };
+  if (value.kind === "polling_rate") rs7.hz = value.value;
   return rs7Controls();
 }
 
@@ -253,4 +300,22 @@ export function mockAudioFormats(id: string): AudioFormat[] {
 export function mockAudioLevels(): { id: string; peak: number }[] {
   const t = performance.now() / 1000;
   return audio.filter((d) => d.active && !d.muted).map((d) => ({ id: d.id, peak: 0.25 + 0.2 * Math.sin(t * 3.1) * Math.sin(t * 1.7) }));
+}
+
+/** A wheel being driven gently: steering sways, gas and brake take turns. */
+export function mockInputs(d: Device): LiveInputs | null {
+  if (d.product_id !== 0xc24f) return null;
+  const t = performance.now() / 1000;
+  const gas = Math.max(0, Math.sin(t * 0.9));
+  const brake = Math.max(0, -Math.sin(t * 0.9)) * 0.7;
+  return {
+    steering: Math.sin(t * 0.6) * 0.35,
+    pedals: [
+      { name: "Gas", value: gas },
+      { name: "Brake", value: brake },
+      { name: "Clutch", value: 0 },
+    ],
+    buttons: Math.sin(t * 2) > 0.95 ? [5] : [],
+    hat: null,
+  };
 }

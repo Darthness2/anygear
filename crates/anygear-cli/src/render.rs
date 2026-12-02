@@ -188,6 +188,13 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         "Key colours      {} keys coloured",
                         keys.iter().filter(|k| k.color != [0, 0, 0]).count()
                     ),
+                    CapabilityState::LiveInput { pedals } => format!(
+                        "Live input       steering{}",
+                        pedals
+                            .iter()
+                            .map(|p| format!(", {}", p.to_lowercase()))
+                            .collect::<String>()
+                    ),
                     CapabilityState::KeyboardOptions(o) => format!(
                         "Keyboard         Mac layout {}, Win lock {}, sleep {}",
                         if o.mac { "on" } else { "off" },

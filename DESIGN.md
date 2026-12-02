@@ -61,6 +61,10 @@ Primary buttons are inverted: `--fg` background with `--bg` text.
 - **Device row**: name in Sans 600, maker in `--fg-muted`, ID in Mono `--fg-faint`.
 - **Value control**: setting name on the left, current value in Mono on the right, slider or stepper beneath.
 - **Keyboard map**: the keyboard drawn from its own key matrix. Each key carries its label and its value in Mono, and fills from the bottom as deep as its actuation point (the fill glides when it changes). Selected keys get a `--fg` outline; click to select, drag to paint a selection. Settings for the selection sit underneath, never in a pop-up. Keys with a second job carry a small badge (MT, TGL, DKS).
+- **Device sections**: a device page is a set of tabs (a large segmented control under the header), one per area: a keyboard has Key travel, Lighting, Advanced keys and Settings; a wheel Steering and Pedals. The last tab opened is remembered per device.
+- **Gear card**: the home screen's large card for a configurable device: a picture on a dark stage (a keyboard drawn from its own keys in its current lighting, line drawings for mice and wheels), then name, kind and one live value. Sound devices stay compact tiles.
+- **Lighting preview**: the whole keyboard lit as it is, including its logo and side strips, animated only to show the effect that is on (a live reading, not decoration). In the Custom effect it becomes the canvas: click or drag across keys to paint.
+- **Live view**: a wheel turning with the real wheel and pedal bars filling as they are pressed, read about 15 times a second only while that tab is open.
 - **DKS track**: four points of a key's travel in a row; a filled dot fires, a bar holds to a hollow end dot. Clicking a point cycles it: tap, longer hold, off.
 
 ## Motion

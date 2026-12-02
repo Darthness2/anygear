@@ -11,6 +11,23 @@ use std::time::{Duration, Instant};
 
 use crate::device::PhysicalDevice;
 
+/// One hidapi context for the whole process. Creating one lists every HID device (about
+/// 100 ms on Windows), and opening a device by its path doesn't need that list.
+static API: std::sync::OnceLock<Mutex<hidapi::HidApi>> = std::sync::OnceLock::new();
+
+/// Opens a HID device by its OS path, through the shared context.
+pub fn open_path(path: &std::ffi::CStr) -> io::Result<hidapi::HidDevice> {
+    let api = match API.get() {
+        Some(api) => api,
+        None => {
+            let created = hidapi::HidApi::new().map_err(io::Error::other)?;
+            API.get_or_init(|| Mutex::new(created))
+        }
+    };
+    let api = api.lock().unwrap_or_else(|e| e.into_inner());
+    api.open_path(path).map_err(io::Error::other)
+}
+
 pub trait Transport: Send {
     /// Sends one report. The first byte is the report ID.
     fn write(&self, report: &[u8]) -> io::Result<()>;
@@ -28,7 +45,6 @@ impl HidTransport {
     /// Opens the interfaces of `device` whose `(usage_page, usage)` is listed, tagged with the
     /// report ID that should be written to each. Paths opened twice are only opened once.
     pub fn open(device: &PhysicalDevice, wanted: &[(u16, u16, Option<u8>)]) -> io::Result<Self> {
-        let api = hidapi::HidApi::new().map_err(io::Error::other)?;
         let mut handles = Vec::new();
         let mut opened_paths: Vec<&str> = Vec::new();
         for (page, usage, report_id) in wanted {
@@ -45,7 +61,7 @@ impl HidTransport {
                 continue;
             }
             let path = std::ffi::CString::new(interface.path.clone()).map_err(io::Error::other)?;
-            let handle = api.open_path(&path).map_err(io::Error::other)?;
+            let handle = open_path(&path)?;
             opened_paths.push(&interface.path);
             handles.push((*report_id, handle));
         }

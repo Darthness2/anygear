@@ -4,6 +4,7 @@ import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, s
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { Eye, EyeOff } from "lucide-react";
+import { artFor } from "./DeviceArt.tsx";
 import { installSegmentedThumbs } from "./motion.ts";
 import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
@@ -203,6 +204,7 @@ export function App() {
         quiet: c === null,
         sleeping,
         fresh: fresh(deviceKey(d)),
+        art: artFor(c, hidIcon(d, c)),
       };
       const placed = place(item, !!c);
       if (placed && matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(placed);

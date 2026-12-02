@@ -84,6 +84,58 @@ export interface DksKey extends KeyPos {
   bottom: number;
 }
 
+export type Rgb = [number, number, number];
+
+/** One lighting effect and which settings it uses. */
+export interface LightEffect {
+  id: number;
+  name: string;
+  color: boolean;
+  speed: boolean;
+  colorful: boolean;
+  /** Shows each key's own colour. */
+  per_key: boolean;
+}
+
+/** The lighting of one zone: "keys", "logo" or "side". */
+export interface LightZone {
+  id: string;
+  effect: number;
+  effects: LightEffect[];
+  brightness: number;
+  brightness_max: number;
+  speed: number;
+  speed_max: number;
+  color: Rgb;
+  colorful: boolean;
+}
+
+export interface KeyColor extends KeyPos {
+  color: Rgb;
+}
+
+export interface KeyboardOptions {
+  mac: boolean;
+  swap_wasd: boolean;
+  win_lock: boolean;
+  /** 0 force 6-key, 1 automatic, 2 every key. */
+  anti_ghosting: number;
+  anti_accidental: boolean;
+  ai_match: boolean;
+  /** Minutes before the lights turn off; 0 never. */
+  sleep: number;
+}
+
+/** A controller's state right now (a wheel and its pedals). */
+export interface LiveInputs {
+  /** -1 full left to 1 full right. */
+  steering: number | null;
+  pedals: { name: string; value: number }[];
+  buttons: number[];
+  /** 0 up, then clockwise in eighths; null when centred. */
+  hat: number | null;
+}
+
 /** Mirrors `anygear_core::CapabilityState`. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
@@ -97,7 +149,11 @@ export type CapabilityState =
   | { kind: "dead_zone"; top: number; bottom: number; max: number }
   | { kind: "key_pairs"; pairs: KeyPair[]; slots: number }
   | { kind: "tap_hold"; keys: TapHoldKey[]; slots: number }
-  | { kind: "dks"; keys: DksKey[]; slots: number };
+  | { kind: "dks"; keys: DksKey[]; slots: number }
+  | { kind: "lighting"; zones: LightZone[] }
+  | { kind: "key_colors"; keys: KeyColor[] }
+  | ({ kind: "keyboard_options" } & KeyboardOptions)
+  | { kind: "live_input"; pedals: string[] };
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -113,7 +169,10 @@ export type CapabilityValue =
   | { kind: "clear_key_pair"; value: number }
   | { kind: "tap_hold"; value: { key: KeyPos; kind: TapHoldKind; tap: number; hold: number; term: number } }
   | { kind: "dks"; value: { key: KeyPos; actions: DksAction[] } }
-  | { kind: "plain_key"; value: { key: KeyPos; code: number } };
+  | { kind: "plain_key"; value: { key: KeyPos; code: number } }
+  | { kind: "lighting"; value: { zone: string; effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean } }
+  | { kind: "key_colors"; value: KeyColor[] }
+  | { kind: "keyboard_options"; value: KeyboardOptions };
 
 export interface DeviceControls {
   name: string;

@@ -4,6 +4,10 @@ import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCar
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
 import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
+import { KeyboardSettingsPanel } from "./keyboardSettings.tsx";
+import { LightingPanel } from "./lighting.tsx";
+import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
+import { PedalsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
@@ -90,6 +94,34 @@ export function DevicePage({
   const tapHold = caps.find((c): c is Extract<CapabilityState, { kind: "tap_hold" }> => c.kind === "tap_hold");
   const dks = caps.find((c): c is Extract<CapabilityState, { kind: "dks" }> => c.kind === "dks");
   const bindings = bindingsFrom(tapHold, dks);
+  const lighting = caps.find((c): c is Extract<CapabilityState, { kind: "lighting" }> => c.kind === "lighting");
+  const keyColors = caps.find((c): c is Extract<CapabilityState, { kind: "key_colors" }> => c.kind === "key_colors");
+  const options = caps.find((c): c is Extract<CapabilityState, { kind: "keyboard_options" }> => c.kind === "keyboard_options");
+  const polling = caps.find((c): c is Extract<CapabilityState, { kind: "polling_rate" }> => c.kind === "polling_rate");
+  const liveInput = caps.find((c): c is Extract<CapabilityState, { kind: "live_input" }> => c.kind === "live_input");
+  const range = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_range" }> => c.kind === "wheel_range");
+
+  // Sections are tabs; the last one opened is remembered per device for this session.
+  const sections = sectionsFor(caps.map((c) => c.kind));
+  const storeKey = `anygear.section.${device.vendor_id}:${device.product_id}`;
+  const [picked, setPicked] = useState<SectionId | null>(() => {
+    try {
+      return (sessionStorage.getItem(storeKey) as SectionId | null) ?? null;
+    } catch {
+      return null;
+    }
+  });
+  const section: SectionId | null = sections.find((s) => s.id === picked)?.id ?? sections[0]?.id ?? null;
+  // A wheel's live state, read only while its Steering or Pedals tab is open.
+  const live = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals"));
+  const chooseSection = (id: SectionId) => {
+    setPicked(id);
+    try {
+      sessionStorage.setItem(storeKey, id);
+    } catch {
+      // Remembering the tab is a nicety.
+    }
+  };
   // Never reached yet while asleep: there are no settings to show.
   const unreachable = controls?.state.status === "not_responding";
   // Asleep but known: settings stay on screen and editable.
@@ -177,39 +209,69 @@ export function DevicePage({
         </div>
       )}
 
+      {sections.length > 1 && (
+        <nav className="segmented section-tabs" role="tablist" aria-label={`${controls?.name ?? deviceName(device)} settings`}>
+          {sections.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              role="tab"
+              aria-selected={sec.id === section}
+              aria-controls="device-section"
+              onClick={() => chooseSection(sec.id)}
+            >
+              {sec.title}
+            </button>
+          ))}
+        </nav>
+      )}
+
       {caps.length > 0 && (
-        <div className="cards" aria-busy={busy}>
-          {caps.map((cap) => {
-            switch (cap.kind) {
-              case "dpi":
-                return <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "polling_rate":
-                return <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "onboard_memory":
-                return <OnboardCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "wheel_range":
-                return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "wheel_centering":
-                return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "actuation":
-                return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
-              case "dead_zone":
-                return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
-              case "key_pairs":
-                return actuation ? (
-                  <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} bindings={bindings} busy={busy} apply={apply} />
-                ) : null;
-              case "tap_hold":
-              case "dks":
-                // One card for both, shown once (at mod-tap's place when there is one).
-                if (!actuation || (cap.kind === "dks" && tapHold)) return null;
-                return (
-                  <KeyActionsCard key="key-actions" keys={actuation.keys} tapHold={tapHold} dks={dks} bindings={bindings} busy={busy} apply={apply} />
-                );
-              default:
-                return null; // Battery lives in the header; rapid trigger in the key travel card.
-            }
-          })}
+        <div id="device-section" key={section} className="cards section-body" role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
+          {section === "lighting" && lighting && (
+            <LightingPanel lighting={lighting} keyColors={keyColors} keys={actuation?.keys ?? []} bindings={bindings} busy={busy} apply={apply} />
+          )}
+          {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
+          {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
+          {section === "settings" && (options || (polling && controls?.kind === "keyboard")) && (
+            <KeyboardSettingsPanel options={options} polling={polling} busy={busy} apply={apply} />
+          )}
+          {caps
+            .filter((cap) => sectionOf(cap.kind) === section)
+            .map((cap) => {
+              switch (cap.kind) {
+                case "dpi":
+                  return <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "polling_rate":
+                  // A keyboard's polling rate sits with its other settings.
+                  return controls?.kind === "keyboard" ? null : <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "onboard_memory":
+                  return <OnboardCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "wheel_range":
+                  return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "wheel_centering":
+                  return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "actuation":
+                  return <KeyTravelCard key={cap.kind} actuation={cap} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
+                case "dead_zone":
+                  return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "key_pairs":
+                  return actuation ? (
+                    <KeyPairsCard key={cap.kind} cap={cap} keys={actuation.keys} bindings={bindings} busy={busy} apply={apply} />
+                  ) : null;
+                case "tap_hold":
+                case "dks":
+                  // One card for both, shown once (at mod-tap's place when there is one).
+                  if (!actuation || (cap.kind === "dks" && tapHold)) return null;
+                  return (
+                    <KeyActionsCard key="key-actions" keys={actuation.keys} tapHold={tapHold} dks={dks} bindings={bindings} busy={busy} apply={apply} />
+                  );
+                default:
+                  // Battery lives in the header; rapid trigger in the key travel card; lighting,
+                  // key colours and keyboard options in their panels above.
+                  return null;
+              }
+            })}
         </div>
       )}
 

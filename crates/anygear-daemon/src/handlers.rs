@@ -127,6 +127,44 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             })
             .await
         }
+        "device.inputs" => {
+            let Ok(device) = serde_json::from_value::<DeviceRef>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected vendor_id and product_id",
+                );
+            };
+            // A read of the controller's input report: no device lock, so it stays quick while
+            // settings are being read.
+            blocking(id, ctx, move |ctx| {
+                // The live view asks many times a second; finding the device lists every HID
+                // device, so remember where it is for a few seconds.
+                let key = (device.vendor_id, device.product_id);
+                let cached = LIVE_DEVICE
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_ref()
+                    .filter(|(k, _, at)| *k == key && at.elapsed() < LIVE_DEVICE_FOR)
+                    .map(|(_, d, _)| d.clone());
+                let found = match cached {
+                    Some(d) => d,
+                    None => {
+                        let d = find(ctx, device)?;
+                        *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) =
+                            Some((key, d.clone(), std::time::Instant::now()));
+                        d
+                    }
+                };
+                let result = ctx.controls.inputs(&found);
+                if result.is_err() {
+                    // Unplugged, perhaps: look for it afresh next time.
+                    *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                }
+                result.map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
         METHOD_AUDIO_LIST => {
             blocking(id, ctx, |ctx| {
                 ctx.audio.list().map_err(|e| (DEVICE_ERROR, e))
@@ -184,6 +222,11 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
         ),
     }
 }
+
+/// The device the live view last read, and when it was found.
+type LiveDevice = Option<((u16, u16), PhysicalDevice, std::time::Instant)>;
+static LIVE_DEVICE: std::sync::Mutex<LiveDevice> = std::sync::Mutex::new(None);
+const LIVE_DEVICE_FOR: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn find(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
     let interfaces = ctx

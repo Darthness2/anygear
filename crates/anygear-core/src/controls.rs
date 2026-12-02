@@ -3,7 +3,9 @@
 //! The service writes only to devices that match a bundled definition, and only changes that
 //! definition allows.
 
-use crate::capability::{CapabilityState, CapabilityValue, ControlsState, DeviceControls};
+use crate::capability::{
+    CapabilityState, CapabilityValue, ControlsState, DeviceControls, LiveInputs,
+};
 use crate::definitions::{self, Definition, Status};
 use crate::device::PhysicalDevice;
 use crate::hidpp::{self, Hidpp, HidppError};
@@ -20,6 +22,10 @@ pub trait Controls: Send + Sync {
         device: &PhysicalDevice,
         value: CapabilityValue,
     ) -> Result<DeviceControls, String>;
+    /// The device's live state (a wheel's steering and pedals), when its definition allows it.
+    fn inputs(&self, _device: &PhysicalDevice) -> Result<Option<LiveInputs>, String> {
+        Ok(None)
+    }
 }
 
 const LOGITECH: u16 = 0x046d;
@@ -183,6 +189,11 @@ impl HidControls {
                 .get("wheel_centering")
                 .map(|v| (*v).min(100) as u8),
         });
+        if let Some(live) = &def.live_input {
+            capabilities.push(CapabilityState::LiveInput {
+                pedals: live.pedals.iter().map(|p| p.name.clone()).collect(),
+            });
+        }
         ControlsState::Ready {
             capabilities: capabilities
                 .into_iter()
@@ -226,6 +237,19 @@ impl HidControls {
 }
 
 impl Controls for HidControls {
+    fn inputs(&self, device: &PhysicalDevice) -> Result<Option<LiveInputs>, String> {
+        let Some(Resolved::Wired(def)) = resolve(device)? else {
+            return Ok(None);
+        };
+        match (
+            &def.live_input,
+            def.capabilities.iter().any(|c| c == "live_input"),
+        ) {
+            (Some(live), true) => crate::joystick::read(device, live).map(Some),
+            _ => Ok(None),
+        }
+    }
+
     fn controls(&self, device: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
         let Some(resolved) = resolve(device)? else {
             return Ok(None);

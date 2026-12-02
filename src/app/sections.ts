@@ -1,0 +1,32 @@
+/**
+ * A device's page is split into sections, each a tab: a keyboard has Key travel, Lighting,
+ * Advanced keys and Settings; a mouse Sensitivity and Settings; a wheel Steering. Which ones a
+ * device gets follows from the capabilities it reports. Pure, so it can be tested.
+ */
+
+export type SectionId = "keys" | "lighting" | "advanced" | "sensitivity" | "steering" | "pedals" | "settings";
+
+export interface Section {
+  id: SectionId;
+  title: string;
+}
+
+const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
+  { id: "keys", title: "Key travel", kinds: ["actuation", "rapid_trigger", "dead_zone"] },
+  { id: "lighting", title: "Lighting", kinds: ["lighting", "key_colors"] },
+  { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
+  { id: "sensitivity", title: "Sensitivity", kinds: ["dpi"] },
+  { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering"] },
+  { id: "pedals", title: "Pedals", kinds: ["live_input"] },
+  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },
+];
+
+/** The sections for these capability kinds, in page order. Battery has none: it's in the header. */
+export function sectionsFor(kinds: string[]): Section[] {
+  return ORDER.filter((s) => s.kinds.some((k) => kinds.includes(k))).map(({ id, title }) => ({ id, title }));
+}
+
+/** The section a capability is shown in. */
+export function sectionOf(kind: string): SectionId | null {
+  return ORDER.find((s) => s.kinds.includes(kind))?.id ?? null;
+}

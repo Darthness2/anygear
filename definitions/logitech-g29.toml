@@ -8,7 +8,7 @@ kind = "wheel"
 family = "logitech-wheel"
 status = "experimental"
 
-capabilities = ["wheel_range", "wheel_centering"]
+capabilities = ["wheel_range", "wheel_centering", "live_input"]
 
 [[match]]
 vendor_id = 0x046d
@@ -17,3 +17,13 @@ product_id = 0xc24f
 [wheel_range]
 min = 40
 max = 900
+
+# Which axes of the wheel's joystick report are the steering and the pedals. The pedals read 255
+# when up and 0 when fully pressed.
+[live_input]
+steering = "x"
+pedals = [
+  { name = "Gas", axis = "z", inverted = true },
+  { name = "Brake", axis = "rz", inverted = true },
+  { name = "Clutch", axis = "y", inverted = true },
+]
