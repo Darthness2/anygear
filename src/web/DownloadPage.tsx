@@ -14,6 +14,7 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
+import { KIND_NAMES, SUPPORTED, type SupportedDevice } from "./supported.ts";
 
 type Load =
   | { state: "loading" }
@@ -64,8 +65,8 @@ export function DownloadPage() {
             )}
             <h1>Download AnyGear</h1>
             <p className="lede">
-              Free for Windows, macOS and Linux. Change settings on the Logitech G Pro X
-              Superlight and G29 today, with more devices being added.
+              Free for Windows, macOS and Linux. Change settings on {SUPPORTED.length} Logitech mice
+              and wheels and ATK keyboards today, with more being added.
             </p>
 
             {load.state === "loading" && <p className="quiet-line">Checking for the latest build…</p>}
@@ -134,9 +135,41 @@ export function DownloadPage() {
             </section>
           </>
         )}
+
+        <SupportedList />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** Every device with a definition, by kind, saying which have been tried on a real one. */
+function SupportedList() {
+  const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel"];
+  return (
+    <section className="wrap supported" aria-labelledby="supported-title">
+      <h2 id="supported-title">Devices AnyGear can set up</h2>
+      <p className="quiet-line">
+        Tested ones have worked on a real device. Untested ones were added from public facts: AnyGear
+        reads their limits from the device and checks every change, but nobody has tried them yet.{" "}
+        <a href={`${REPO}/issues`}>Tell us how yours goes</a>.
+      </p>
+      <div className="platforms supported-grid">
+        {kinds.map((k) => (
+          <div className="platform" key={k}>
+            <h2>{KIND_NAMES[k]}</h2>
+            <ul className="files">
+              {SUPPORTED.filter((d) => d.kind === k).map((d) => (
+                <li key={d.id}>
+                  <span>{d.name}</span>
+                  <span className="mono file-meta">{d.tested ? "Tested" : "Untested"}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

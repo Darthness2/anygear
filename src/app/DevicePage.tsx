@@ -244,7 +244,15 @@ export function DevicePage({
         <div className="head-side">
           <ShowButtons show={showButtons} />
           {battery && <BatteryPill cap={battery} />}
-          {controls?.experimental && (
+          {controls?.untested ? (
+            <span
+              className="badge"
+              title="Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept, but if something looks wrong, please tell us on GitHub."
+            >
+              <span className="status-dot" data-state="warn" />
+              Untested
+            </span>
+          ) : controls?.experimental && (
             <span className="badge" title="Support for this device is new. It works, but hasn’t been confirmed by many people yet.">
               <span className="status-dot" data-state="warn" />
               Experimental

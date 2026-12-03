@@ -62,6 +62,7 @@ fn superlight_controls(state: ControlsState) -> DeviceControls {
         definition: "logitech-g-pro-x-superlight".into(),
         kind: "mouse".into(),
         experimental: true,
+        untested: false,
         through_receiver: true,
         asleep: false,
         pending: vec![],

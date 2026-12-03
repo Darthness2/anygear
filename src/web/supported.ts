@@ -1,0 +1,61 @@
+/**
+ * The devices AnyGear can change, one per file in `definitions/` (tests/supported.test.ts keeps the
+ * two in step). "Tested" means it has worked on a real one; untested ones were added from public
+ * facts and read their limits from the device itself.
+ */
+export interface SupportedDevice {
+  id: string;
+  name: string;
+  kind: "mouse" | "keyboard" | "wheel";
+  tested: boolean;
+}
+
+export const SUPPORTED: SupportedDevice[] = [
+  { id: "logitech-g-pro-x-superlight", name: "Logitech G Pro X Superlight", kind: "mouse", tested: true },
+  { id: "logitech-g-pro", name: "Logitech G Pro", kind: "mouse", tested: false },
+  { id: "logitech-g-pro-wireless", name: "Logitech G Pro Wireless", kind: "mouse", tested: false },
+  { id: "logitech-g203", name: "Logitech G102 / G203", kind: "mouse", tested: false },
+  { id: "logitech-g302", name: "Logitech G302 Daedalus Prime", kind: "mouse", tested: false },
+  { id: "logitech-g303", name: "Logitech G303 Daedalus Apex", kind: "mouse", tested: false },
+  { id: "logitech-g303-shroud", name: "Logitech G303 Shroud Edition", kind: "mouse", tested: false },
+  { id: "logitech-g305", name: "Logitech G305", kind: "mouse", tested: false },
+  { id: "logitech-g402", name: "Logitech G402 Hyperion Fury", kind: "mouse", tested: false },
+  { id: "logitech-g403-hero", name: "Logitech G403 HERO", kind: "mouse", tested: false },
+  { id: "logitech-g403", name: "Logitech G403 Prodigy", kind: "mouse", tested: false },
+  { id: "logitech-g403-wireless", name: "Logitech G403 Wireless", kind: "mouse", tested: false },
+  { id: "logitech-g502-hero", name: "Logitech G502 HERO", kind: "mouse", tested: false },
+  { id: "logitech-g502-lightspeed", name: "Logitech G502 Lightspeed", kind: "mouse", tested: false },
+  { id: "logitech-g502-proteus-core", name: "Logitech G502 Proteus Core", kind: "mouse", tested: false },
+  { id: "logitech-g502-proteus-spectrum", name: "Logitech G502 Proteus Spectrum", kind: "mouse", tested: false },
+  { id: "logitech-g502-x", name: "Logitech G502 X", kind: "mouse", tested: false },
+  { id: "logitech-g502-x-lightspeed", name: "Logitech G502 X Lightspeed", kind: "mouse", tested: false },
+  { id: "logitech-g502-x-plus", name: "Logitech G502 X Plus", kind: "mouse", tested: false },
+  { id: "logitech-g603", name: "Logitech G603", kind: "mouse", tested: false },
+  { id: "logitech-g604", name: "Logitech G604", kind: "mouse", tested: false },
+  { id: "logitech-g703", name: "Logitech G703", kind: "mouse", tested: false },
+  { id: "logitech-g703-hero", name: "Logitech G703 HERO", kind: "mouse", tested: false },
+  { id: "logitech-g705", name: "Logitech G705", kind: "mouse", tested: false },
+  { id: "logitech-g900", name: "Logitech G900 Chaos Spectrum", kind: "mouse", tested: false },
+  { id: "logitech-g903", name: "Logitech G903", kind: "mouse", tested: false },
+  { id: "logitech-g903-hero", name: "Logitech G903 HERO", kind: "mouse", tested: false },
+  { id: "logitech-mx-anywhere-2", name: "Logitech MX Anywhere 2", kind: "mouse", tested: false },
+  { id: "logitech-mx-anywhere-2s", name: "Logitech MX Anywhere 2S", kind: "mouse", tested: false },
+  { id: "logitech-mx-anywhere-3", name: "Logitech MX Anywhere 3", kind: "mouse", tested: false },
+  { id: "logitech-mx-ergo", name: "Logitech MX Ergo", kind: "mouse", tested: false },
+  { id: "logitech-mx-master", name: "Logitech MX Master", kind: "mouse", tested: false },
+  { id: "logitech-mx-master-2s", name: "Logitech MX Master 2S", kind: "mouse", tested: false },
+  { id: "logitech-mx-master-3", name: "Logitech MX Master 3", kind: "mouse", tested: false },
+  { id: "logitech-mx-vertical", name: "Logitech MX Vertical", kind: "mouse", tested: false },
+  { id: "logitech-mx518", name: "Logitech MX518", kind: "mouse", tested: false },
+  { id: "atk-rs7-air", name: "ATK RS7 Air", kind: "keyboard", tested: true },
+  { id: "logitech-g29", name: "Logitech G29 Driving Force", kind: "wheel", tested: true },
+  { id: "logitech-driving-force-gt", name: "Logitech Driving Force GT", kind: "wheel", tested: false },
+  { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
+  { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
+];
+
+export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {
+  mouse: "Mice",
+  keyboard: "Keyboards",
+  wheel: "Racing wheels",
+};

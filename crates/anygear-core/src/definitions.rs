@@ -12,16 +12,168 @@ use crate::keycodes;
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
     (
+        "atk-rs7-air.toml",
+        include_str!("../../../definitions/atk-rs7-air.toml"),
+    ),
+    (
+        "logitech-driving-force-gt.toml",
+        include_str!("../../../definitions/logitech-driving-force-gt.toml"),
+    ),
+    (
+        "logitech-g-pro.toml",
+        include_str!("../../../definitions/logitech-g-pro.toml"),
+    ),
+    (
+        "logitech-g-pro-wireless.toml",
+        include_str!("../../../definitions/logitech-g-pro-wireless.toml"),
+    ),
+    (
         "logitech-g-pro-x-superlight.toml",
         include_str!("../../../definitions/logitech-g-pro-x-superlight.toml"),
+    ),
+    (
+        "logitech-g203.toml",
+        include_str!("../../../definitions/logitech-g203.toml"),
+    ),
+    (
+        "logitech-g25.toml",
+        include_str!("../../../definitions/logitech-g25.toml"),
+    ),
+    (
+        "logitech-g27.toml",
+        include_str!("../../../definitions/logitech-g27.toml"),
     ),
     (
         "logitech-g29.toml",
         include_str!("../../../definitions/logitech-g29.toml"),
     ),
     (
-        "atk-rs7-air.toml",
-        include_str!("../../../definitions/atk-rs7-air.toml"),
+        "logitech-g302.toml",
+        include_str!("../../../definitions/logitech-g302.toml"),
+    ),
+    (
+        "logitech-g303.toml",
+        include_str!("../../../definitions/logitech-g303.toml"),
+    ),
+    (
+        "logitech-g303-shroud.toml",
+        include_str!("../../../definitions/logitech-g303-shroud.toml"),
+    ),
+    (
+        "logitech-g305.toml",
+        include_str!("../../../definitions/logitech-g305.toml"),
+    ),
+    (
+        "logitech-g402.toml",
+        include_str!("../../../definitions/logitech-g402.toml"),
+    ),
+    (
+        "logitech-g403.toml",
+        include_str!("../../../definitions/logitech-g403.toml"),
+    ),
+    (
+        "logitech-g403-hero.toml",
+        include_str!("../../../definitions/logitech-g403-hero.toml"),
+    ),
+    (
+        "logitech-g403-wireless.toml",
+        include_str!("../../../definitions/logitech-g403-wireless.toml"),
+    ),
+    (
+        "logitech-g502-hero.toml",
+        include_str!("../../../definitions/logitech-g502-hero.toml"),
+    ),
+    (
+        "logitech-g502-lightspeed.toml",
+        include_str!("../../../definitions/logitech-g502-lightspeed.toml"),
+    ),
+    (
+        "logitech-g502-proteus-core.toml",
+        include_str!("../../../definitions/logitech-g502-proteus-core.toml"),
+    ),
+    (
+        "logitech-g502-proteus-spectrum.toml",
+        include_str!("../../../definitions/logitech-g502-proteus-spectrum.toml"),
+    ),
+    (
+        "logitech-g502-x.toml",
+        include_str!("../../../definitions/logitech-g502-x.toml"),
+    ),
+    (
+        "logitech-g502-x-lightspeed.toml",
+        include_str!("../../../definitions/logitech-g502-x-lightspeed.toml"),
+    ),
+    (
+        "logitech-g502-x-plus.toml",
+        include_str!("../../../definitions/logitech-g502-x-plus.toml"),
+    ),
+    (
+        "logitech-g603.toml",
+        include_str!("../../../definitions/logitech-g603.toml"),
+    ),
+    (
+        "logitech-g604.toml",
+        include_str!("../../../definitions/logitech-g604.toml"),
+    ),
+    (
+        "logitech-g703.toml",
+        include_str!("../../../definitions/logitech-g703.toml"),
+    ),
+    (
+        "logitech-g703-hero.toml",
+        include_str!("../../../definitions/logitech-g703-hero.toml"),
+    ),
+    (
+        "logitech-g705.toml",
+        include_str!("../../../definitions/logitech-g705.toml"),
+    ),
+    (
+        "logitech-g900.toml",
+        include_str!("../../../definitions/logitech-g900.toml"),
+    ),
+    (
+        "logitech-g903.toml",
+        include_str!("../../../definitions/logitech-g903.toml"),
+    ),
+    (
+        "logitech-g903-hero.toml",
+        include_str!("../../../definitions/logitech-g903-hero.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-2.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-2.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-2s.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-2s.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-3.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-3.toml"),
+    ),
+    (
+        "logitech-mx-ergo.toml",
+        include_str!("../../../definitions/logitech-mx-ergo.toml"),
+    ),
+    (
+        "logitech-mx-master.toml",
+        include_str!("../../../definitions/logitech-mx-master.toml"),
+    ),
+    (
+        "logitech-mx-master-2s.toml",
+        include_str!("../../../definitions/logitech-mx-master-2s.toml"),
+    ),
+    (
+        "logitech-mx-master-3.toml",
+        include_str!("../../../definitions/logitech-mx-master-3.toml"),
+    ),
+    (
+        "logitech-mx-vertical.toml",
+        include_str!("../../../definitions/logitech-mx-vertical.toml"),
+    ),
+    (
+        "logitech-mx518.toml",
+        include_str!("../../../definitions/logitech-mx518.toml"),
     ),
 ];
 
@@ -69,6 +221,9 @@ fn plain(code: u16) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
+    /// Nobody has tried AnyGear with this device yet: added from public facts.
+    Untested,
+    /// Works on at least one real device, not yet confirmed by several people.
     Experimental,
     Confirmed,
 }
@@ -469,34 +624,47 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
     Ok(def)
 }
 
-/// All bundled definitions. An invalid file is skipped (and fails the test suite).
+/// All bundled definitions, read once. An invalid file is skipped (and fails the test suite).
 pub fn all() -> Vec<Definition> {
-    BUNDLED
-        .iter()
-        .filter_map(|(name, text)| match parse(name, text) {
-            Ok(def) => Some(def),
-            Err(e) => {
-                eprintln!("anygear: skipping definition {e}");
-                None
-            }
-        })
-        .collect()
+    loaded().to_vec()
+}
+
+fn loaded() -> &'static [Definition] {
+    static ALL: std::sync::OnceLock<Vec<Definition>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        BUNDLED
+            .iter()
+            .filter_map(|(name, text)| match parse(name, text) {
+                Ok(def) => Some(def),
+                Err(e) => {
+                    eprintln!("anygear: skipping definition {e}");
+                    None
+                }
+            })
+            .collect()
+    })
 }
 
 pub fn for_wired(vendor_id: u16, product_id: u16) -> Option<Definition> {
-    all().into_iter().find(|d| {
-        d.matches
-            .iter()
-            .any(|m| m.vendor_id == vendor_id && m.product_id == Some(product_id))
-    })
+    loaded()
+        .iter()
+        .find(|d| {
+            d.matches
+                .iter()
+                .any(|m| m.vendor_id == vendor_id && m.product_id == Some(product_id))
+        })
+        .cloned()
 }
 
 pub fn for_wireless(vendor_id: u16, wireless_id: u16) -> Option<Definition> {
-    all().into_iter().find(|d| {
-        d.matches
-            .iter()
-            .any(|m| m.vendor_id == vendor_id && m.wireless_id == Some(wireless_id))
-    })
+    loaded()
+        .iter()
+        .find(|d| {
+            d.matches
+                .iter()
+                .any(|m| m.vendor_id == vendor_id && m.wireless_id == Some(wireless_id))
+        })
+        .cloned()
 }
 
 #[cfg(test)]
@@ -582,6 +750,20 @@ mod tests {
                 "file name must be the id"
             );
         }
+    }
+
+    #[test]
+    fn no_two_definitions_claim_the_same_device() {
+        let mut seen = std::collections::HashMap::new();
+        for def in all() {
+            for m in &def.matches {
+                let key = (m.vendor_id, m.product_id, m.wireless_id);
+                if let Some(other) = seen.insert(key, def.id.clone()) {
+                    panic!("{} and {} both match {key:04x?}", other, def.id);
+                }
+            }
+        }
+        assert_eq!(all().len(), BUNDLED.len(), "every definition is valid");
     }
 
     #[test]

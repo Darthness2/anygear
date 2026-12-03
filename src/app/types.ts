@@ -243,6 +243,8 @@ export interface DeviceControls {
   /** "mouse", "keyboard", "wheel", ... from the device's definition. */
   kind: string;
   experimental: boolean;
+  /** Nobody has tried AnyGear with this model yet (added from public facts). */
+  untested?: boolean;
   through_receiver: boolean;
   /** Last known settings of a sleeping wireless device (still editable). */
   asleep: boolean;

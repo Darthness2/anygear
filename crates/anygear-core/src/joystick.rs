@@ -297,9 +297,9 @@ mod tests {
         LiveInputDef {
             steering: Some("x".into()),
             pedals: vec![
-                pedal("Gas", "y"),
+                pedal("Gas", "z"),
                 pedal("Brake", "rz"),
-                pedal("Clutch", "z"),
+                pedal("Clutch", "y"),
             ],
         }
     }
@@ -344,7 +344,7 @@ mod tests {
     fn decodes_pedals_pressed_and_buttons_held() {
         // Wheel hard left, gas fully down, brake half, buttons 1 and 3, hat up.
         let data = [
-            0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0x80, 0x00, 0x80, 0x80, 0x94,
+            0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0xff, 0x80, 0x80, 0x94,
         ];
         let live = decode(&parse_descriptor(G29), &data, &g29());
         assert_eq!(live.steering, Some(-1.0));

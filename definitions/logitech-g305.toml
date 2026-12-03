@@ -1,0 +1,24 @@
+# Logitech G305, through its wireless receiver.
+# Untested: nobody has tried AnyGear with this model yet. The IDs come from libratbag's device
+# data (MIT, facts only). The driver asks the mouse which HID++ 2.0 features it has and reads
+# its own DPI steps and onboard memory layout, so a feature it lacks is simply not shown.
+# libratbag notes that a G305 whose memory was never written refuses to read it; AnyGear then
+# shows no DPI steps or buttons for it rather than guessing.
+id = "logitech-g305"
+name = "Logitech G305"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons"]
+
+# The first five buttons in the order Logitech mice number them; any others show as numbers.
+buttons = ["Left", "Right", "Middle", "Back", "Forward"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x4074
+
+[dpi]
+min = 100
+max = 12000

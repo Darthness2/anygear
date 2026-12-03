@@ -436,6 +436,7 @@ mod tests {
                 definition: "test".into(),
                 kind: "mouse".into(),
                 experimental: false,
+                untested: false,
                 through_receiver: true,
                 asleep: false,
                 pending: vec![],

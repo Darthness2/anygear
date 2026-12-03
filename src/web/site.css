@@ -669,3 +669,17 @@
     display: none;
   }
 }
+
+/* The list of devices AnyGear can set up (download page). */
+.supported {
+  padding-bottom: var(--space-9);
+}
+
+.supported > h2 {
+  font-size: var(--text-xl);
+}
+
+.supported-grid {
+  margin-top: var(--space-6);
+  align-items: start;
+}

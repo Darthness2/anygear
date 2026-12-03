@@ -437,6 +437,9 @@ pub struct DeviceControls {
     pub kind: String,
     /// True for definitions not yet confirmed by several people.
     pub experimental: bool,
+    /// True when nobody has tried AnyGear with this model yet (added from public facts).
+    #[serde(default)]
+    pub untested: bool,
     /// True when the device is reached through a wireless receiver.
     #[serde(default)]
     pub through_receiver: bool,
