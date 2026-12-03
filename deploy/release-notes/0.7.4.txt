@@ -1,0 +1,18 @@
+AnyGear 0.7.4 fixes changing every key at once on ATK keyboards, gives keyboards a backlit look, and fixes the G29's pedals.
+
+Fixed
+- Key travel (ATK RS7 Air): setting the actuation point for all keys at once no longer fails with "the keyboard didn't save the change". Keys in a snap tap pair take their actuation point from the pair, so AnyGear now moves the pair's point for them.
+- Rapid trigger distances above 0.255 mm are now kept exactly. They used to come back cut short.
+- Logitech G29: the gas and clutch pedals were swapped. They now show the right names.
+- Profiles: a damaged profiles file is set aside instead of being overwritten, so your profiles aren't lost. Applying a profile now also sets keys in snap tap pairs when the pair changes.
+
+Better
+- Keyboards are drawn the way a backlit keyboard looks in the dark, on the home screen and in the Lighting preview: dark keys with their colour glowing around them and through the letters.
+- Key travel tells you when a change also moves a key's snap tap partner, for example "D changes too".
+- Profiles ask before throwing away changes when you go back to the profile you're on, and say "Replace" before saving over a profile with the same name.
+- Keymap: Reset no longer offers to put back a key that had a mod-tap, toggle or DKS action. Those come back through Advanced keys or the Original profile.
+
+Good to know
+- Mouse, keyboard and wheel support is marked Experimental. These changes were checked on one RS7 Air: every key set to 1 mm and back, and rapid trigger set and read back, with the keyboard ending exactly as it started.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
