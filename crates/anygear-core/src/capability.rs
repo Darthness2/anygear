@@ -456,7 +456,31 @@ pub struct DeviceControls {
     /// Changes made while it slept, applied when it next answers.
     #[serde(default)]
     pub pending: Vec<CapabilityValue>,
+    /// What people's reports in the evidence library say about this model, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<Evidence>,
     pub state: ControlsState,
+}
+
+/// What the reports in the repository's `evidence/` folder add up to for one definition, as
+/// `scripts/evidence.mjs` writes it to `definitions/evidence-status.tsv`. Facts about the model,
+/// never about anyone's own device.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Evidence {
+    /// Capabilities someone saw working, or read and found sensible.
+    pub verified: Vec<String>,
+    /// Capabilities AnyGear changed and read back without anyone watching the device.
+    #[serde(default)]
+    pub read_back: Vec<String>,
+    /// The connections that verified something: `usb:<product id>` or `wireless:<id>`.
+    #[serde(default)]
+    pub verified_matches: Vec<String>,
+    /// How many people's reports count.
+    #[serde(default)]
+    pub reporters: u32,
+    /// Capabilities someone saw not working.
+    #[serde(default)]
+    pub known_issues: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

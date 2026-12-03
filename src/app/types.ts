@@ -238,6 +238,16 @@ export type CapabilityValue =
   | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
   | { kind: "mouse_button"; value: { button: number; action: ButtonAction } };
 
+/** definitions/evidence-status.tsv for one model, as the service sends it. */
+export interface Evidence {
+  verified: string[];
+  read_back: string[];
+  /** `usb:<product id>` or `wireless:<id>`. */
+  verified_matches: string[];
+  reporters: number;
+  known_issues: string[];
+}
+
 export interface DeviceControls {
   name: string;
   definition: string;
@@ -246,6 +256,8 @@ export interface DeviceControls {
   experimental: boolean;
   /** Nobody has tried AnyGear with this model yet (added from public facts). */
   untested?: boolean;
+  /** What people's reports in the evidence library say about this model. */
+  evidence?: Evidence;
   through_receiver: boolean;
   /** Last known settings of a sleeping wireless device (still editable). */
   asleep: boolean;

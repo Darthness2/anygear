@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261204-3fa9c1d2",
+  "created": "2026-12-04",
+  "source": "user",
+  "anygear": {
+    "version": "0.9.0",
+    "platform": "web",
+    "os": "Windows",
+    "browser": "Edge 137"
+  },
+  "device": {
+    "definition_id": "logitech-g502-hero",
+    "vendor_id": "046d",
+    "product_id": "c08b",
+    "wireless_id": null,
+    "connection": "usb",
+    "name_string": "G502 HERO Gaming Mouse",
+    "firmware": null,
+    "interfaces": [
+      {
+        "usage_page": "ff00",
+        "usage": "0001",
+        "input_report_bytes": 20
+      }
+    ],
+    "report_descriptor_hex": null
+  },
+  "result": "some_worked",
+  "checks": [
+    {
+      "capability": "rev_lights",
+      "kind": "write",
+      "requested": 800,
+      "original": 1600,
+      "readback_matched": true,
+      "observed": "yes",
+      "restored": true
+    },
+    {
+      "capability": "mouse_buttons",
+      "kind": "write",
+      "requested": "Back: off",
+      "original": "Back",
+      "readback_matched": true,
+      "observed": "no",
+      "restored": true
+    },
+    {
+      "capability": "battery",
+      "kind": "read",
+      "plausible": true
+    }
+  ],
+  "notes": "The side button still went back in the browser."
+}

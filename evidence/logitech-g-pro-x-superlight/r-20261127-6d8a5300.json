@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261127-6d8a5300",
+  "created": "2026-11-27",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.1.0", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "logitech-g-pro-x-superlight",
+    "vendor_id": "046d",
+    "wireless_id": "4093",
+    "connection": "receiver"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "battery", "kind": "read", "plausible": true },
+    { "capability": "dpi", "kind": "read", "plausible": true },
+    { "capability": "polling_rate", "kind": "read", "plausible": true },
+    { "capability": "onboard_memory", "kind": "read", "plausible": true },
+    { "capability": "dpi", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "polling_rate", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "onboard_memory", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from the milestone 1 check on the owner's mouse through its Lightspeed receiver. The values used and what the mouse did physically were not recorded."
+}

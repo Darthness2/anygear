@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261128-b86a8813",
+  "created": "2026-11-28",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.5.0", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "atk-rs7-air",
+    "vendor_id": "373b",
+    "product_id": "1220",
+    "connection": "usb",
+    "firmware": "2.02"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "actuation", "kind": "read", "plausible": true },
+    { "capability": "rapid_trigger", "kind": "read", "plausible": true },
+    { "capability": "dead_zone", "kind": "read", "plausible": true },
+    { "capability": "key_pairs", "kind": "read", "plausible": true },
+    { "capability": "tap_hold", "kind": "read", "plausible": true },
+    { "capability": "dks", "kind": "read", "plausible": true },
+    { "capability": "actuation", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "rapid_trigger", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "dead_zone", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "key_pairs", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "tap_hold", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "dks", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from atk_selftest and atk_selftest_keys on the owner's keyboard: every read, and each kind of change read back and restored. Mod-tap, toggle and DKS were set on Insert and removed. What the keys type was not tested by pressing them."
+}

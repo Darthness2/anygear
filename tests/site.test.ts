@@ -12,8 +12,9 @@ const devices = allDevices({
   toml,
   via: readFileSync("definitions/via/keyboards.tsv", "utf8"),
   razer: readFileSync("definitions/razer/mice.tsv", "utf8"),
+  evidence: readFileSync("definitions/evidence-status.tsv", "utf8"),
 });
-const all: Filter = { query: "", kind: "all", testedOnly: false };
+const all: Filter = { query: "", kind: "all", testedOnly: false, everything: true };
 
 test("the device list has every definition, tested ones first", () => {
   assert.equal(devices.length, SUPPORTED.length + VIA_KEYBOARDS + RAZER_MICE);
@@ -29,8 +30,31 @@ test("a definition file says what the device can do and where to find it", () =>
   assert.equal(g502.receiver, true);
   assert.ok(g502.can.includes("DPI") && g502.can.includes("Button remapping"));
   const atk = fromToml(readFileSync("definitions/atk-rs7-air.toml", "utf8"))!;
-  assert.equal(atk.tested, true);
+  assert.equal(atk.id, "atk-rs7-air");
   assert.ok(atk.can.includes("Rapid trigger"));
+});
+
+test("a tested device says what was seen working, by how many people and over which connection", () => {
+  const superlight = devices.find((d) => d.id === "logitech-g-pro-x-superlight")!;
+  assert.equal(superlight.status, "experimental");
+  assert.ok(superlight.verified.includes("DPI") && superlight.verified.includes("Battery"));
+  assert.equal(superlight.testedBy, 1);
+  assert.deepEqual(superlight.triedOver, ["receiver"]);
+  assert.equal(devices.find((d) => d.id === "logitech-g502-hero")!.status, "untested");
+});
+
+test("well-known devices come first; small makers' keyboards wait for a search", () => {
+  const start: Filter = { query: "", kind: "all", testedOnly: false };
+  const shown = devices.filter((d) => matches(d, start));
+  assert.ok(shown.length > 200 && shown.length < 800, String(shown.length));
+  assert.ok(shown.every((d) => d.common));
+  assert.ok(shown.some((d) => d.name.startsWith("Keychron")));
+  const firstUntested = devices.findIndex((d) => !d.tested);
+  assert.ok(devices.slice(firstUntested, firstUntested + 50).every((d) => d.common), "no hobby boards near the top");
+  // A niche board is still found by name or USB ID, and listed when everything is asked for.
+  const niche = devices.find((d) => !d.common)!;
+  assert.ok(devices.some((d) => d === niche && matches(d, { ...start, query: niche.ids[0] })));
+  assert.ok(matches(niche, { ...start, everything: true }));
 });
 
 test("devices are found by name, USB ID in any spelling, or feature", () => {

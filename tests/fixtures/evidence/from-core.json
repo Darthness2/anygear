@@ -1,0 +1,103 @@
+{
+  "anygear": {
+    "os": "Windows",
+    "platform": "desktop",
+    "version": "0.9.0"
+  },
+  "checks": [
+    {
+      "capability": "battery",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "dpi",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "dpi",
+      "kind": "write",
+      "observed": "yes",
+      "original": 1600,
+      "readback_matched": true,
+      "requested": 800,
+      "restored": true
+    },
+    {
+      "capability": "polling_rate",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "polling_rate",
+      "kind": "write",
+      "observed": "yes",
+      "original": 1000,
+      "readback_matched": true,
+      "requested": 500,
+      "restored": true
+    },
+    {
+      "capability": "onboard_memory",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "dpi_stages",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "dpi_stages",
+      "kind": "write",
+      "observed": "yes",
+      "original": "starting step 800 DPI",
+      "readback_matched": true,
+      "requested": "starting step 400 DPI",
+      "restored": true
+    },
+    {
+      "capability": "mouse_buttons",
+      "kind": "read",
+      "plausible": true
+    },
+    {
+      "capability": "mouse_buttons",
+      "kind": "write",
+      "observed": "yes",
+      "original": "Back",
+      "readback_matched": true,
+      "requested": "Back turned off",
+      "restored": true
+    }
+  ],
+  "created": "2026-12-04",
+  "device": {
+    "connection": "receiver",
+    "definition_id": "logitech-g-pro-x-superlight",
+    "interfaces": [
+      {
+        "usage": "0002",
+        "usage_page": "0001"
+      },
+      {
+        "usage": "0001",
+        "usage_page": "ff00"
+      },
+      {
+        "usage": "0002",
+        "usage_page": "ff00"
+      }
+    ],
+    "name_string": "USB Receiver",
+    "product_id": "c547",
+    "vendor_id": "046d",
+    "wireless_id": "4093"
+  },
+  "notes": "Works well.",
+  "report_id": "r-20261204-c751f480",
+  "result": "all_worked",
+  "schema_version": 1,
+  "source": "user"
+}

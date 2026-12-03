@@ -66,6 +66,7 @@ fn superlight_controls(state: ControlsState) -> DeviceControls {
         through_receiver: true,
         asleep: false,
         pending: vec![],
+        evidence: None,
         state,
     }
 }

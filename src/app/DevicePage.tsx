@@ -12,6 +12,7 @@ import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
+import { evidenceDetail } from "./evidence.ts";
 import { reportBug, reportDevice, reportDeviceResult } from "./report.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
@@ -263,7 +264,7 @@ export function DevicePage({
               Untested
             </button>
           ) : controls?.experimental && (
-            <span className="badge" title="Support for this device is new. It works, but hasn’t been confirmed by many people yet.">
+            <span className="badge" title={evidenceDetail(controls.evidence)}>
               <span className="status-dot" data-state="warn" />
               Experimental
             </span>

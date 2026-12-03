@@ -2,15 +2,26 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import viaKeyboards from "../../definitions/via/keyboards.tsv?raw";
 import razerMice from "../../definitions/razer/mice.tsv?raw";
+import evidenceStatus from "../../definitions/evidence-status.tsv?raw";
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
-import { KIND_NAMES, KIND_ONE, allDevices, matches, type Filter, type Kind, type ListedDevice } from "./deviceList.ts";
+import {
+  KIND_NAMES,
+  KIND_ONE,
+  allDevices,
+  hiddenUnlessSearched,
+  matches,
+  type Filter,
+  type Kind,
+  type ListedDevice,
+} from "./deviceList.ts";
 import { deviceReportUrl, deviceRequestUrl } from "./links.ts";
 import { startMotion } from "./motion.ts";
 
 const ownFiles = import.meta.glob<string>("/definitions/*.toml", { query: "?raw", import: "default", eager: true });
 
-const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice });
+const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, evidence: evidenceStatus });
 const TESTED = DEVICES.filter((d) => d.tested).length;
+const NICHE = DEVICES.filter((d) => !d.common).length;
 const KINDS: Kind[] = ["mouse", "keyboard", "wheel"];
 /** Rows drawn at first and per "Show more"; the rest wait, so typing stays quick. */
 const PAGE = 100;
@@ -34,6 +45,11 @@ export function DevicesPage() {
     [deferred],
   );
   const allKinds = KINDS.reduce((n, k) => n + perKind[k], 0);
+  // Small makers' and DIY keyboards the filter would show if someone searched or asked.
+  const waiting = useMemo(
+    () => DEVICES.filter((d) => hiddenUnlessSearched(d, deferred) && matches(d, { ...deferred, everything: true })).length,
+    [deferred],
+  );
 
   const change = (f: Partial<Filter>) => {
     setFilter((prev) => ({ ...prev, ...f }));
@@ -56,9 +72,9 @@ export function DevicesPage() {
           <div className="wrap">
             <h1>Supported devices</h1>
             <p className="lede">
-              {count(DEVICES.length)} mice, keyboards and wheels. {TESTED} have been tried on a real one. The rest
-              were added from public facts: AnyGear reads their limits from the device itself and checks every
-              change before it’s kept.
+              {count(DEVICES.length)} mice, keyboards and wheels, {count(NICHE)} of them keyboards from small makers and
+              DIY kits that show up when you search. {TESTED} have been tried on a real one. The rest were added from
+              public facts: AnyGear reads their limits from the device itself and checks every change before it’s kept.
             </p>
           </div>
         </section>
@@ -96,7 +112,9 @@ export function DevicesPage() {
           <p className="finder-count" aria-live="polite">
             {found.length === DEVICES.length
               ? `All ${count(found.length)} devices`
-              : `${count(found.length)} of ${count(DEVICES.length)} devices`}
+              : waiting > 0
+                ? `${count(found.length)} well-known devices`
+                : `${count(found.length)} of ${count(DEVICES.length)} devices`}
           </p>
 
           {found.length === 0 ? (
@@ -125,6 +143,18 @@ export function DevicesPage() {
                 Show more
               </button>
               <span className="quiet-line">{count(found.length - shown)} more. Searching is quicker.</span>
+            </div>
+          )}
+
+          {found.length <= shown && waiting > 0 && (
+            <div className="finder-more">
+              <button type="button" className="btn btn-secondary" onClick={() => change({ everything: true })}>
+                Show all {count(found.length + waiting)}
+              </button>
+              <span className="quiet-line">
+                Plus {count(waiting)} keyboards from small makers and DIY kits running VIA or Vial. Search for yours by
+                name or USB ID.
+              </span>
             </div>
           )}
         </section>
@@ -162,6 +192,30 @@ export function DevicesPage() {
   );
 }
 
+const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+
+/** What the evidence library says about a tested device, in one or two short lines. */
+function Evidence({ device: d }: { device: ListedDevice }) {
+  if (!d.tested) return null;
+  const ways = [...(d.receiver ? ["receiver"] : []), ...(d.ids.length ? ["cable"] : [])];
+  const notTried = ways.filter((w) => !d.triedOver.includes(w));
+  const parts = [
+    d.verified.length > 0 &&
+      (d.verified.length === d.can.length ? "Everything above seen working" : `Seen working: ${d.verified.join(", ")}`),
+    d.readBack.length > 0 && `Read back: ${d.readBack.join(", ")}`,
+    `Tested by ${people(d.testedBy)}${d.triedOver.length ? ` over ${d.triedOver.join(" and ")}` : ""}`,
+    notTried.length > 0 && `${notTried.join(" and ")} not tried`,
+  ].filter(Boolean);
+  return (
+    <>
+      <span className="device-row-evidence">{parts.join(" · ")}</span>
+      {d.issues.length > 0 && <span className="device-row-issues">Known issue: {d.issues.join(", ")}</span>}
+    </>
+  );
+}
+
+const STATUS_NAMES = { confirmed: "Confirmed", experimental: "Experimental", untested: "Untested" } as const;
+
 function DeviceRow({ device: d }: { device: ListedDevice }) {
   const how = d.receiver ? (d.ids.length ? "Cable or receiver" : "Through its receiver") : null;
   return (
@@ -169,12 +223,13 @@ function DeviceRow({ device: d }: { device: ListedDevice }) {
       <div className="device-row-main">
         <span className="device-row-name">{d.name}</span>
         <span className="device-row-can">{d.can.join(" · ")}</span>
+        <Evidence device={d} />
       </div>
       <span className="device-row-kind">{KIND_ONE[d.kind]}</span>
       <span className="device-row-state">
         {d.tested ? (
           <span className="badge">
-            <span className="status-dot" data-state="ok" /> Tested
+            <span className="status-dot" data-state="ok" /> {STATUS_NAMES[d.status]}
           </span>
         ) : (
           <span className="badge badge-quiet">Untested</span>

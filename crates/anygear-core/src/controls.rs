@@ -126,6 +126,7 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
         through_receiver,
         asleep: false,
         pending: Vec::new(),
+        evidence: def.evidence.clone(),
         state,
     }
 }

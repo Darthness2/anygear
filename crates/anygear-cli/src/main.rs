@@ -5,6 +5,7 @@ mod render;
 use std::process::ExitCode;
 
 use anygear_core::audio::{AudioDevice, AudioValue, Direction};
+use anygear_core::report::{self, Check, CheckKind, CheckResult, Observed};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
     connect_or_start, find_daemon, Client, ClientError, DeviceRef, Endpoint, ServiceStatus,
@@ -53,6 +54,21 @@ enum Command {
         /// Pick the input (microphone) when an output and an input share a name
         #[arg(long)]
         input: bool,
+    },
+    /// Try a few settings on a device, put each back, and write a report for the evidence
+    /// library (see evidence/README.md in AnyGear's repository)
+    Report {
+        /// The device ID from `anygear list`, for example 046d:c547
+        device: String,
+        /// Print only the report's JSON
+        #[arg(long)]
+        json: bool,
+        /// Save the report to this file instead of printing it
+        #[arg(long)]
+        out: Option<std::path::PathBuf>,
+        /// Anything else worth saying, in plain words (no serial numbers or personal details)
+        #[arg(long)]
+        notes: Option<String>,
     },
     /// Change one of a device's settings
     Set {
@@ -264,6 +280,27 @@ async fn run(cli: Cli) -> Result<String, String> {
                 render::render_audio(&after)
             ))
         }
+        Command::Report {
+            device,
+            json,
+            out,
+            notes,
+        } => {
+            let device = parse_device(&device)?;
+            let report = guided_report(&mut client, device, notes, json).await?;
+            let text = serde_json::to_string_pretty(&report).unwrap();
+            match out {
+                Some(path) => {
+                    std::fs::write(&path, format!("{text}\n"))
+                        .map_err(|e| format!("Couldn't save {}: {e}", path.display()))?;
+                    Ok(format!(
+                        "Saved the report to {}. To add it to the evidence library, see evidence/README.md in AnyGear's repository.",
+                        path.display()
+                    ))
+                }
+                None => Ok(text),
+            }
+        }
         Command::Set {
             device,
             setting,
@@ -288,9 +325,117 @@ async fn run(cli: Cli) -> Result<String, String> {
     }
 }
 
+/// Reads one answer to a yes/no question: y, n or s (not sure).
+fn ask(question: &str) -> Observed {
+    use std::io::{BufRead, Write};
+    loop {
+        eprint!("{question} [y]es / [n]o / [s]kip: ");
+        let _ = std::io::stderr().flush();
+        let mut line = String::new();
+        if std::io::stdin().lock().read_line(&mut line).unwrap_or(0) == 0 {
+            return Observed::NotChecked;
+        }
+        if let Some(answer) = answer(&line) {
+            return answer;
+        }
+    }
+}
+
+fn answer(line: &str) -> Option<Observed> {
+    match line.trim().to_lowercase().as_str() {
+        "y" | "yes" => Some(Observed::Yes),
+        "n" | "no" => Some(Observed::No),
+        "s" | "skip" | "not sure" | "" => Some(Observed::NotChecked),
+        _ => None,
+    }
+}
+
+/// Runs a device's guided checks one at a time: each change is made, read back, asked about
+/// and put back before the next. If something can't be put back, it stops and says how to undo
+/// everything.
+async fn guided_report(
+    client: &mut Client,
+    device: DeviceRef,
+    notes: Option<String>,
+    quiet: bool,
+) -> Result<Value, String> {
+    let at = json!({ "vendor_id": device.vendor_id, "product_id": device.product_id });
+    let plan: Value = client
+        .call("device.report_plan", at.clone())
+        .await
+        .map_err(message)?;
+    let checks: Vec<Check> = serde_json::from_value(plan["checks"].clone())
+        .map_err(|e| format!("The service sent a plan this anygear doesn't understand: {e}"))?;
+    if checks.is_empty() {
+        return Err("AnyGear has no checks it can run on this device.".into());
+    }
+    if !quiet {
+        eprintln!(
+            "Checking {} ({} steps). Every change is put back before the next one.\n",
+            plan["name"].as_str().unwrap_or("the device"),
+            checks.len()
+        );
+    }
+    let mut results: Vec<CheckResult> = Vec::new();
+    for check in &checks {
+        match check.kind {
+            CheckKind::Read => {
+                if !quiet {
+                    let ok = if check.plausible == Some(true) {
+                        "looks right"
+                    } else {
+                        "doesn't look right"
+                    };
+                    eprintln!("  {}: {ok}", check.question);
+                }
+                results.push(report::record_read(check));
+            }
+            CheckKind::Write => {
+                let (Some(change), Some(restore)) = (&check.change, &check.restore) else {
+                    continue;
+                };
+                let step = |value| {
+                    let mut p = at.clone();
+                    p["value"] = serde_json::to_value(value).unwrap();
+                    p
+                };
+                let changed: Value = client
+                    .call("device.report_check", step(change))
+                    .await
+                    .map_err(message)?;
+                let matched = changed["matched"] == true;
+                if !matched {
+                    eprintln!("  The device didn't read back what was set.");
+                }
+                let observed = ask(&format!("\n{}", check.question));
+                let restored: Result<bool, String> = client
+                    .call::<Value>("device.report_check", step(restore))
+                    .await
+                    .map(|v| v["matched"] == true)
+                    .map_err(message);
+                results.push(report::record(check, matched, observed, restored)?);
+            }
+        }
+    }
+    let mut params = at;
+    params["checks"] = serde_json::to_value(&results).unwrap();
+    if let Some(notes) = notes {
+        params["notes"] = notes.into();
+    }
+    client.call("device.report", params).await.map_err(message)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn answers_parse() {
+        assert_eq!(answer("Y\n"), Some(Observed::Yes));
+        assert_eq!(answer("no"), Some(Observed::No));
+        assert_eq!(answer(""), Some(Observed::NotChecked));
+        assert_eq!(answer("maybe"), None);
+    }
 
     #[test]
     fn device_ids_parse() {

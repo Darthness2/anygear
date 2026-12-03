@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anygear.app/evidence/device-report.v1.schema.json",
+  "title": "AnyGear device report, version 1",
+  "description": "What happened when someone tried AnyGear with a device. Facts only: no serial numbers, device paths, addresses or anything typed. scripts/evidence.mjs checks every file in evidence/ against this schema and a lint for personal data.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "report_id", "created", "source", "anygear", "device", "result", "checks"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "report_id": { "type": "string", "pattern": "^r-[0-9]{8}-[0-9a-f]{8}$" },
+    "created": { "type": "string", "pattern": "^20[0-9]{2}-[01][0-9]-[0-3][0-9]$" },
+    "source": { "enum": ["user", "maintainer"] },
+    "reporter": {
+      "description": "The GitHub login of whoever sent the report, added when it is put in evidence/. The app leaves it out.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"
+    },
+    "anygear": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "platform", "os"],
+      "properties": {
+        "version": { "type": "string", "pattern": "^[0-9]+[.][0-9]+[.][0-9]+$" },
+        "platform": { "enum": ["desktop", "web"] },
+        "os": { "enum": ["Windows", "macOS", "Linux", "ChromeOS"] },
+        "browser": { "type": ["string", "null"], "pattern": "^[A-Za-z]+ [0-9]+$" }
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["definition_id", "vendor_id", "connection"],
+      "properties": {
+        "definition_id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 80 },
+        "vendor_id": { "type": "string", "pattern": "^[0-9a-f]{4}$" },
+        "product_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{4}$" },
+        "wireless_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{4}$" },
+        "connection": { "enum": ["usb", "receiver"] },
+        "name_string": { "type": ["string", "null"], "maxLength": 100 },
+        "firmware": { "type": ["string", "null"], "maxLength": 40 },
+        "interfaces": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["usage_page", "usage"],
+            "properties": {
+              "usage_page": { "type": "string", "pattern": "^[0-9a-f]{4}$" },
+              "usage": { "type": "string", "pattern": "^[0-9a-f]{4}$" },
+              "input_report_bytes": { "type": ["integer", "null"], "minimum": 0, "maximum": 4096 }
+            }
+          }
+        },
+        "report_descriptor_hex": { "type": ["string", "null"], "pattern": "^(?:[0-9a-f]{2})*$", "maxLength": 8192 }
+      }
+    },
+    "result": { "enum": ["all_worked", "some_worked", "nothing_worked"] },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capability", "kind", "readback_matched", "observed", "restored"],
+            "properties": {
+              "capability": { "$ref": "#/$defs/capability" },
+              "kind": { "const": "write" },
+              "requested": { "$ref": "#/$defs/value" },
+              "original": { "$ref": "#/$defs/value" },
+              "readback_matched": { "type": "boolean" },
+              "observed": { "enum": ["yes", "no", "not_checked"] },
+              "restored": { "type": "boolean" }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["capability", "kind", "plausible"],
+            "properties": {
+              "capability": { "$ref": "#/$defs/capability" },
+              "kind": { "const": "read" },
+              "value": { "$ref": "#/$defs/value" },
+              "plausible": { "type": "boolean" }
+            }
+          }
+        ]
+      }
+    },
+    "notes": { "type": "string", "maxLength": 1000 }
+  },
+  "$defs": {
+    "capability": { "type": "string", "pattern": "^[a-z_]+$", "maxLength": 40 },
+    "value": {
+      "description": "A setting as people read it: a number, a word or a short phrase. Never bytes.",
+      "type": ["integer", "boolean", "string"],
+      "maxLength": 120
+    }
+  }
+}
