@@ -495,7 +495,7 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
 /// a polling rate (which restarts a keyboard) last.
 fn rank(v: &CapabilityValue) -> u8 {
     match v {
-        CapabilityValue::OnboardMemory(_) => 0,
+        CapabilityValue::OnboardMemory(_) | CapabilityValue::LayoutOptions(_) => 0,
         CapabilityValue::KeyMap { .. } => 1,
         CapabilityValue::TapHold { .. }
         | CapabilityValue::Dks { .. }
@@ -733,6 +733,7 @@ mod tests {
             },
             CapabilityState::KeyMap {
                 layout: vec![],
+                layout_options: None,
                 layers: vec![
                     KeyLayer {
                         name: "Windows".into(),

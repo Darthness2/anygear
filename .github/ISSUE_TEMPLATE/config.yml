@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Supported devices
+    url: https://anygear.app/devices
+    about: Check whether your device is supported, by name or USB ID.
+  - name: Report a security problem
+    url: https://github.com/Darthness2/anygear/security/advisories/new
+    about: Please report security problems privately, not as a public issue.

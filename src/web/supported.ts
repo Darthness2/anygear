@@ -30,6 +30,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g502-x", name: "Logitech G502 X", kind: "mouse", tested: false },
   { id: "logitech-g502-x-lightspeed", name: "Logitech G502 X Lightspeed", kind: "mouse", tested: false },
   { id: "logitech-g502-x-plus", name: "Logitech G502 X Plus", kind: "mouse", tested: false },
+  { id: "logitech-g602", name: "Logitech G602", kind: "mouse", tested: false },
   { id: "logitech-g603", name: "Logitech G603", kind: "mouse", tested: false },
   { id: "logitech-g604", name: "Logitech G604", kind: "mouse", tested: false },
   { id: "logitech-g703", name: "Logitech G703", kind: "mouse", tested: false },
@@ -38,6 +39,12 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g900", name: "Logitech G900 Chaos Spectrum", kind: "mouse", tested: false },
   { id: "logitech-g903", name: "Logitech G903", kind: "mouse", tested: false },
   { id: "logitech-g903-hero", name: "Logitech G903 HERO", kind: "mouse", tested: false },
+  { id: "logitech-m325", name: "Logitech M325", kind: "mouse", tested: false },
+  { id: "logitech-m500s", name: "Logitech M500s", kind: "mouse", tested: false },
+  { id: "logitech-m545", name: "Logitech M545", kind: "mouse", tested: false },
+  { id: "logitech-m585", name: "Logitech M585 / M590", kind: "mouse", tested: false },
+  { id: "logitech-m720", name: "Logitech M720 Triathlon", kind: "mouse", tested: false },
+  { id: "logitech-m705", name: "Logitech Marathon M705", kind: "mouse", tested: false },
   { id: "logitech-mx-anywhere-2", name: "Logitech MX Anywhere 2", kind: "mouse", tested: false },
   { id: "logitech-mx-anywhere-2s", name: "Logitech MX Anywhere 2S", kind: "mouse", tested: false },
   { id: "logitech-mx-anywhere-3", name: "Logitech MX Anywhere 3", kind: "mouse", tested: false },
@@ -45,6 +52,11 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-mx-master", name: "Logitech MX Master", kind: "mouse", tested: false },
   { id: "logitech-mx-master-2s", name: "Logitech MX Master 2S", kind: "mouse", tested: false },
   { id: "logitech-mx-master-3", name: "Logitech MX Master 3", kind: "mouse", tested: false },
+  { id: "logitech-mx-master-3s", name: "Logitech MX Master 3S", kind: "mouse", tested: false },
+  { id: "logitech-mx-master-3s-business", name: "Logitech MX Master 3S for Business", kind: "mouse", tested: false },
+  { id: "logitech-mx-master-4", name: "Logitech MX Master 4", kind: "mouse", tested: false },
+  { id: "logitech-mx-anywhere-3s", name: "Logitech MX Anywhere 3S", kind: "mouse", tested: false },
+  { id: "logitech-mx-anywhere-3b", name: "Logitech MX Anywhere 3 for Business", kind: "mouse", tested: false },
   { id: "logitech-mx-vertical", name: "Logitech MX Vertical", kind: "mouse", tested: false },
   { id: "logitech-mx518", name: "Logitech MX518", kind: "mouse", tested: false },
   { id: "atk-rs7-air", name: "ATK RS7 Air", kind: "keyboard", tested: true },
@@ -53,6 +65,18 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
   { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
 ];
+
+/**
+ * How many keyboards running QMK with VIA or Vial AnyGear knows (definitions/via/keyboards.tsv, from
+ * VIA's and Vial's own lists): their keymaps can be changed on every layer. A test keeps this in step.
+ */
+export const VIA_KEYBOARDS = 2144;
+
+/**
+ * How many Razer mice AnyGear knows (definitions/razer/mice.tsv, from OpenRazer's data): their
+ * DPI, polling rate and battery. A test keeps this in step.
+ */
+export const RAZER_MICE = 117;
 
 export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {
   mouse: "Mice",

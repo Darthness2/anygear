@@ -19,6 +19,14 @@ pub trait Transport: Send {
     fn write(&self, report: &[u8]) -> io::Result<()>;
     /// Waits up to `timeout` for one report from any handle. `Ok(None)` means nothing arrived.
     fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>>;
+    /// Sends a feature report (SET_REPORT). The first byte is the report ID.
+    fn send_feature(&self, _report: &[u8]) -> io::Result<()> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
+    /// Asks for feature report `id` (GET_REPORT): `len` bytes, without the report ID.
+    fn get_feature(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -89,6 +97,21 @@ mod native {
             }
             Ok(Self { handles })
         }
+
+        /// Opens one interface (one collection, on Windows) by itself.
+        pub fn open_one(interface: &crate::device::DeviceInterface) -> io::Result<Self> {
+            let path = std::ffi::CString::new(interface.path.clone()).map_err(io::Error::other)?;
+            Ok(Self {
+                handles: vec![(None, open_path(&path)?)],
+            })
+        }
+
+        fn first(&self) -> io::Result<&hidapi::HidDevice> {
+            self.handles
+                .first()
+                .map(|(_, h)| h)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))
+        }
     }
 
     impl Transport for HidTransport {
@@ -102,6 +125,23 @@ mod native {
                 .map(|(_, h)| h)
                 .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))?;
             handle.write(report).map(drop).map_err(io::Error::other)
+        }
+
+        fn send_feature(&self, report: &[u8]) -> io::Result<()> {
+            self.first()?
+                .send_feature_report(report)
+                .map_err(io::Error::other)
+        }
+
+        fn get_feature(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+            let mut buf = vec![0u8; len + 1];
+            buf[0] = id;
+            let n = self
+                .first()?
+                .get_feature_report(&mut buf)
+                .map_err(io::Error::other)?;
+            // hidapi counts the report ID in what it returns.
+            Ok(buf[1..n.clamp(1, len + 1)].to_vec())
         }
 
         fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
@@ -179,6 +219,26 @@ mod web {
             }
             Ok(transport)
         }
+
+        /// Opens one interface (one collection) by itself.
+        pub fn open_one(interface: &crate::device::DeviceInterface) -> io::Result<Self> {
+            let path = interface.path.as_bytes();
+            // SAFETY: the buffer is valid for its length for the duration of the call.
+            let handle = unsafe { crate::web::hid_open(path.as_ptr(), path.len()) };
+            if handle <= 0 {
+                return Err(crate::web::error());
+            }
+            Ok(Self {
+                handles: vec![(None, handle)],
+            })
+        }
+
+        fn first(&self) -> io::Result<i32> {
+            self.handles
+                .first()
+                .map(|(_, h)| *h)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))
+        }
     }
 
     impl Drop for HidTransport {
@@ -223,6 +283,29 @@ mod web {
             match n {
                 0 => Ok(None),
                 n if n > 0 => Ok(Some(buf[..(n as usize).min(buf.len())].to_vec())),
+                _ => Err(crate::web::error()),
+            }
+        }
+
+        fn send_feature(&self, report: &[u8]) -> io::Result<()> {
+            let handle = self.first()?;
+            // SAFETY: the buffer is valid for its length for the duration of the call.
+            match unsafe { crate::web::hid_send_feature(handle, report.as_ptr(), report.len()) } {
+                0 => Ok(()),
+                _ => Err(crate::web::error()),
+            }
+        }
+
+        fn get_feature(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+            let handle = self.first()?;
+            let mut buf = vec![0u8; len];
+            // SAFETY: the buffer is valid for its length for the duration of the call.
+            let n = unsafe { crate::web::hid_get_feature(handle, id, buf.as_mut_ptr(), buf.len()) };
+            match n {
+                n if n >= 0 => {
+                    buf.truncate(n as usize);
+                    Ok(buf)
+                }
                 _ => Err(crate::web::error()),
             }
         }
@@ -276,6 +359,16 @@ impl Transport for MockTransport {
     fn read(&self, _timeout: Duration) -> io::Result<Option<Vec<u8>>> {
         Ok(self.pending.lock().unwrap().pop_front())
     }
+
+    /// Scripted like a write.
+    fn send_feature(&self, report: &[u8]) -> io::Result<()> {
+        self.write(report)
+    }
+
+    /// The next scripted reply, or nothing.
+    fn get_feature(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
+        Ok(self.pending.lock().unwrap().pop_front().unwrap_or_default())
+    }
 }
 
 /// Wraps a transport and remembers every report sent and received, in order. Used to record
@@ -318,6 +411,17 @@ impl<T: Transport> Transport for RecordingTransport<T> {
         if let Some(r) = &report {
             self.log.lock().unwrap().push((false, r.clone()));
         }
+        Ok(report)
+    }
+
+    fn send_feature(&self, report: &[u8]) -> io::Result<()> {
+        self.log.lock().unwrap().push((true, report.to_vec()));
+        self.inner.send_feature(report)
+    }
+
+    fn get_feature(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+        let report = self.inner.get_feature(id, len)?;
+        self.log.lock().unwrap().push((false, report.clone()));
         Ok(report)
     }
 }

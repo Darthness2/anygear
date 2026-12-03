@@ -166,13 +166,24 @@ impl<T: Transport> Hidpp<T> {
     }
 }
 
+/// Logitech Bolt receivers list what is paired to them in another register than Unifying and
+/// Lightspeed receivers do.
+pub const BOLT_RECEIVER: u16 = 0xc548;
+
 /// Reads the wireless product IDs paired to a Logitech receiver, by slot (1 to 6).
 /// Uses only HID++ 1.0 register reads, which never change the receiver.
-pub fn receiver_paired_wpids<T: Transport>(transport: &T) -> Result<Vec<(u8, u16)>, HidppError> {
+///
+/// Long register 0xB5 (pairing information) answers per slot: Unifying and Lightspeed receivers
+/// at sub-address 0x1F + slot, with the ID big-endian at bytes 3-4 of the data; Bolt receivers at
+/// 0x50 + slot, little-endian at bytes 2-3 (as Solaar documents; GPL, facts only).
+pub fn receiver_paired_wpids<T: Transport>(
+    transport: &T,
+    bolt: bool,
+) -> Result<Vec<(u8, u16)>, HidppError> {
     let mut paired = Vec::new();
     for slot in 1..=6u8 {
-        // Read long register 0xB5 (pairing information), sub-address 0x1F + slot.
-        let request = [SHORT, WIRED, 0x83, 0xb5, 0x1f + slot, 0, 0];
+        let sub = if bolt { 0x50 + slot } else { 0x1f + slot };
+        let request = [SHORT, WIRED, 0x83, 0xb5, sub, 0, 0];
         transport.write(&request)?;
         let deadline = Instant::now() + TIMEOUT;
         while Instant::now() < deadline {
@@ -185,9 +196,14 @@ pub fn receiver_paired_wpids<T: Transport>(transport: &T) -> Result<Vec<(u8, u16
             if reply[2] == 0x8f && reply[3] == 0x83 && reply[4] == 0xb5 {
                 break; // Empty slot.
             }
-            if reply[0] == LONG && reply[2] == 0x83 && reply[3] == 0xb5 && reply[4] == 0x1f + slot {
+            if reply[0] == LONG && reply[2] == 0x83 && reply[3] == 0xb5 && reply[4] == sub {
                 if reply.len() >= 9 {
-                    paired.push((slot, u16::from_be_bytes([reply[7], reply[8]])));
+                    let wpid = if bolt {
+                        u16::from_le_bytes([reply[6], reply[7]])
+                    } else {
+                        u16::from_be_bytes([reply[7], reply[8]])
+                    };
+                    paired.push((slot, wpid));
                 }
                 break;
             }
@@ -331,6 +347,30 @@ pub(crate) mod tests {
             ));
         }
         let mock = MockTransport::new(script);
-        assert_eq!(receiver_paired_wpids(&mock).unwrap(), vec![(1, 0x4093)]);
+        assert_eq!(
+            receiver_paired_wpids(&mock, false).unwrap(),
+            vec![(1, 0x4093)]
+        );
+    }
+
+    #[test]
+    fn reads_bolt_receiver_pairings() {
+        // Slot 2 holds a mouse with wireless ID 0xB034 (MX Master 3S), little-endian.
+        let empty = |sub: u8| vec![0x10, 0xff, 0x8f, 0x83, 0xb5, 0x02, 0x00, sub];
+        let slot2 = vec![
+            0x11, 0xff, 0x83, 0xb5, 0x52, 0x02, 0x34, 0xb0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
+        let script = (1..=6u8)
+            .map(|slot| {
+                let sub = 0x50 + slot;
+                let reply = if slot == 2 { slot2.clone() } else { empty(sub) };
+                (vec![SHORT, WIRED, 0x83, 0xb5, sub, 0, 0], vec![reply])
+            })
+            .collect();
+        let mock = MockTransport::new(script);
+        assert_eq!(
+            receiver_paired_wpids(&mock, true).unwrap(),
+            vec![(2, 0xb034)]
+        );
     }
 }

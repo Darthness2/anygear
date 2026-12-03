@@ -1,0 +1,39 @@
+name: Ask for a device
+description: AnyGear doesn't support your keyboard, mouse or wheel yet.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        First check [the list of supported devices](https://anygear.app/devices): search for its name or USB ID.
+        Devices from a family AnyGear already speaks (Logitech HID++, Razer, VIA or Vial keyboards) can usually be added with a small data file.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Maker and model.
+      placeholder: SteelSeries Rival 3
+    validations:
+      required: true
+  - type: input
+    id: id
+    attributes:
+      label: USB ID
+      description: Shown by AnyGear (the device's page or `anygear list`), Windows Device Manager (Hardware IDs, VID and PID), macOS System Information or `lsusb` on Linux.
+      placeholder: 1038:1824
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of device
+      options:
+        - Mouse
+        - Keyboard
+        - Racing wheel or pedals
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you'd like to change
+      description: DPI, lighting, the keymap, button actions and so on. Mention its maker's own app if it has one.

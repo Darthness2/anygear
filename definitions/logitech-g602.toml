@@ -1,0 +1,21 @@
+# Logitech G602, through its wireless receiver.
+# Untested: nobody has tried AnyGear with this model yet. The IDs come from libratbag's device
+# data (MIT, facts only). The driver asks the mouse which HID++ 2.0 features it has, so a
+# feature it lacks is simply not shown.
+# A wireless gaming mouse from 2013. libratbag treats its onboard memory as a special case, so
+# AnyGear doesn't offer it.
+id = "logitech-g602"
+name = "Logitech G602"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi", "polling_rate"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x402c
+
+[dpi]
+min = 250
+max = 2500

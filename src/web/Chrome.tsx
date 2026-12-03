@@ -2,10 +2,22 @@
 
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { Bug } from "lucide-react";
+import { REPO, browserName, bugReportUrl, osName } from "./links.ts";
 
-export const REPO = "https://github.com/Darthness2/anygear";
+export { REPO };
 
-export function SiteHeader({ page }: { page: "home" | "download" }) {
+type Page = "home" | "download" | "devices" | "privacy" | "legal" | "missing";
+
+/** A bug report from the website, saying which browser and system it came from. */
+function siteReportUrl(): string {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const where = `Website (${location.pathname}) in ${browserName(navigator.userAgent)} on ${osName(navigator.userAgent, nav.userAgentData?.platform)}`;
+  return bugReportUrl({ where });
+}
+
+export function SiteHeader({ page }: { page: Page }) {
+  const current = (p: Page) => (page === p ? "page" : undefined);
   return (
     <header className="site-header">
       <div className="wrap site-header-inner">
@@ -17,7 +29,10 @@ export function SiteHeader({ page }: { page: "home" | "download" }) {
           <a className="nav-browser" href="/app">
             Use in browser
           </a>
-          <a href="/download" aria-current={page === "download" ? "page" : undefined}>
+          <a href="/devices" aria-current={current("devices")}>
+            Devices
+          </a>
+          <a href="/download" aria-current={current("download")}>
             Download
           </a>
           <a className="btn btn-secondary" href={REPO}>
@@ -33,8 +48,19 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="wrap site-footer-inner">
-        <span>AnyGear is free software under the GPL 3.0 licence.</span>
-        <a href={REPO}>Source on GitHub</a>
+        <div className="footer-about">
+          <p>AnyGear is free software under the GPL 3.0 licence.</p>
+          <p>Not made by or affiliated with any device maker. Product names belong to their owners.</p>
+        </div>
+        <nav className="footer-nav" aria-label="More">
+          <a className="btn btn-secondary footer-report" href={siteReportUrl()}>
+            <Bug size={15} strokeWidth={1.8} aria-hidden="true" /> Report a bug
+          </a>
+          <a href="/devices">Supported devices</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/legal">Terms and licences</a>
+          <a href={REPO}>Source on GitHub</a>
+        </nav>
       </div>
       {/* Cookieless page-view counts and loading-speed measurements, website only (never the app). */}
       <Analytics />

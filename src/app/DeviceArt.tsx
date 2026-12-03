@@ -4,6 +4,7 @@ import type { IconKind } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { layoutKeys, physicalKeys, posKey, type KeyAt } from "./keys.ts";
 import type { CapabilityState, DeviceControls } from "./types.ts";
+import { placeVia, useViaLayout, viaLayoutId, type BoardKey } from "./viaLayout.ts";
 
 /** How a keyboard's keys are lit, for its picture. */
 export type ArtLook =
@@ -14,7 +15,7 @@ export type ArtLook =
 
 /** A device's picture on the home screen. */
 export type Art =
-  | { kind: "keyboard"; keys: KeyAt[]; look: ArtLook }
+  | { kind: "keyboard"; keys: KeyAt[]; look: ArtLook; via?: { definition: string; options?: number } }
   | { kind: "mouse" }
   | { kind: "wheel" }
   | { kind: "icon"; icon: IconKind };
@@ -27,9 +28,13 @@ function cap<K extends CapabilityState["kind"]>(c: DeviceControls | null | undef
 /** The picture for a device, from what it reports: a keyboard is drawn from its own keys. */
 export function artFor(controls: DeviceControls | null | undefined, icon: IconKind): Art {
   const current = cap(controls, "actuation")?.keys;
-  const keys = current && physicalKeys(current, cap(controls, "key_map")?.layout);
+  const keyMap = cap(controls, "key_map");
+  // A VIA keyboard is drawn from VIA's layout data, named by its first layer.
+  const via = viaLayoutId(controls?.definition) && keyMap ? { definition: controls!.definition, options: keyMap.layout_options } : undefined;
+  const keys = current ? physicalKeys(current, keyMap?.layout) : via ? keyMap?.layout.filter((k) => k.code !== 0) : undefined;
   if (keys && keys.length > 0) {
-    const zone = cap(controls, "lighting")?.zones.find((z) => z.id === "keys");
+    const zones = cap(controls, "lighting")?.zones;
+    const zone = zones?.find((z) => z.id === "keys") ?? zones?.find((z) => z.id === "backlight") ?? zones?.find((z) => z.id === "underglow");
     const effect = zone?.effects.find((e) => e.id === zone.effect);
     const glow = zone ? 0.3 + 0.7 * (zone.brightness / Math.max(1, zone.brightness_max)) : 0;
     let look: ArtLook = { kind: "off" };
@@ -41,7 +46,7 @@ export function artFor(controls: DeviceControls | null | undefined, icon: IconKi
       } else if ((effect.colorful && zone.colorful) || !effect.color) look = { kind: "rainbow", glow };
       else look = { kind: "solid", color: zone.color, glow };
     }
-    return { kind: "keyboard", keys: keys.map(({ row, col, code }) => ({ row, col, code })), look };
+    return { kind: "keyboard", keys: keys.map(({ row, col, code }) => ({ row, col, code })), look, via };
   }
   if (icon === "mouse") return { kind: "mouse" };
   if (icon === "wheel") return { kind: "wheel" };
@@ -52,10 +57,14 @@ export function artFor(controls: DeviceControls | null | undefined, icon: IconKi
  * A keyboard drawn from its own keys, lit the way backlit keyboards are: the keycaps stay dark,
  * and the light shows through each legend and spills onto the plate around the keys.
  */
-function KeyboardArt({ keys, look }: { keys: KeyAt[]; look: ArtLook }) {
+function KeyboardArt({ keys, look, via }: { keys: KeyAt[]; look: ArtLook; via?: { definition: string; options?: number } }) {
   const signature = keys.map((k) => `${k.row}:${k.col}`).join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const layout = useMemo(() => layoutKeys(keys), [signature]);
+  const viaLayout = useViaLayout(via?.definition);
+  const layout = useMemo(
+    () => (viaLayout ? placeVia(viaLayout, via?.options, new Map(keys.map((k) => [posKey(k), k.code]))) : layoutKeys(keys)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [signature, viaLayout, via?.options],
+  );
   const blur = `art-blur-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const u = 10;
   const pad = 6;
@@ -78,8 +87,13 @@ function KeyboardArt({ keys, look }: { keys: KeyAt[]; look: ArtLook }) {
     x: pad + k.x * u + 0.8,
     y: pad + k.y * u + 0.8,
     width: k.w * u - 1.6,
-    height: u - 1.6,
+    height: ((k as BoardKey).h ?? 1) * u - 1.6,
   });
+  // Turned keys (ergonomic boards) turn about the point VIA's layout gives.
+  const turn = (k: (typeof layout.keys)[number]) => {
+    const b = k as BoardKey;
+    return b.r ? `rotate(${b.r} ${pad + (b.x + (b.ox ?? 0)) * u} ${pad + (b.y + (b.oy ?? 0)) * u})` : undefined;
+  };
   return (
     <svg className="art art-keyboard" viewBox={`0 0 ${w} ${h}`} data-look={look.kind} aria-hidden="true" style={{ "--glow": glow } as React.CSSProperties}>
       <defs>
@@ -91,13 +105,13 @@ function KeyboardArt({ keys, look }: { keys: KeyAt[]; look: ArtLook }) {
       {/* The light on the plate, under and between the keys. */}
       <g className="art-spill" filter={`url(#${blur})`}>
         {keysLit.map(({ k, color }) =>
-          color ? <rect key={posKey(k)} {...cap(k)} rx={2} style={{ "--c": color } as React.CSSProperties} /> : null,
+          color ? <rect key={posKey(k)} {...cap(k)} rx={2} transform={turn(k)} style={{ "--c": color } as React.CSSProperties} /> : null,
         )}
       </g>
       {keysLit.map(({ k, color }) => {
         const c = cap(k);
         return (
-          <g key={posKey(k)} className="art-key" data-lit={color ? "" : undefined} style={color ? ({ "--c": color } as React.CSSProperties) : undefined}>
+          <g key={posKey(k)} className="art-key" transform={turn(k)} data-lit={color ? "" : undefined} style={color ? ({ "--c": color } as React.CSSProperties) : undefined}>
             <rect className="art-cap" {...c} rx={1.6} />
             {/* The legend, top left, where the light shines through. */}
             <rect className="art-legend" x={c.x + 1.6} y={c.y + 1.6} width={Math.min(3.2, c.width - 3.2)} height={1.4} rx={0.7} />
@@ -146,7 +160,7 @@ function WheelArt() {
 export function DeviceArt({ art }: { art: Art }) {
   switch (art.kind) {
     case "keyboard":
-      return <KeyboardArt keys={art.keys} look={art.look} />;
+      return <KeyboardArt keys={art.keys} look={art.look} via={art.via} />;
     case "mouse":
       return <MouseArt />;
     case "wheel":

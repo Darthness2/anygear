@@ -877,3 +877,28 @@
 .pm-import {
   margin-top: calc(-1 * var(--space-2));
 }
+
+/* While a VIA keyboard's layout loads (it comes from a file, so this is brief). */
+.km-loading {
+  margin: 0;
+  padding: var(--space-5) 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* A VIA keyboard's layout choices, under its board: what it is built as. */
+.km-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--fg-muted);
+}
+
+.km-layout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

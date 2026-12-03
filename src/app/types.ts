@@ -210,7 +210,7 @@ export type CapabilityState =
   | { kind: "live_input"; pedals: string[] }
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
-  | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[] }
+  | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[]; layout_options?: number }
   /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
   | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }
   | { kind: "mouse_buttons"; buttons: MouseButton[] };
@@ -234,6 +234,7 @@ export type CapabilityValue =
   | { kind: "key_colors"; value: KeyColor[] }
   | { kind: "keyboard_options"; value: KeyboardOptions }
   | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } }
+  | { kind: "layout_options"; value: number }
   | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
   | { kind: "mouse_button"; value: { button: number; action: ButtonAction } };
 

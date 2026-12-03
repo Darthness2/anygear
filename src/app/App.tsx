@@ -11,6 +11,7 @@ import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, h
 import { Overview } from "./Overview.tsx";
 import { onWeb, webBackend } from "./platform.ts";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
+import { reportBug, reportDevice } from "./report.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
 import { Sidebar, type SidebarGroup, type SidebarItem } from "./Sidebar.tsx";
 import { TitleBar } from "./TitleBar.tsx";
@@ -385,6 +386,7 @@ export function App() {
           searching={searching}
           footer={footer}
           extra={hiddenToggle}
+          onReport={() => reportBug({ version, device: currentDevice ? reportDevice(currentDevice, known[deviceKey(currentDevice)]) : null })}
         />
 
         <main className="content" ref={contentRef}>
@@ -440,6 +442,7 @@ export function App() {
               device={currentDevice}
               onControls={onControls}
               show={showControls(deviceKey(currentDevice))}
+              version={version}
             />
           )}
         </main>

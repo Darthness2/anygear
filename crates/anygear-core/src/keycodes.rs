@@ -68,6 +68,19 @@ pub fn assignable(code: u16, layer: u8, layers: u8) -> bool {
         .is_some_and(|target| target < layers)
 }
 
+/// Whether a key on `layer` may be set to `code` on firmware from before QMK 0.19 (VIA
+/// protocol 11 and older), which numbers layer, lighting and newer media keys differently: only
+/// plain keys, the media keys both numberings share, and modifier combinations.
+pub fn assignable_legacy(code: u16, layer: u8) -> bool {
+    match code {
+        NO => true,
+        TRANSPARENT => layer > 0,
+        _ if basic(code) || (0xa5..=0xbe).contains(&code) => true,
+        _ if MODS.contains(&code) => (code >> 8) & 0x0f != 0 && plain(code & 0xff),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -77,6 +90,18 @@ mod tests {
         layers: u8,
         allowed: Vec<(u8, u16, String)>,
         refused: Vec<(u8, u16, String)>,
+    }
+
+    #[test]
+    fn old_firmware_gets_only_codes_both_numberings_share() {
+        assert!(assignable_legacy(0x04, 0));
+        assert!(assignable_legacy(0x0204, 0)); // Shift+A
+        assert!(assignable_legacy(0xa9, 0)); // Volume up
+        assert!(!assignable_legacy(TRANSPARENT, 0));
+        assert!(assignable_legacy(TRANSPARENT, 1));
+        assert!(!assignable_legacy(0x5221, 0)); // MO(1) today, something else then
+        assert!(!assignable_legacy(0x7820, 0)); // Lighting today, a mod-tap then
+        assert!(!assignable_legacy(0xc1, 0)); // Mission Control today, a Fn key then
     }
 
     #[test]

@@ -103,6 +103,10 @@ pub enum CapabilityState {
         layers: Vec<KeyLayer>,
         /// What each key is on the factory first layer: how to draw it, whatever it does now.
         layout: Vec<KeyCode>,
+        /// For a VIA keyboard, which of its layout choices are in use (split backspace, the
+        /// bottom row and so on), packed as VIA packs them. The app draws keys from this.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        layout_options: Option<u32>,
     },
     /// The DPI steps a mouse moves through, saved in its onboard memory: the one it starts at,
     /// and the one it drops to while a DPI shift button is held. Used while onboard memory is on.
@@ -407,6 +411,9 @@ pub enum CapabilityValue {
     /// Sets these keys' own colours.
     KeyColors(Vec<KeyColor>),
     KeyboardOptions(KeyboardOptions),
+    /// Which of a VIA keyboard's layout choices are in use (split backspace, the bottom row and
+    /// so on), packed as VIA packs them. Only changes how the keyboard is drawn.
+    LayoutOptions(u32),
     /// Sets what these keys do on one layer. A mod-tap, toggle or DKS key changed on the first
     /// layer becomes a plain key and its entry is emptied.
     KeyMap {

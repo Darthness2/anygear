@@ -4,6 +4,7 @@ import { onWeb } from "./platform.ts";
 import { Card } from "./cards.tsx";
 import type { Prefs } from "./prefs.ts";
 import { Updater } from "./Updater.tsx";
+import { SITE, openExternal, reportBug } from "./report.ts";
 
 async function autostart() {
   if (!inTauri) return null;
@@ -26,6 +27,22 @@ function Switch({ on, label, onChange, disabled }: { on: boolean; label: string;
   return (
     <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}>
       <span />
+    </button>
+  );
+}
+
+/** One of the website's pages: a plain link on the website, the browser from the desktop app. */
+function PageLink({ path, children }: { path: string; children: React.ReactNode }) {
+  if (onWeb) {
+    return (
+      <a className="btn btn-ghost" href={path} target="_blank" rel="noopener">
+        {children}
+      </a>
+    );
+  }
+  return (
+    <button type="button" className="btn btn-ghost" onClick={() => openExternal(`${SITE}${path}`)}>
+      {children}
     </button>
   );
 }
@@ -102,6 +119,23 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
           }
         >
           <span className="mono setting-value">{version ?? "…"}</span>
+        </Row>
+        <Row
+          title="Found a problem?"
+          note="Opens a short form on GitHub with the app version filled in. Sending it needs a GitHub account, and reports are public."
+        >
+          <button type="button" className="btn btn-secondary" onClick={() => reportBug({ version })}>
+            Report a bug
+          </button>
+        </Row>
+        <Row
+          title="Privacy and licences"
+          note="AnyGear has no accounts and sends nothing about your devices anywhere. It’s free software with no warranty."
+        >
+          <div className="setting-links">
+            <PageLink path="/privacy">Privacy</PageLink>
+            <PageLink path="/legal">Terms and licences</PageLink>
+          </div>
         </Row>
         {onWeb ? (
           <Row

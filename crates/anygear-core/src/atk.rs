@@ -1013,7 +1013,11 @@ pub fn read_all<T: Transport>(
                 code: base[index(k)],
             })
             .collect();
-        caps.push(CapabilityState::KeyMap { layers, layout });
+        caps.push(CapabilityState::KeyMap {
+            layers,
+            layout,
+            layout_options: None,
+        });
     }
     if features.options {
         caps.push(CapabilityState::KeyboardOptions(atk.options()?.0));

@@ -11,8 +11,8 @@ const PRINCIPLES = [
     text: "Whole families of devices share a protocol. AnyGear learns the protocol once, so supporting a new model is usually a small data file.",
   },
   {
-    title: "Add your own device",
-    text: "If yours isn’t supported, the app runs a safe, read-only check and sends what it finds, so the next person with it gets it working.",
+    title: "Ask for your device",
+    text: "If yours isn’t on the list, ask for it with its USB ID. A device from a family AnyGear already speaks usually needs only a small data file.",
   },
   {
     title: "Safe by default",
@@ -22,11 +22,14 @@ const PRINCIPLES = [
 
 const MILESTONES = [
   { done: true, text: "Find every device that’s plugged in" },
-  { done: true, text: "Logitech mice: battery, DPI and polling rate" },
-  { done: true, text: "The desktop app" },
-  { done: true, text: "Logitech wheels: rotation range and centring" },
+  { done: true, text: "Logitech mice: DPI, buttons and onboard memory" },
+  { done: true, text: "The desktop app, with profiles" },
+  { done: true, text: "Logitech wheels: rotation range, centring and a pedal test" },
+  { done: true, text: "Hall effect keyboards: rapid trigger, snap tap and keymaps" },
+  { done: true, text: "Razer mice, and keyboards with VIA or Vial" },
+  { done: true, text: "AnyGear in the browser, with nothing to install" },
   { done: false, text: "Add an unsupported device from inside the app" },
-  { done: false, text: "First release for Windows, macOS and Linux" },
+  { done: false, text: "Signed installers and the first full release" },
 ];
 
 export function Home() {
@@ -42,7 +45,7 @@ export function Home() {
           <div className="wrap">
             <span className="badge">
               <span className="status-dot" data-state="ok" />
-              In development
+              Free preview
             </span>
             <h1>
               One app for every accessory you plug in.
@@ -100,8 +103,8 @@ export function Home() {
             </span>
           </div>
           <p className="caption">
-            Real output from the developer’s desk. AnyGear finds all of them, and can
-            already change settings on the Superlight and the G29.
+            Real output from the developer’s desk. AnyGear finds all of them, and sets up the
+            Superlight, the G29 and the RS7 Air. <a href="/devices">See every supported device</a>.
           </p>
         </section>
 
@@ -134,8 +137,8 @@ export function Home() {
             ))}
           </ol>
           <p className="road-note">
-            A preview with Superlight and G29 settings is{" "}
-            <a href="/download">ready to download</a>.{" "}
+            The preview is <a href="/download">ready to download</a>, or{" "}
+            <a href="/app">use it in your browser</a>.{" "}
             <a href={REPO}>Follow the project on GitHub</a> to see the rest come together.
           </p>
         </section>

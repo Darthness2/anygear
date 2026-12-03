@@ -12,7 +12,7 @@ use crate::hidpp::{self, Hidpp, HidppError};
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::HidTransport;
-use crate::{atk, logitech, logitech_wheel};
+use crate::{atk, keycodes, logitech, logitech_wheel, razer, via};
 
 pub trait Controls: Send + Sync {
     /// The device's controls, or `None` when AnyGear has no definition for it.
@@ -106,7 +106,8 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
     }
     // Perhaps a receiver: look at what is paired to it (register reads only).
     let transport = HidTransport::open(device, &hidpp::COLLECTIONS).map_err(|e| e.to_string())?;
-    let paired = hidpp::receiver_paired_wpids(&transport).map_err(|e| e.to_string())?;
+    let bolt = device.product_id == hidpp::BOLT_RECEIVER;
+    let paired = hidpp::receiver_paired_wpids(&transport, bolt).map_err(|e| e.to_string())?;
     for (slot, wpid) in paired {
         if let Some(def) = definitions::for_wireless(device.vendor_id, wpid) {
             return Ok(Some(Resolved::Paired(def, slot)));
@@ -258,6 +259,116 @@ fn allowed(def: &Definition, original: Option<&Profile>, value: &CapabilityValue
     }
 }
 
+fn open_via(device: &PhysicalDevice) -> Result<via::Via<HidTransport>, String> {
+    HidTransport::open(device, &via::COLLECTION)
+        .map(via::Via::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+fn via_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let matrix = atk_matrix(def)?;
+    let spec = def.via.clone().unwrap_or_default();
+    let caps = via::read_all(&open_via(device)?, matrix.rows, matrix.cols, &spec)
+        .map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+    })
+}
+
+/// Which collection of a Razer mouse answered, and to which transaction ID, by the device's first
+/// path: finding out can take a second, and the app asks every few seconds.
+type RazerFound = std::collections::HashMap<String, (String, u8)>;
+static RAZER_FOUND: std::sync::Mutex<Option<RazerFound>> = std::sync::Mutex::new(None);
+
+/// Opens the collection of a Razer mouse that answers Razer's commands. Which one it is differs
+/// between models (and the browser hides some), so each is asked for the firmware version, a
+/// read, until one answers.
+fn open_razer(
+    device: &PhysicalDevice,
+    spec: &razer::Spec,
+) -> Result<razer::Razer<HidTransport>, String> {
+    let key = device
+        .interfaces
+        .first()
+        .map(|i| i.path.clone())
+        .unwrap_or_default();
+    let known = RAZER_FOUND
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Default::default)
+        .get(&key)
+        .cloned();
+    if let Some((path, tid)) = known {
+        if let Some(interface) = device.interfaces.iter().find(|i| i.path == path) {
+            if let Ok(t) = HidTransport::open_one(interface) {
+                return Ok(razer::Razer::new(t, tid));
+            }
+        }
+    }
+    // Razer's software uses the first interface (the fourth on a few models), the mouse's own
+    // collection first.
+    let mut candidates: Vec<_> = device.interfaces.iter().collect();
+    candidates.sort_by_key(|i| {
+        let interface = match i.interface_number {
+            0 => 0,
+            3 => 1,
+            -1 => 2,
+            _ => 3,
+        };
+        let usage = match (i.usage_page, i.usage) {
+            (0x01, 0x02) => 0,
+            (page, _) if page >= 0xff00 => 1,
+            _ => 2,
+        };
+        (interface, usage)
+    });
+    for interface in candidates {
+        let Ok(t) = HidTransport::open_one(interface) else {
+            continue;
+        };
+        let mouse = razer::Razer::new(t, spec.transaction_id);
+        if mouse.firmware().is_ok() {
+            RAZER_FOUND
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .get_or_insert_with(Default::default)
+                .insert(key, (interface.path.clone(), mouse.transaction_id()));
+            return Ok(mouse);
+        }
+    }
+    Err("The mouse didn't answer. If it's wireless, move it to wake it; if Razer Synapse is running, close it and try again.".into())
+}
+
+fn razer_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let spec = def.razer.as_ref().ok_or(NOT_ALLOWED)?;
+    let mouse = open_razer(device, spec)?;
+    match razer::read_all(&mouse, spec) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(razer::RazerError::NoReply) => Ok(ControlsState::NotResponding),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
+fn apply_razer(
+    def: &Definition,
+    device: &PhysicalDevice,
+    value: CapabilityValue,
+) -> Result<(), String> {
+    let spec = def.razer.as_ref().ok_or(NOT_ALLOWED)?;
+    let mouse = open_razer(device, spec)?;
+    let result = match value {
+        CapabilityValue::Dpi(dpi) => mouse.set_dpi(dpi),
+        CapabilityValue::PollingRate(hz) => match &spec.polling {
+            Some((command, _)) => mouse.set_polling_rate(*command, hz),
+            None => return Err(NOT_ALLOWED.into()),
+        },
+        _ => return Err("That setting isn't available on this mouse.".into()),
+    };
+    result.map_err(|e| capitalise(&e.to_string()))
+}
+
 fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
     let matrix = atk_matrix(def)?;
     let caps = atk::read_all(&open_atk(device)?, matrix, &atk_features(def))
@@ -316,6 +427,12 @@ impl HidControls {
             }
             Resolved::Wired(def) if def.family == "atk-he" => {
                 Ok(wrap(def, false, atk_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "via" => {
+                Ok(wrap(def, false, via_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "razer" => {
+                Ok(wrap(def, false, razer_state(def, device)?))
             }
             Resolved::Wired(def) => {
                 let t =
@@ -512,6 +629,12 @@ impl HidControls {
                     .set(&key, name, stored)
                     .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
             }
+            (Resolved::Wired(def), value) if def.family == "via" => {
+                self.apply_via(def, device, value)?;
+            }
+            (Resolved::Wired(def), value) if def.family == "razer" => {
+                apply_razer(def, device, value)?;
+            }
             (Resolved::Wired(def), value) if def.family == "atk-he" => {
                 let pair_slots = atk_features(def).pair_slots;
                 // Actuation goes key by key, so keys before a refused one have already moved.
@@ -542,6 +665,91 @@ impl HidControls {
             }
         }
         Ok(())
+    }
+}
+
+impl HidControls {
+    /// Sets keys on a VIA keyboard, within what its firmware says it has: its own layer count,
+    /// and on firmware from before QMK 0.19 only the keycodes both numberings share. A key may
+    /// still go back to what it was when AnyGear first saw the keyboard.
+    fn apply_via(
+        &self,
+        def: &Definition,
+        device: &PhysicalDevice,
+        value: CapabilityValue,
+    ) -> Result<(), String> {
+        let keyboard = open_via(device)?;
+        let info = keyboard.info().map_err(|e| capitalise(&e.to_string()))?;
+        let failed =
+            |e: via::ViaError| format!("{} Nothing else was changed.", capitalise(&e.to_string()));
+        let (layer, keys) = match value {
+            CapabilityValue::KeyMap { layer, keys } => (layer, keys),
+            CapabilityValue::LayoutOptions(options) => {
+                return keyboard.set_layout_options(options).map_err(failed);
+            }
+            CapabilityValue::Lighting {
+                zone,
+                effect,
+                brightness,
+                speed,
+                color,
+                ..
+            } => {
+                if info.legacy {
+                    return Err("This keyboard's firmware is older than QMK 0.19, so AnyGear can't change its lighting.".into());
+                }
+                let spec = def
+                    .via
+                    .as_ref()
+                    .and_then(|v| v.zone(&zone))
+                    .ok_or(NOT_ALLOWED)?;
+                return keyboard
+                    .set_light(spec, effect, brightness, speed, color)
+                    .map_err(failed);
+            }
+            _ => return Err("That setting isn't available on this keyboard.".into()),
+        };
+        if layer >= info.layers {
+            return Err(format!(
+                "This keyboard has {} layers, so there is no {}.",
+                info.layers,
+                via::layer_name(layer)
+            ));
+        }
+        let original = self.original(device);
+        let fits = |k: &crate::capability::KeyCode| {
+            let usable = if info.legacy {
+                keycodes::assignable_legacy(k.code, layer)
+            } else {
+                keycodes::assignable(k.code, layer, info.layers)
+            };
+            usable
+                || original.as_ref().and_then(|p| {
+                    profiles::original_code(
+                        p,
+                        layer,
+                        crate::capability::KeyPos {
+                            row: k.row,
+                            col: k.col,
+                        },
+                    )
+                }) == Some(k.code)
+        };
+        if !keys.iter().all(fits) {
+            return Err(if info.legacy {
+                "This keyboard's firmware is older than QMK 0.19, so AnyGear can only give its keys letters, symbols, media keys and shortcuts.".into()
+            } else {
+                NOT_ALLOWED.into()
+            });
+        }
+        via::set_keys(&keyboard, layer, &keys).map_err(|e| {
+            let e = capitalise(&e.to_string());
+            if keys.len() > 1 {
+                format!("{e} Keys before it may already have changed; the page shows each key as it is now.")
+            } else {
+                e
+            }
+        })
     }
 }
 

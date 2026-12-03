@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { SUPPORTED } from "../src/web/supported.ts";
+import { RAZER_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
 
 test("the website's device list matches the definition files", () => {
   const files = readdirSync("definitions").filter((n) => n.endsWith(".toml"));
@@ -14,4 +14,18 @@ test("the website's device list matches the definition files", () => {
     .sort((a, b) => a.id!.localeCompare(b.id!));
   const listed = [...SUPPORTED].sort((a, b) => a.id.localeCompare(b.id));
   assert.deepEqual(listed, fromFiles);
+});
+
+test("the website's VIA keyboard count matches the bundled list", () => {
+  const lines = readFileSync("definitions/via/keyboards.tsv", "utf8")
+    .split("\n")
+    .filter((l) => l && !l.startsWith("#"));
+  assert.equal(VIA_KEYBOARDS, lines.length);
+});
+
+test("the website's Razer mouse count matches the bundled list", () => {
+  const lines = readFileSync("definitions/razer/mice.tsv", "utf8")
+    .split("\n")
+    .filter((l) => l && !l.startsWith("#"));
+  assert.equal(RAZER_MICE, lines.length);
 });
