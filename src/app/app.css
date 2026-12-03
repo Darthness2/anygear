@@ -2576,23 +2576,34 @@ kbd {
   margin: 0;
 }
 
+/* A dark keycap, a touch lighter at the top. */
 .lp-key {
   --c: transparent;
-  background: var(--bg);
+  background: linear-gradient(to bottom, var(--bg-hover), var(--bg-raised));
   color: var(--fg-faint);
   transition:
-    background-color var(--dur-med) var(--ease),
+    background var(--dur-med) var(--ease),
+    border-color var(--dur-med) var(--ease),
     box-shadow var(--dur-med) var(--ease),
     color var(--dur-med) var(--ease);
 }
 
+/*
+ * Lit keys stay dark, like shine-through keycaps on a real board: the light comes through the
+ * legend, rims the keycap and spills onto the plate around it. Brightness (--glow) sets how much.
+ */
 .lp-key[data-lit] {
-  border-color: color-mix(in srgb, var(--c) 55%, var(--line));
-  background: color-mix(in srgb, var(--c) calc(var(--glow) * 60%), var(--bg));
+  border-color: color-mix(in srgb, var(--c) calc(25% + var(--glow) * 40%), var(--line));
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--c) calc(var(--glow) * 8%), var(--bg-hover)),
+    color-mix(in srgb, var(--c) calc(var(--glow) * 16%), var(--bg-raised))
+  );
   box-shadow:
-    0 0 calc(var(--glow) * 14px) color-mix(in srgb, var(--c) calc(var(--glow) * 55%), transparent),
-    inset 0 -2px 0 color-mix(in srgb, var(--c) calc(var(--glow) * 80%), transparent);
-  color: color-mix(in srgb, var(--fg) 85%, var(--c));
+    0 0 calc(2px + var(--glow) * 12px) color-mix(in srgb, var(--c) calc(10% + var(--glow) * 45%), transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--c) calc(var(--glow) * 70%), transparent);
+  color: color-mix(in srgb, var(--c) calc(50% + var(--glow) * 35%), var(--fg));
+  text-shadow: 0 0 calc(var(--glow) * 8px) color-mix(in srgb, var(--c) 80%, transparent);
 }
 
 /* Rainbow effects: each key's hue follows its place across the board, and turns over time. */
@@ -2997,16 +3008,35 @@ kbd {
 
 .art-key {
   --c: transparent;
+}
+
+.art-cap {
   fill: var(--bg-hover);
   stroke: var(--line);
   stroke-width: 0.4;
+  transition:
+    fill var(--dur-slow) var(--ease),
+    stroke var(--dur-slow) var(--ease);
+}
+
+.art-legend {
+  fill: var(--line-strong);
   transition: fill var(--dur-slow) var(--ease);
 }
 
-.art-key[data-lit] {
-  fill: color-mix(in srgb, var(--c) calc(var(--glow) * 85%), var(--bg));
-  stroke: color-mix(in srgb, var(--c) 60%, transparent);
-  filter: drop-shadow(0 0 calc(var(--glow) * 2.5px) var(--c));
+/* Lit: the keycap stays dark with a faint tint, its edge and legend carry the colour. */
+.art-key[data-lit] .art-cap {
+  fill: color-mix(in srgb, var(--c) calc(var(--glow) * 16%), var(--bg-hover));
+  stroke: color-mix(in srgb, var(--c) calc(25% + var(--glow) * 45%), transparent);
+}
+
+.art-key[data-lit] .art-legend {
+  fill: color-mix(in srgb, var(--c) calc(55% + var(--glow) * 30%), var(--fg));
+}
+
+.art-spill rect {
+  fill: var(--c);
+  opacity: calc(0.15 + var(--glow) * 0.6);
 }
 
 .art-keyboard[data-look="rainbow"] {

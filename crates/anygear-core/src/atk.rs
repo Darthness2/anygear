@@ -56,6 +56,14 @@ const EMPTY_TERM: u16 = 200;
 
 const ACTUATION: u8 = 0x03;
 const RAPID: u8 = 0x07;
+/// Every key's rapid trigger as one table, four keys a message. ATK's own app writes rapid trigger
+/// only this way: the one-key write (`RAPID`) keeps just the low byte of each distance.
+const RAPID_TABLE: u8 = 0x0e;
+const RAPID_TABLE_KEYS: usize = 4;
+/// What a table message does to the stored copy: the first erases it, the last saves it.
+const FLASH_NORMAL: u8 = 0;
+const FLASH_ERASE: u8 = 1;
+const FLASH_SAVE: u8 = 2;
 const DEAD_ZONE: u8 = 0x0b;
 const PAIRS: u8 = 0x20;
 const TRAVEL: u8 = 0x24;
@@ -197,6 +205,11 @@ const PAIR_READ: u8 = 1;
 const PAIR_WRITE: u8 = 3;
 
 const REPLY_WAIT: Duration = Duration::from_millis(300);
+/// How long ATK's app waits after erasing and after saving a table.
+#[cfg(not(test))]
+const TABLE_PAUSE: Duration = Duration::from_millis(200);
+#[cfg(test)]
+const TABLE_PAUSE: Duration = Duration::from_millis(0);
 
 #[derive(Debug)]
 pub enum AtkError {
@@ -357,12 +370,15 @@ impl<T: Transport> Atk<T> {
         Ok(())
     }
 
-    /// (enabled, press, release)
+    /// (enabled, press, release). A key in a snap tap pair reports its pair's switch.
     pub fn rapid(&self, k: KeyPos) -> Result<(bool, u16, u16), AtkError> {
         let r = self.exchange(&[GET, CUSTOM, RAPID, k.row, k.col])?;
         Ok((r[5] != 0, be(&r, 8), be(&r, 6)))
     }
 
+    /// One key's rapid trigger. The RS7 Air (firmware 2.02) keeps only the low byte of each
+    /// distance written this way, so AnyGear writes through `set_rapid_table`; this stays for
+    /// diagnostics.
     pub fn set_rapid(
         &self,
         k: KeyPos,
@@ -384,6 +400,68 @@ impl<T: Transport> Atk<T> {
             ph,
             pl,
         ])?;
+        Ok(())
+    }
+
+    /// Every matrix position's rapid trigger, row by row: (enabled, press, release).
+    pub fn rapid_table(&self, m: Matrix) -> Result<Vec<(bool, u16, u16)>, AtkError> {
+        let total = usize::from(m.rows) * usize::from(m.cols);
+        let mut table = Vec::with_capacity(total);
+        while table.len() < total {
+            let start = table.len();
+            let [hi, lo] = (start as u16).to_be_bytes();
+            let r = self.exchange(&[
+                GET,
+                CUSTOM,
+                RAPID_TABLE,
+                0,
+                0,
+                hi,
+                lo,
+                RAPID_TABLE_KEYS as u8,
+            ])?;
+            for e in r[8..8 + 5 * RAPID_TABLE_KEYS].chunks(5).take(total - start) {
+                table.push((e[0] != 0, be(e, 3), be(e, 1)));
+            }
+        }
+        Ok(table)
+    }
+
+    /// Writes the whole rapid trigger table, as ATK's own app does: the first message erases the
+    /// stored copy and the last saves it, with a pause after each of those two.
+    pub fn set_rapid_table(&self, table: &[(bool, u16, u16)]) -> Result<(), AtkError> {
+        let chunks: Vec<&[(bool, u16, u16)]> = table.chunks(RAPID_TABLE_KEYS).collect();
+        let last = chunks.len().saturating_sub(1);
+        for (i, chunk) in chunks.iter().enumerate() {
+            let op = if i == last {
+                FLASH_SAVE
+            } else if i == 0 {
+                FLASH_ERASE
+            } else {
+                FLASH_NORMAL
+            };
+            let [hi, lo] = ((i * RAPID_TABLE_KEYS) as u16).to_be_bytes();
+            let mut payload = vec![
+                SET,
+                CUSTOM,
+                RAPID_TABLE,
+                0,
+                0,
+                hi,
+                lo,
+                RAPID_TABLE_KEYS as u8,
+                op,
+            ];
+            for &(enabled, press, release) in *chunk {
+                payload.push(u8::from(enabled));
+                payload.extend_from_slice(&release.to_be_bytes());
+                payload.extend_from_slice(&press.to_be_bytes());
+            }
+            self.exchange(&payload)?;
+            if i == 0 || i == last {
+                std::thread::sleep(TABLE_PAUSE);
+            }
+        }
         Ok(())
     }
 
@@ -752,6 +830,7 @@ fn answers(request: &[u8], reply: &[u8]) -> bool {
             }
             match request.get(2) {
                 Some(&ACTUATION) | Some(&RAPID) => same(3) && same(4),
+                Some(&RAPID_TABLE) => same(5) && same(6),
                 Some(&PAIRS) | Some(&DKS) => same(6),
                 _ => true,
             }
@@ -1015,10 +1094,25 @@ fn release_entries<T: Transport>(atk: &Atk<T>, m: Matrix, old: &[u16]) -> Result
     Ok(())
 }
 
+/// The snap tap pair slots in use, with what each holds.
+fn pairs_in_use<T: Transport>(atk: &Atk<T>, slots: u8) -> Result<Vec<(u8, RawPair)>, AtkError> {
+    let mut out = Vec::new();
+    for slot in 0..slots {
+        let p = atk.pair(slot)?;
+        if p.mode != 0 {
+            out.push((slot, p));
+        }
+    }
+    Ok(out)
+}
+
 /// Applies one change and reads it back. The definition has already checked the values.
+/// `pair_slots` is how many snap tap pair slots the keyboard has: a key in a pair presses at the
+/// pair's own actuation point and follows the pair's rapid trigger switch.
 pub fn apply<T: Transport>(
     atk: &Atk<T>,
     m: Matrix,
+    pair_slots: u8,
     value: &CapabilityValue,
 ) -> Result<(), AtkError> {
     match value {
@@ -1191,8 +1285,36 @@ pub fn apply<T: Transport>(
             release_entries(atk, m, &old)?;
         }
         CapabilityValue::Actuation { keys, depth } => {
+            // Read only if a key turns out to be in a pair.
+            let mut pairs: Option<Vec<(u8, RawPair)>> = None;
+            let mut moved: Vec<u8> = Vec::new();
             for &k in keys {
                 atk.set_depth(k, *depth)?;
+                if atk.depth(k)? == *depth {
+                    continue;
+                }
+                // A key in a snap tap pair keeps pressing at the pair's point, whatever its own
+                // says: move the pair's point instead (its other key moves with it).
+                if pairs.is_none() {
+                    pairs = Some(pairs_in_use(atk, pair_slots)?);
+                }
+                let Some(&(slot, pair)) = pairs
+                    .iter()
+                    .flatten()
+                    .find(|(_, p)| p.first == k || p.second == k)
+                else {
+                    return Err(AtkError::NotKept);
+                };
+                if !moved.contains(&slot) {
+                    atk.set_pair(
+                        slot,
+                        &RawPair {
+                            point: *depth,
+                            ..pair
+                        },
+                    )?;
+                    moved.push(slot);
+                }
                 if atk.depth(k)? != *depth {
                     return Err(AtkError::NotKept);
                 }
@@ -1204,9 +1326,38 @@ pub fn apply<T: Transport>(
             press,
             release,
         } => {
-            for &k in keys {
-                atk.set_rapid(k, *enabled, *press, *release)?;
-                if atk.rapid(k)? != (*enabled, *press, *release) {
+            // Keys in a snap tap pair follow the pair's own switch: turn the pair on or off first
+            // (its other key follows).
+            for (slot, pair) in pairs_in_use(atk, pair_slots)? {
+                let in_pair = keys.iter().any(|k| *k == pair.first || *k == pair.second);
+                if in_pair && pair.rapid != *enabled {
+                    let new = RawPair {
+                        rapid: *enabled,
+                        ..pair
+                    };
+                    atk.set_pair(slot, &new)?;
+                    if atk.pair(slot)?.rapid != *enabled {
+                        return Err(AtkError::NotKept);
+                    }
+                }
+            }
+            let mut table = atk.rapid_table(m)?;
+            let cols = usize::from(m.cols);
+            let want = (*enabled, *press, *release);
+            let mut changed = false;
+            for k in keys {
+                let entry = table
+                    .get_mut(usize::from(k.row) * cols + usize::from(k.col))
+                    .filter(|_| k.col < m.cols)
+                    .ok_or(AtkError::Invalid)?;
+                if *entry != want {
+                    *entry = want;
+                    changed = true;
+                }
+            }
+            if changed {
+                atk.set_rapid_table(&table)?;
+                if atk.rapid_table(m)? != table {
                     return Err(AtkError::NotKept);
                 }
             }
@@ -1393,6 +1544,7 @@ mod tests {
         apply(
             &a,
             m,
+            0,
             &CapabilityValue::KeyMap {
                 layer: 1,
                 keys: vec![
@@ -1441,6 +1593,7 @@ mod tests {
         apply(
             &a,
             m,
+            0,
             &CapabilityValue::KeyMap {
                 layer: 0,
                 keys: vec![KeyCode {
@@ -1461,6 +1614,7 @@ mod tests {
             let result = apply(
                 &a,
                 M,
+                0,
                 &CapabilityValue::KeyMap {
                     layer: 0,
                     keys: vec![KeyCode {
@@ -1511,6 +1665,7 @@ mod tests {
         apply(
             &a,
             M,
+            0,
             &CapabilityValue::Actuation {
                 keys: vec![k],
                 depth: 600,
@@ -1536,6 +1691,7 @@ mod tests {
         let err = apply(
             &a,
             M,
+            0,
             &CapabilityValue::Actuation {
                 keys: vec![k],
                 depth: 600,
@@ -1545,26 +1701,200 @@ mod tests {
         assert!(matches!(err, AtkError::NotKept));
     }
 
+    /// One rapid trigger table message: its header, then (enabled, release, press) per key.
+    fn table(op: &[u8], start: u8, keys: &[(u8, u16, u16)]) -> Vec<u8> {
+        let mut out = vec![op[0], 0x96, 0x0e, 0, 0, 0, start, 4];
+        out.extend_from_slice(&op[1..]);
+        for &(on, press, release) in keys {
+            out.push(on);
+            out.extend_from_slice(&release.to_be_bytes());
+            out.extend_from_slice(&press.to_be_bytes());
+        }
+        out
+    }
+
     #[test]
-    fn sets_rapid_trigger_with_release_before_press() {
-        let k = KeyPos { row: 0, col: 13 };
+    fn reads_the_rapid_trigger_table_four_keys_at_a_time() {
+        // A real reply from an RS7 Air: every key on at 0.001 mm.
+        let a = atk(vec![(
+            req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+            vec![rep(&table(&[0x02], 0, &[(1, 1, 1); 4]))],
+        )]);
+        let m = Matrix { rows: 1, cols: 3 };
+        assert_eq!(a.rapid_table(m).unwrap(), vec![(true, 1, 1); 3]);
+    }
+
+    #[test]
+    fn sets_rapid_trigger_through_the_table_with_full_distances() {
+        // The one-key write keeps only the low byte of each distance, so 300 and 600 must go
+        // through the table: erase with the first message, save with the last.
+        let m = Matrix { rows: 1, cols: 6 };
+        let before = [(1, 1, 1), (1, 1, 1), (0, 500, 500), (1, 1, 1)];
+        let rest = [(1, 1, 1), (1, 1, 1)];
+        let changed = [(1, 1, 1), (1, 300, 600), (0, 500, 500), (1, 1, 1)];
         let a = atk(vec![
             (
-                req(&[0x03, 0x96, 0x07, 0, 13, 1, 0x00, 0xc8, 0x00, 0x64]),
-                vec![rep(&[0x03, 0x96, 0x07, 0, 13])],
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &before))],
             ),
             (
-                req(&[0x02, 0x96, 0x07, 0, 13]),
-                vec![rep(&[0x02, 0x96, 0x07, 0, 13, 1, 0x00, 0xc8, 0x00, 0x64])],
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 4, 4]),
+                vec![rep(&table(&[0x02], 4, &rest))],
+            ),
+            (
+                req(&table(&[0x03, 1], 0, &changed)),
+                vec![rep(&[0x03, 0x96, 0x0e])],
+            ),
+            (
+                req(&table(&[0x03, 2], 4, &rest)),
+                vec![rep(&[0x03, 0x96, 0x0e])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &changed))],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 4, 4]),
+                vec![rep(&table(&[0x02], 4, &rest))],
             ),
         ]);
         let value = CapabilityValue::RapidTrigger {
-            keys: vec![k],
+            keys: vec![KeyPos { row: 0, col: 1 }],
             enabled: true,
-            press: 100,
-            release: 200,
+            press: 300,
+            release: 600,
         };
-        apply(&a, M, &value).unwrap();
+        apply(&a, m, 0, &value).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn rapid_trigger_the_keyboard_cut_short_is_reported() {
+        let m = Matrix { rows: 1, cols: 2 };
+        let a = atk(vec![
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &[(1, 1, 1), (1, 1, 1)]))],
+            ),
+            (
+                req(&table(&[0x03, 2], 0, &[(1, 1000, 1000), (1, 1, 1)])),
+                vec![rep(&[0x03, 0x96, 0x0e])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &[(1, 232, 232), (1, 1, 1)]))],
+            ),
+        ]);
+        let value = CapabilityValue::RapidTrigger {
+            keys: vec![KeyPos { row: 0, col: 0 }],
+            enabled: true,
+            press: 1000,
+            release: 1000,
+        };
+        assert!(matches!(apply(&a, m, 0, &value), Err(AtkError::NotKept)));
+    }
+
+    /// Slot 0 as a real RS7 Air reported it: A and D, last pressed wins, at 0.05 mm with rapid
+    /// trigger on.
+    const PAIR_AD: [u8; 18] = [
+        0x02, 0x96, 0x20, 0, 0, 1, 0, 2, 0, 0x00, 0x32, 0, 1, 3, 1, 3, 3, 0,
+    ];
+
+    #[test]
+    fn a_paired_key_moves_its_pairs_point() {
+        // The keyboard ignores a paired key's own point; the pair's point is what it presses at.
+        let a_key = KeyPos { row: 3, col: 1 };
+        let a = atk(vec![
+            (
+                req(&[0x03, 0x96, 0x03, 3, 1, 0x03, 0xe8]),
+                vec![rep(&[0x03, 0x96, 0x03, 3, 1])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x03, 3, 1]),
+                vec![rep(&[0x02, 0x96, 0x03, 3, 1, 0x00, 0x32])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x20, 0, 0, 1, 0, 0, 0]),
+                vec![rep(&PAIR_AD)],
+            ),
+            (
+                req(&[0x02, 0x96, 0x20, 0, 0, 1, 1, 0, 1]),
+                vec![rep(&[0x02, 0x96, 0x20, 0, 0, 1, 1, 0, 1])],
+            ),
+            (
+                req(&[
+                    0x03, 0x96, 0x20, 0, 0, 3, 0, 2, 0, 0x03, 0xe8, 0, 1, 3, 1, 3, 3, 0,
+                ]),
+                vec![rep(&[0x03, 0x96, 0x20])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x03, 3, 1]),
+                vec![rep(&[0x02, 0x96, 0x03, 3, 1, 0x03, 0xe8])],
+            ),
+        ]);
+        let value = CapabilityValue::Actuation {
+            keys: vec![a_key],
+            depth: 1000,
+        };
+        apply(&a, M, 2, &value).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn rapid_trigger_off_on_a_paired_key_turns_its_pair_off() {
+        // A paired key follows its pair's switch, so the pair goes off first; then the key's
+        // own entry in the table.
+        let m = Matrix { rows: 4, cols: 2 };
+        let off_pair = [
+            0x03, 0x96, 0x20, 0, 0, 3, 0, 2, 0, 0x00, 0x32, 0, 0, 3, 1, 3, 3, 0,
+        ];
+        let mut read_back = PAIR_AD;
+        read_back[12] = 0;
+        let on = [(1, 1, 1); 4];
+        let after = [(1, 1, 1), (1, 1, 1), (1, 1, 1), (0, 1, 1)];
+        let a = atk(vec![
+            (
+                req(&[0x02, 0x96, 0x20, 0, 0, 1, 0, 0, 0]),
+                vec![rep(&PAIR_AD)],
+            ),
+            (req(&off_pair), vec![rep(&[0x03, 0x96, 0x20])]),
+            (
+                req(&[0x02, 0x96, 0x20, 0, 0, 1, 0, 0, 0]),
+                vec![rep(&read_back)],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &on))],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 4, 4]),
+                vec![rep(&table(&[0x02], 4, &on))],
+            ),
+            (
+                req(&table(&[0x03, 1], 0, &on)),
+                vec![rep(&[0x03, 0x96, 0x0e])],
+            ),
+            (
+                req(&table(&[0x03, 2], 4, &after)),
+                vec![rep(&[0x03, 0x96, 0x0e])],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]),
+                vec![rep(&table(&[0x02], 0, &on))],
+            ),
+            (
+                req(&[0x02, 0x96, 0x0e, 0, 0, 0, 4, 4]),
+                vec![rep(&table(&[0x02], 4, &after))],
+            ),
+        ]);
+        let value = CapabilityValue::RapidTrigger {
+            keys: vec![KeyPos { row: 3, col: 1 }],
+            enabled: false,
+            press: 1,
+            release: 1,
+        };
+        apply(&a, m, 1, &value).unwrap();
+        assert!(a.t.finished());
     }
 
     #[test]
@@ -1602,7 +1932,7 @@ mod tests {
             second: s,
             mode: PairMode::LastPressed,
         };
-        apply(&a, M, &CapabilityValue::KeyPair(pair)).unwrap();
+        apply(&a, M, 0, &CapabilityValue::KeyPair(pair)).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1615,7 +1945,7 @@ mod tests {
             second: KeyPos { row: 0, col: 1 },
             mode: PairMode::Other,
         };
-        assert!(apply(&a, M, &CapabilityValue::KeyPair(pair)).is_err());
+        assert!(apply(&a, M, 0, &CapabilityValue::KeyPair(pair)).is_err());
         assert!(a.t.writes.lock().unwrap().is_empty());
     }
 
@@ -1681,7 +2011,7 @@ mod tests {
             hold: 0xe1,
             term: 200,
         };
-        apply(&a, m, &value).unwrap();
+        apply(&a, m, 0, &value).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1731,7 +2061,7 @@ mod tests {
                 },
             ],
         };
-        apply(&a, m, &value).unwrap();
+        apply(&a, m, 0, &value).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1764,6 +2094,7 @@ mod tests {
         apply(
             &a,
             m,
+            0,
             &CapabilityValue::PlainKey {
                 key: insert,
                 code: 0x49,
@@ -1782,6 +2113,7 @@ mod tests {
         let err = apply(
             &a,
             Matrix { rows: 1, cols: 2 },
+            0,
             &CapabilityValue::PlainKey {
                 key: KeyPos { row: 0, col: 1 },
                 code: 0x04,
@@ -1857,7 +2189,7 @@ mod tests {
             color: [255, 0, 64],
             colorful: false,
         };
-        apply(&a, M, &value).unwrap();
+        apply(&a, M, 0, &value).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1873,7 +2205,7 @@ mod tests {
             colorful: false,
         };
         assert!(matches!(
-            apply(&a, M, &value).unwrap_err(),
+            apply(&a, M, 0, &value).unwrap_err(),
             AtkError::Invalid
         ));
         assert!(a.t.writes.lock().unwrap().is_empty());
@@ -1933,7 +2265,7 @@ mod tests {
             ai_match: true,
             sleep: 0,
         };
-        apply(&a, M, &CapabilityValue::KeyboardOptions(want)).unwrap();
+        apply(&a, M, 0, &CapabilityValue::KeyboardOptions(want)).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1963,7 +2295,7 @@ mod tests {
             col: 9,
             color: [255, 0, 0],
         }]);
-        apply(&a, m, &value).unwrap();
+        apply(&a, m, 0, &value).unwrap();
         assert!(a.t.finished());
     }
 
@@ -1979,9 +2311,9 @@ mod tests {
                 vec![rep(&[0x03, 0x96, 0x46, 1])],
             ),
         ]);
-        apply(&a, M, &CapabilityValue::PollingRate(4000)).unwrap();
+        apply(&a, M, 0, &CapabilityValue::PollingRate(4000)).unwrap();
         assert!(matches!(
-            apply(&atk(vec![]), M, &CapabilityValue::PollingRate(500)).unwrap_err(),
+            apply(&atk(vec![]), M, 0, &CapabilityValue::PollingRate(500)).unwrap_err(),
             AtkError::Invalid
         ));
     }

@@ -512,9 +512,20 @@ impl HidControls {
                     .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
             }
             (Resolved::Wired(def), value) if def.family == "atk-he" => {
-                atk::apply(&open_atk(device)?, atk_matrix(def)?, &value).map_err(|e| {
-                    format!("{} Nothing else was changed.", capitalise(&e.to_string()))
-                })?;
+                let pair_slots = atk_features(def).pair_slots;
+                // Actuation goes key by key, so keys before a refused one have already moved.
+                let partly =
+                    matches!(&value, CapabilityValue::Actuation { keys, .. } if keys.len() > 1);
+                atk::apply(&open_atk(device)?, atk_matrix(def)?, pair_slots, &value).map_err(
+                    |e| {
+                        let e = capitalise(&e.to_string());
+                        if partly {
+                            format!("{e} Some of the keys may already have changed; the page shows each key as it is now.")
+                        } else {
+                            format!("{e} Nothing else was changed.")
+                        }
+                    },
+                )?;
             }
             (Resolved::Wired(_), value) => {
                 let t =

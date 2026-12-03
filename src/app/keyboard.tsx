@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Binding } from "./advanced.tsx";
 import { Card, Ruler, type Apply } from "./cards.tsx";
-import { ARROWS, WASD, keyLabel, keyName, layoutKeys, mm, mostCommon, posKey } from "./keys.ts";
+import { ARROWS, WASD, keyLabel, keyName, layoutKeys, listOf, mm, mostCommon, pairPartners, posKey } from "./keys.ts";
 import { SCALE, fromPosition, toPosition } from "./scale.ts";
 import type { CapabilityState, KeyDepth, KeyPair, KeyPos, KeyRapid, PairMode } from "./types.ts";
 import { useTween } from "./useTween.ts";
@@ -210,12 +210,15 @@ function KeyboardMap({
 export function KeyTravelCard({
   actuation,
   rapid,
+  pairs = [],
   bindings,
   busy,
   apply,
 }: {
   actuation: Cap<"actuation">;
   rapid?: Cap<"rapid_trigger">;
+  /** Snap tap pairs: each shares one actuation point and one rapid trigger switch. */
+  pairs?: KeyPair[];
   bindings: Map<string, Binding>;
   busy: boolean;
   apply: Apply;
@@ -229,6 +232,16 @@ export function KeyTravelCard({
   const codeOf = (k: KeyDepth) => bindings.get(posKey(k))?.code ?? k.code;
   const who = chosen.length === 1 ? keyName(codeOf(chosen[0])) : `${chosen.length} keys`;
   const none = chosen.length === 0;
+  // Partners of chosen keys in snap tap pairs move with them.
+  const partners = pairPartners(positions, pairs);
+  const partnerNames = partners
+    .map((p) => actuation.keys.find((k) => k.row === p.row && k.col === p.col))
+    .filter((k): k is KeyDepth => !!k)
+    .map((k) => keyName(codeOf(k)));
+  const partnerNote = (what: string) =>
+    partnerNames.length === 0
+      ? ""
+      : `. ${listOf(partnerNames)} ${partnerNames.length === 1 ? "changes" : "change"} too: a snap tap pair shares one ${what}`;
 
   const pick = (codes: number[] | "all" | "none") =>
     setSelected(
@@ -243,7 +256,7 @@ export function KeyTravelCard({
     if (none || v === sharedDepth) return;
     apply(
       { kind: "actuation", value: { keys: positions, depth: v } },
-      `${who} now ${chosen.length === 1 ? "presses" : "press"} at ${mm(v)} mm`,
+      `${who} now ${chosen.length === 1 ? "presses" : "press"} at ${mm(v)} mm${partnerNote("actuation point")}`,
       sharedDepth === null ? undefined : { kind: "actuation", value: { keys: positions, depth: sharedDepth } },
     );
   };
@@ -273,7 +286,9 @@ export function KeyTravelCard({
       : p === r
         ? `Rapid trigger on for ${who} at ${mm(p)} mm`
         : `Rapid trigger on for ${who}: ${mm(p)} mm down, ${mm(r)} mm up`;
-    apply({ kind: "rapid_trigger", value: { keys: positions, enabled, press: p, release: r } }, text, before);
+    // Only the switch is shared in a pair; distances stay each key's own.
+    const shared = enabled !== sharedOn ? partnerNote("rapid trigger switch") : "";
+    apply({ kind: "rapid_trigger", value: { keys: positions, enabled, press: p, release: r } }, text + shared, before);
   };
 
   const all = actuation.keys.length;
@@ -383,6 +398,13 @@ export function KeyTravelCard({
                   ))}
               </div>
               <p className="card-hint">Shallow is faster and lighter to trigger; deeper avoids accidental presses.</p>
+              {partnerNames.length > 0 && (
+                <p className="card-hint">
+                  {listOf(partnerNames)} {partnerNames.length === 1 ? "is" : "are"} in a snap tap pair with{" "}
+                  {chosen.length === 1 ? "this key" : "these keys"}, so {partnerNames.length === 1 ? "it changes" : "they change"} with{" "}
+                  {chosen.length === 1 ? "it" : "them"}: a pair shares one actuation point and one rapid trigger switch.
+                </p>
+              )}
             </section>
 
             {rapid && (

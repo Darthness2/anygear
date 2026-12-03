@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { css, type Rgb } from "./color.ts";
 import type { IconKind } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -48,41 +48,60 @@ export function artFor(controls: DeviceControls | null | undefined, icon: IconKi
   return { kind: "icon", icon };
 }
 
+/**
+ * A keyboard drawn from its own keys, lit the way backlit keyboards are: the keycaps stay dark,
+ * and the light shows through each legend and spills onto the plate around the keys.
+ */
 function KeyboardArt({ keys, look }: { keys: KeyAt[]; look: ArtLook }) {
   const signature = keys.map((k) => `${k.row}:${k.col}`).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const layout = useMemo(() => layoutKeys(keys), [signature]);
+  const blur = `art-blur-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const u = 10;
   const pad = 6;
   const w = layout.width * u + pad * 2;
   const h = layout.rows * u + pad * 2;
   const glow = look.kind === "off" ? 0 : look.glow;
+  const keysLit = layout.keys.map((k) => {
+    const fill =
+      look.kind === "solid"
+        ? css(look.color)
+        : look.kind === "per_key"
+          ? (look.colors[posKey(k)] ?? null)
+          : look.kind === "rainbow"
+            ? `hsl(${(k.x / layout.width) * 300} 90% 60%)`
+            : null;
+    const color = typeof fill === "string" ? fill : fill ? css(fill) : null;
+    return { k, color: color !== null && color !== "rgb(0 0 0)" ? color : null };
+  });
+  const cap = (k: (typeof layout.keys)[number]) => ({
+    x: pad + k.x * u + 0.8,
+    y: pad + k.y * u + 0.8,
+    width: k.w * u - 1.6,
+    height: u - 1.6,
+  });
   return (
     <svg className="art art-keyboard" viewBox={`0 0 ${w} ${h}`} data-look={look.kind} aria-hidden="true" style={{ "--glow": glow } as React.CSSProperties}>
+      <defs>
+        <filter id={blur} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="1.8" />
+        </filter>
+      </defs>
       <rect className="art-case" x={0.5} y={0.5} width={w - 1} height={h - 1} rx={5} />
-      {layout.keys.map((k) => {
-        const fill =
-          look.kind === "solid"
-            ? css(look.color)
-            : look.kind === "per_key"
-              ? (look.colors[posKey(k)] ?? null)
-              : look.kind === "rainbow"
-                ? `hsl(${(k.x / layout.width) * 300} 90% 60%)`
-                : null;
-        const color = typeof fill === "string" ? fill : fill ? css(fill) : null;
-        const lit = color !== null && color !== "rgb(0 0 0)";
+      {/* The light on the plate, under and between the keys. */}
+      <g className="art-spill" filter={`url(#${blur})`}>
+        {keysLit.map(({ k, color }) =>
+          color ? <rect key={posKey(k)} {...cap(k)} rx={2} style={{ "--c": color } as React.CSSProperties} /> : null,
+        )}
+      </g>
+      {keysLit.map(({ k, color }) => {
+        const c = cap(k);
         return (
-          <rect
-            key={posKey(k)}
-            className="art-key"
-            data-lit={lit || undefined}
-            x={pad + k.x * u + 0.7}
-            y={pad + k.y * u + 0.7}
-            width={k.w * u - 1.4}
-            height={u - 1.4}
-            rx={1.6}
-            style={lit ? ({ "--c": color } as React.CSSProperties) : undefined}
-          />
+          <g key={posKey(k)} className="art-key" data-lit={color ? "" : undefined} style={color ? ({ "--c": color } as React.CSSProperties) : undefined}>
+            <rect className="art-cap" {...c} rx={1.6} />
+            {/* The legend, top left, where the light shines through. */}
+            <rect className="art-legend" x={c.x + 1.6} y={c.y + 1.6} width={Math.min(3.2, c.width - 3.2)} height={1.4} rx={0.7} />
+          </g>
         );
       })}
     </svg>

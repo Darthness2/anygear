@@ -85,16 +85,34 @@ pub fn clean_name(name: &str) -> Option<String> {
 
 pub struct Profiles {
     dir: PathBuf,
+    /// One change to a device's file at a time: each reads the file, changes it and writes it
+    /// back, and the service handles requests in parallel.
+    changing: std::sync::Mutex<()>,
 }
 
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.to_string())
 }
 
+/// Why `clean_name` refused a name, in words for people.
+fn bad_name(name: &str) -> io::Error {
+    let name = name.trim();
+    invalid(if name.is_empty() {
+        "Give the profile a name."
+    } else if name.eq_ignore_ascii_case(ORIGINAL) {
+        "Original is kept for how the device was before AnyGear. Choose another name."
+    } else if name.chars().count() > MAX_NAME {
+        "That name is too long: 40 characters at most."
+    } else {
+        "That name can't be used."
+    })
+}
+
 impl Profiles {
     pub fn new(dir: impl AsRef<Path>) -> Self {
         Self {
             dir: dir.as_ref().to_path_buf(),
+            changing: std::sync::Mutex::new(()),
         }
     }
 
@@ -113,6 +131,27 @@ impl Profiles {
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()
+    }
+
+    /// The device's file, to change it. A file that exists but can't be read is moved aside to
+    /// `<name>.damaged.json` first, so a change never silently wipes the profiles in it.
+    fn hold(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn load_for_change(&self, device: &str) -> io::Result<DeviceFile> {
+        let path = self.path(device, false);
+        match std::fs::read_to_string(&path) {
+            Ok(text) => match serde_json::from_str(&text) {
+                Ok(file) => Ok(file),
+                Err(_) => {
+                    std::fs::rename(&path, path.with_extension("damaged.json"))?;
+                    Ok(DeviceFile::default())
+                }
+            },
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(DeviceFile::default()),
+            Err(e) => Err(e),
+        }
     }
 
     fn write(&self, path: &Path, value: &impl Serialize) -> io::Result<()> {
@@ -136,6 +175,7 @@ impl Profiles {
 
     /// Keeps `profile` as the device's original, unless it already has one.
     pub fn keep_original(&self, profile: &Profile) -> io::Result<bool> {
+        let _hold = self.hold();
         if self.original(&profile.device).is_some() {
             return Ok(false);
         }
@@ -187,8 +227,9 @@ impl Profiles {
     /// Saves a profile, replacing one of the same name; `activate` makes it the one the device
     /// now matches (saving, not importing).
     pub fn save(&self, profile: Profile, activate: bool) -> io::Result<()> {
-        let name = clean_name(&profile.name).ok_or_else(|| invalid("That name can't be used."))?;
-        let mut file = self.load(&profile.device);
+        let _hold = self.hold();
+        let name = clean_name(&profile.name).ok_or_else(|| bad_name(&profile.name))?;
+        let mut file = self.load_for_change(&profile.device)?;
         file.profiles.retain(|p| p.name != name);
         if file.profiles.len() >= MAX_PROFILES {
             return Err(invalid(
@@ -230,8 +271,9 @@ impl Profiles {
     }
 
     pub fn rename(&self, device: &str, from: &str, to: &str) -> io::Result<()> {
-        let to = clean_name(to).ok_or_else(|| invalid("That name can't be used."))?;
-        let mut file = self.load(device);
+        let _hold = self.hold();
+        let to = clean_name(to).ok_or_else(|| bad_name(to))?;
+        let mut file = self.load_for_change(device)?;
         if from != to && file.profiles.iter().any(|p| p.name == to) {
             return Err(invalid("Another profile already has that name."));
         }
@@ -248,7 +290,8 @@ impl Profiles {
     }
 
     pub fn delete(&self, device: &str, name: &str) -> io::Result<()> {
-        let mut file = self.load(device);
+        let _hold = self.hold();
+        let mut file = self.load_for_change(device)?;
         let before = file.profiles.len();
         file.profiles.retain(|p| p.name != name);
         if file.profiles.len() == before {
@@ -262,7 +305,8 @@ impl Profiles {
 
     /// Marks `name` as the profile the device now matches.
     pub fn set_active(&self, device: &str, name: &str) -> io::Result<()> {
-        let mut file = self.load(device);
+        let _hold = self.hold();
+        let mut file = self.load_for_change(device)?;
         file.active = Some(name.to_string());
         file.changed = false;
         self.store(device, &file)
@@ -270,7 +314,8 @@ impl Profiles {
 
     /// Notes that the device was changed after its active profile was saved or applied.
     pub fn mark_changed(&self, device: &str) -> io::Result<()> {
-        let mut file = self.load(device);
+        let _hold = self.hold();
+        let mut file = self.load_for_change(device)?;
         if file.active.is_none() || file.changed {
             return Ok(());
         }
@@ -485,6 +530,28 @@ fn find<'a, T>(
 pub fn diff(caps: &[CapabilityState], values: &[CapabilityValue]) -> Vec<CapabilityValue> {
     let same_pos = |row: u8, col: u8, k: &KeyPos| k.row == row && k.col == col;
     let now = snapshot(caps);
+    // A key in a snap tap pair reads its pair's actuation point and rapid trigger switch, so its
+    // own settings can't be compared while a pair around it changes: set those keys regardless.
+    let pairs_now: Vec<KeyPair> = find(caps, |c| match c {
+        CapabilityState::KeyPairs { pairs, .. } => Some(pairs.clone()),
+        _ => None,
+    })
+    .unwrap_or_default();
+    let in_slot = |slot: u8| pairs_now.iter().find(|q| q.slot == slot);
+    let mut repaired: Vec<KeyPos> = Vec::new();
+    for v in values {
+        let (slot, new) = match v {
+            CapabilityValue::KeyPair(p) => (p.slot, Some(p)),
+            CapabilityValue::ClearKeyPair(slot) => (*slot, None),
+            _ => continue,
+        };
+        let old = in_slot(slot);
+        if old != new {
+            for p in old.into_iter().chain(new) {
+                repaired.extend([p.first, p.second]);
+            }
+        }
+    }
     let mut out = Vec::new();
     for v in values {
         match v {
@@ -517,9 +584,10 @@ pub fn diff(caps: &[CapabilityState], values: &[CapabilityValue]) -> Vec<Capabil
                 let keys: Vec<KeyPos> = keys
                     .iter()
                     .filter(|k| {
-                        current
-                            .and_then(|all| all.iter().find(|c| same_pos(c.row, c.col, k)))
-                            .is_none_or(|c| c.depth != *depth)
+                        repaired.contains(*k)
+                            || current
+                                .and_then(|all| all.iter().find(|c| same_pos(c.row, c.col, k)))
+                                .is_none_or(|c| c.depth != *depth)
                     })
                     .copied()
                     .collect();
@@ -543,11 +611,12 @@ pub fn diff(caps: &[CapabilityState], values: &[CapabilityValue]) -> Vec<Capabil
                 let keys: Vec<KeyPos> = keys
                     .iter()
                     .filter(|k| {
-                        current
-                            .and_then(|all| all.iter().find(|c| same_pos(c.row, c.col, k)))
-                            .is_none_or(|c| {
-                                (c.enabled, c.press, c.release) != (*enabled, *press, *release)
-                            })
+                        repaired.contains(*k)
+                            || current
+                                .and_then(|all| all.iter().find(|c| same_pos(c.row, c.col, k)))
+                                .is_none_or(|c| {
+                                    (c.enabled, c.press, c.release) != (*enabled, *press, *release)
+                                })
                     })
                     .copied()
                     .collect();
@@ -863,7 +932,8 @@ mod tests {
         p.delete(d, "Work").unwrap();
         assert_eq!(p.list(d).active, None);
         assert_eq!(p.free_name(d, "Gaming"), "Gaming (2)");
-        assert!(p.save(profile("original"), true).is_err());
+        let refused = p.save(profile("original"), true).unwrap_err().to_string();
+        assert!(refused.starts_with("Original is kept"), "{refused}");
         assert!(p.save(profile("   "), true).is_err());
     }
 
@@ -878,5 +948,64 @@ mod tests {
         assert_eq!(list.profiles[0].name, ORIGINAL);
         assert!(list.profiles[0].original);
         assert_eq!(p.get("373b:1220", ORIGINAL).unwrap().values.len(), 1);
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_aside_instead_of_overwritten() {
+        let p = temp("damaged");
+        let d = "373b:1220";
+        std::fs::create_dir_all(&p.dir).unwrap();
+        let path = p.path(d, false);
+        std::fs::write(&path, "{ not json").unwrap();
+        assert!(p.list(d).profiles.is_empty(), "listing never fails");
+        p.save(profile("Gaming"), true).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(path.with_extension("damaged.json")).unwrap(),
+            "{ not json"
+        );
+        assert_eq!(p.list(d).profiles.len(), 1);
+    }
+
+    #[test]
+    fn keys_around_a_changed_pair_are_set_even_if_they_read_the_same() {
+        // Esc and F1 read 1200 because they are a pair now; the profile has no pair, so their
+        // own settings show only once the pair is gone, and must be set regardless.
+        let mut caps = keyboard(1200, 0x29, 0xb3);
+        let (esc, f1) = (KeyPos { row: 0, col: 0 }, KeyPos { row: 0, col: 1 });
+        caps.push(CapabilityState::KeyPairs {
+            pairs: vec![KeyPair {
+                slot: 0,
+                first: esc,
+                second: f1,
+                mode: PairMode::LastPressed,
+            }],
+            slots: 1,
+        });
+        let wanted = [
+            CapabilityValue::ClearKeyPair(0),
+            CapabilityValue::Actuation {
+                keys: vec![esc, f1],
+                depth: 1200,
+            },
+            CapabilityValue::RapidTrigger {
+                keys: vec![esc],
+                enabled: false,
+                press: 300,
+                release: 300,
+            },
+        ];
+        assert_eq!(diff(&caps, &wanted), wanted.to_vec());
+        // With the pair staying as it is, nothing needs doing.
+        let same = [
+            CapabilityValue::KeyPair(KeyPair {
+                slot: 0,
+                first: esc,
+                second: f1,
+                mode: PairMode::LastPressed,
+            }),
+            wanted[1].clone(),
+            wanted[2].clone(),
+        ];
+        assert!(diff(&caps, &same).is_empty());
     }
 }

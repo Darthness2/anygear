@@ -59,8 +59,8 @@ export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy:
   };
 
   const choose = (p: ProfileInfo) => {
-    // Switching away from edited settings loses them; ask once, in place.
-    if (list.changed && active && p.name !== active && confirm !== `apply:${p.name}`) {
+    // Switching away from edited settings, or back to how the profile was saved, loses them; ask once, in place.
+    if (list.changed && active && confirm !== `apply:${p.name}`) {
       setConfirm(`apply:${p.name}`);
       return;
     }
@@ -69,6 +69,10 @@ export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy:
   };
 
   const label = active ?? "Profiles";
+  const typed = name.trim();
+  // "Original" is how the device came; saving under a name that's taken replaces that profile.
+  const reserved = typed.toLowerCase() === "original";
+  const replaces = !reserved && list.profiles.some((p) => !p.original && p.name === typed);
 
   return (
     <div className="pm" ref={root}>
@@ -129,7 +133,7 @@ export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy:
                     <div className="pm-confirm">
                       <span>Changes since you saved {active} will be lost.</span>
                       <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => choose(p)}>
-                        Apply {p.name}
+                        {p.name === active ? `Go back to ${p.name}` : `Apply ${p.name}`}
                       </button>
                       <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirm(null)}>
                         Cancel
@@ -193,10 +197,15 @@ export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy:
             </label>
             <div className="pm-save-row">
               <input id="pm-new" className="input" placeholder="Name, like Gaming" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-              <button type="submit" className="btn btn-primary btn-small" disabled={busy || !name.trim()}>
-                Save
+              <button type="submit" className="btn btn-primary btn-small" disabled={busy || !typed || reserved}>
+                {replaces ? "Replace" : "Save"}
               </button>
             </div>
+            {(reserved || replaces) && (
+              <p className="pm-hint">
+                {reserved ? "Original is kept for how the device was before AnyGear. Choose another name." : `This replaces the profile called ${typed}.`}
+              </p>
+            )}
             {active && active !== "Original" && list.changed && (
               <button type="button" className="btn btn-ghost btn-small pm-update" disabled={busy} onClick={() => void run({ kind: "save", name: active })}>
                 Update {active} with the current settings

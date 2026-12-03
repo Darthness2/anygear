@@ -114,7 +114,7 @@
   stroke: var(--line-strong);
 }
 
-.gear-art .art-key:not([data-lit]) {
+.gear-art .art-key:not([data-lit]) .art-cap {
   fill: #1f1f1f;
   stroke: #333333;
 }

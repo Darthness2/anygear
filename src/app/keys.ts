@@ -9,6 +9,12 @@ export interface KeyAt {
   code: number;
 }
 
+/** A matrix position. */
+export interface KeyPos {
+  row: number;
+  col: number;
+}
+
 export interface PlacedKey extends KeyAt {
   /** Left edge and width in key units (1 = a letter key). */
   x: number;
@@ -165,6 +171,30 @@ export function physicalKeys<T extends KeyAt>(keys: T[], layout: KeyAt[] | undef
     const code = built.get(posKey(k));
     return code === undefined || code === k.code ? k : { ...k, code };
   });
+}
+
+/**
+ * Snap tap partners of the chosen keys that aren't chosen themselves. A pair has one actuation
+ * point and one rapid trigger switch, so changing either key changes its partner too.
+ */
+export function pairPartners(chosen: KeyPos[], pairs: { first: KeyPos; second: KeyPos }[]): KeyPos[] {
+  const picked = new Set(chosen.map(posKey));
+  const out: KeyPos[] = [];
+  for (const p of pairs) {
+    for (const [mine, other] of [
+      [p.first, p.second],
+      [p.second, p.first],
+    ]) {
+      if (picked.has(posKey(mine)) && !picked.has(posKey(other)) && !out.some((k) => posKey(k) === posKey(other))) out.push(other);
+    }
+  }
+  return out;
+}
+
+/** Names as people list them: "A", "A and D", "A, D and Q". */
+export function listOf(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /** Micrometres as millimetres: two decimals, or three when that's what was set. */

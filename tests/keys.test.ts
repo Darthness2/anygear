@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { keyLabel, keyName, layoutKeys, mm } from "../src/app/keys.ts";
+import { keyLabel, keyName, layoutKeys, listOf, mm, pairPartners } from "../src/app/keys.ts";
 
 // The RS7 Air's base layer, as the keyboard reports it (0 = no key at that position).
 const RS7_AIR = [
@@ -49,4 +49,26 @@ test("formats depths in millimetres", () => {
   assert.equal(mm(50), "0.05");
   assert.equal(mm(1), "0.001");
   assert.equal(mm(3300), "3.30");
+});
+
+test("pair partners are the other keys of chosen keys' snap tap pairs", () => {
+  const a = { row: 3, col: 1 };
+  const d = { row: 3, col: 3 };
+  const q = { row: 2, col: 1 };
+  const e = { row: 2, col: 3 };
+  const pairs = [
+    { first: a, second: d },
+    { first: q, second: e },
+  ];
+  assert.deepEqual(pairPartners([a], pairs), [d]);
+  assert.deepEqual(pairPartners([d, e], pairs), [a, q]);
+  assert.deepEqual(pairPartners([a, d], pairs), [], "both chosen: nothing extra");
+  assert.deepEqual(pairPartners([{ row: 0, col: 0 }], pairs), []);
+});
+
+test("names are listed the way people say them", () => {
+  assert.equal(listOf([]), "");
+  assert.equal(listOf(["A"]), "A");
+  assert.equal(listOf(["A", "D"]), "A and D");
+  assert.equal(listOf(["A", "D", "Q"]), "A, D and Q");
 });

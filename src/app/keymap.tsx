@@ -43,6 +43,14 @@ const CHOICE_GROUPS: { id: GroupId; title: string }[] = [
 
 const advanced = (code: number) => isTapDance(code) || isDks(code);
 
+/**
+ * Whether a key no longer does what it did when AnyGear first saw the keyboard, in a way Reset
+ * here can undo. Mod-tap, toggle and DKS keys are left out both ways: their entries are emptied
+ * when the key is remapped, so putting the code back alone would leave a key that does nothing.
+ * Those come back through Advanced keys or the Original profile.
+ */
+const canReset = (was: number | undefined, now: number) => was !== undefined && was !== now && !advanced(now) && !advanced(was);
+
 /** Groups shown as a grid of key labels, like keys themselves, rather than a list of names. */
 const DENSE = new Set<GroupId>(["keys", "symbols", "function"]);
 
@@ -102,7 +110,7 @@ function KeymapBoard({
           const label = bound ? codeLabel(bound.code, names) : codeLabel(shown, names);
           const name = bound ? `${keyName(bound.code)} (${bound.badge})` : codeName(code, names);
           const was = original?.get(`${layer}:${id}`);
-          const changed = was !== undefined && was !== code && !advanced(code);
+          const changed = canReset(was, code);
           const on = selected.has(id);
           return (
             <button
@@ -173,8 +181,7 @@ export function KeymapCard({
 
   const changedHere = keymap.layout.filter((k) => {
     const was = original?.get(`${layer}:${posKey(k)}`);
-    const now = codes.get(posKey(k)) ?? NO;
-    return was !== undefined && was !== now && !advanced(now);
+    return canReset(was, codes.get(posKey(k)) ?? NO);
   });
   const resettable = chosen.filter((k) => changedHere.includes(k));
   const hasAdvanced = layer === 0 && chosen.some((k) => advanced(codes.get(posKey(k)) ?? NO));

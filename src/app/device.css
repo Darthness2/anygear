@@ -863,6 +863,12 @@
   min-width: 0;
 }
 
+.pm-hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
 .pm-update,
 .pm-import {
   align-self: flex-start;

@@ -165,6 +165,7 @@ export function DevicePage({
   const rapid = caps.find((c): c is Extract<CapabilityState, { kind: "rapid_trigger" }> => c.kind === "rapid_trigger");
   const tapHold = caps.find((c): c is Extract<CapabilityState, { kind: "tap_hold" }> => c.kind === "tap_hold");
   const dks = caps.find((c): c is Extract<CapabilityState, { kind: "dks" }> => c.kind === "dks");
+  const pairs = caps.find((c): c is Extract<CapabilityState, { kind: "key_pairs" }> => c.kind === "key_pairs");
   const bindings = bindingsFrom(tapHold, dks);
   const lighting = caps.find((c): c is Extract<CapabilityState, { kind: "lighting" }> => c.kind === "lighting");
   const keyColors = caps.find((c): c is Extract<CapabilityState, { kind: "key_colors" }> => c.kind === "key_colors");
@@ -351,7 +352,17 @@ export function DevicePage({
                 case "rev_lights":
                   return <RevLightsCard key={cap.kind} device={device} leds={cap.leds} live={live} />;
                 case "actuation":
-                  return <KeyTravelCard key={cap.kind} actuation={{ ...cap, keys: builtKeys }} rapid={rapid} bindings={bindings} busy={busy} apply={apply} />;
+                  return (
+                    <KeyTravelCard
+                      key={cap.kind}
+                      actuation={{ ...cap, keys: builtKeys }}
+                      rapid={rapid}
+                      pairs={pairs?.pairs}
+                      bindings={bindings}
+                      busy={busy}
+                      apply={apply}
+                    />
+                  );
                 case "dead_zone":
                   return <DeadZoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "key_pairs":
