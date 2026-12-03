@@ -13,6 +13,10 @@ export function SiteHeader({ page }: { page: "home" | "download" }) {
           AnyGear
         </a>
         <nav className="site-nav" aria-label="Site">
+          {/* Phones can't reach USB devices from a browser, so the link waits for a bigger screen. */}
+          <a className="nav-browser" href="/app">
+            Use in browser
+          </a>
           <a href="/download" aria-current={page === "download" ? "page" : undefined}>
             Download
           </a>

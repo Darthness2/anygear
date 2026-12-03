@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { onWeb, webBackend } from "./platform.ts";
 import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
@@ -13,9 +14,16 @@ import type {
   ServiceStatus,
 } from "./types.ts";
 
-/** True inside the Tauri window. In a plain browser during development, mock data is used instead. */
+/** True inside the Tauri window. In a plain browser during development, mock data is used instead,
+ *  except on the website's app page, which runs the real device code in the page. */
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-export const useMock = !inTauri && import.meta.env.DEV;
+export const useMock = !inTauri && !onWeb && import.meta.env.DEV;
+
+/** The device in the shape every request takes. */
+const ref = (d: Device) => ({ vendor_id: d.vendor_id, product_id: d.product_id });
+
+/** On the website: one request to the device code in the page. */
+const web = <T>(method: string, params?: unknown) => webBackend().call<T>(method, params);
 
 export async function listDevices(): Promise<Device[]> {
   if (useMock) {
@@ -25,33 +33,39 @@ export async function listDevices(): Promise<Device[]> {
     if (mode === "empty") return [];
     return MOCK_DEVICES;
   }
+  if (onWeb) return web<Device[]>("devices.list");
   return invoke<Device[]>("list_devices");
 }
 
 export async function serviceStatus(): Promise<ServiceStatus> {
   if (useMock) return { version: "0.1.0" };
+  if (onWeb) return web<ServiceStatus>("service.status");
   return invoke<ServiceStatus>("service_status");
 }
 
 export async function deviceControls(d: Device): Promise<DeviceControls | null> {
   if (useMock) return mockControls(d, new URLSearchParams(location.search).get("mock"));
+  if (onWeb) return web<DeviceControls | null>("device.controls", ref(d));
   return invoke<DeviceControls | null>("device_controls", { vendorId: d.vendor_id, productId: d.product_id });
 }
 
 /** A wheel's live steering, pedals and buttons; null when the device has no live input. */
 export async function deviceInputs(d: Device): Promise<LiveInputs | null> {
   if (useMock) return mockInputs(d);
+  if (onWeb) return web<LiveInputs | null>("device.inputs", ref(d));
   return invoke<LiveInputs | null>("device_inputs", { vendorId: d.vendor_id, productId: d.product_id });
 }
 
 /** Lights a wheel's first `count` rev lights to test them (0 turns them off). Not a setting. */
 export async function deviceLights(d: Device, count: number): Promise<void> {
   if (useMock) return;
+  if (onWeb) return void (await web("device.lights", { ...ref(d), count }));
   await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
 }
 
 export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {
   if (useMock) return mockSet(d, value);
+  if (onWeb) return web<DeviceControls>("device.set", { ...ref(d), value });
   return invoke<DeviceControls>("device_set", { vendorId: d.vendor_id, productId: d.product_id, value });
 }
 
@@ -60,31 +74,79 @@ type ProfileAction = "list" | "save" | "rename" | "delete";
 /** Lists, saves (current settings, as `name`), renames (`name` to `to`) or deletes profiles. */
 export async function profiles(d: Device, method: ProfileAction, name?: string, to?: string): Promise<ProfileList> {
   if (useMock) return mockProfiles(d, method, name, to) as ProfileList;
+  if (onWeb) return web<ProfileList>(`profiles.${method}`, { ...ref(d), name, to });
   return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, to });
 }
 
 /** Applies a saved profile: only what differs is changed. */
 export async function applyProfile(d: Device, name: string): Promise<{ controls: DeviceControls; profiles: ProfileList }> {
   if (useMock) return mockProfiles(d, "apply", name) as { controls: DeviceControls; profiles: ProfileList };
+  if (onWeb) return web("profiles.apply", { ...ref(d), name });
   return invoke("profiles_call", { method: "apply", vendorId: d.vendor_id, productId: d.product_id, name });
 }
 
 /** A saved profile's settings (the app reads the original keymap from it). */
 export async function readProfile(d: Device, name: string): Promise<Profile> {
   if (useMock) return mockProfiles(d, "export", name) as Profile;
+  if (onWeb) return web<Profile>("profiles.export", { ...ref(d), name });
   return invoke<Profile>("profiles_call", { method: "export", vendorId: d.vendor_id, productId: d.product_id, name });
 }
 
 /** Saves a profile to a file the person picks; false when they cancel. */
 export async function exportProfile(d: Device, name: string): Promise<boolean> {
   if (useMock) return true;
+  if (onWeb) {
+    const profile = await web<Profile>("profiles.export", { ...ref(d), name });
+    downloadText(profileFileName(name), JSON.stringify(profile, null, 2));
+    return true;
+  }
   return invoke<boolean>("profile_export", { vendorId: d.vendor_id, productId: d.product_id, name });
 }
 
 /** Adds a profile from a file the person picks; null when they cancel. */
 export async function importProfile(d: Device): Promise<ProfileList | null> {
   if (useMock) return null;
+  if (onWeb) {
+    const text = await pickTextFile();
+    if (text === null) return null;
+    let profile: unknown;
+    try {
+      profile = JSON.parse(text);
+    } catch {
+      throw "That file isn’t an AnyGear profile.";
+    }
+    return web<ProfileList>("profiles.import", { ...ref(d), profile });
+  }
   return invoke<ProfileList | null>("profile_import", { vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** The file name a profile is saved under, as the desktop app names it. */
+export function profileFileName(name: string): string {
+  const safe = [...name].map((c) => (/[\p{L}\p{N}]/u.test(c) || " -_()".includes(c) ? c : "-")).join("");
+  return `${safe.trim()} (AnyGear).json`;
+}
+
+/** Saves text as a file through the browser's download. */
+function downloadText(fileName: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: fileName });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Lets the person pick a profile file; null when they cancel. */
+function pickTextFile(): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: ".json,application/json" });
+    input.addEventListener("cancel", () => resolve(null));
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (!file) return resolve(null);
+      if (file.size > 2 * 1024 * 1024) return reject("That file is too large to be an AnyGear profile.");
+      file.text().then(resolve, () => reject("That file can’t be read."));
+    });
+    input.click();
+  });
 }
 
 /** Tauri rejects with the Rust error string; anything else is turned into one. */
@@ -96,33 +158,38 @@ export function errorText(error: unknown): string {
 
 /** Stops the background service so an update can replace its program file. */
 export async function prepareUpdate(): Promise<void> {
-  if (useMock) return;
+  if (useMock || onWeb) return;
   await invoke("prepare_update");
 }
 
 export async function audioList(): Promise<AudioDevice[]> {
   if (useMock) return mockAudioList();
+  // A website can't change the computer's sound devices.
+  if (onWeb) return [];
   return invoke<AudioDevice[]>("audio_list");
 }
 
 export async function audioSet(id: string, value: AudioValue): Promise<AudioDevice[]> {
   if (useMock) return mockAudioSet(id, value);
+  if (onWeb) throw "Sound settings need the AnyGear app.";
   return invoke<AudioDevice[]>("audio_set", { id, value });
 }
 
 /** After a failed update, lets the app start the service again. */
 export async function cancelUpdate(): Promise<void> {
-  if (useMock) return;
+  if (useMock || onWeb) return;
   await invoke("cancel_update");
 }
 
 export async function audioFormats(id: string): Promise<AudioFormat[]> {
   if (useMock) return mockAudioFormats(id);
+  if (onWeb) return [];
   return invoke<AudioFormat[]>("audio_formats", { id });
 }
 
 /** How loud the sound through each active endpoint is right now (0 to 1). */
 export async function audioLevels(): Promise<{ id: string; peak: number }[]> {
   if (useMock) return mockAudioLevels();
+  if (onWeb) return [];
   return invoke<{ id: string; peak: number }[]>("audio_levels");
 }

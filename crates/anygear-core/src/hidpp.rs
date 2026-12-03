@@ -7,7 +7,9 @@
 //! `[0x10, index, 0x8F, sub_id, address, code]` (1.0, also used by receivers for asleep devices).
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::clock::Instant;
 
 use crate::transport::Transport;
 

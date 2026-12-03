@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { inTauri } from "./backend.ts";
+import { onWeb } from "./platform.ts";
 import { Card } from "./cards.tsx";
 import type { Prefs } from "./prefs.ts";
 import { Updater } from "./Updater.tsx";
@@ -50,6 +51,22 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
         <h1>Settings</h1>
       </header>
 
+      {onWeb ? (
+        <Card title="This browser" className="settings-card">
+          <Row
+            title="Where your settings are kept"
+            note="Profiles and remembered settings are saved in this browser, for this site only. Clearing the site’s data removes them, so export a profile to keep a copy."
+          >
+            <span />
+          </Row>
+          <Row
+            title="Devices this site may use"
+            note="Your browser remembers each device you add. To take one back, open the site’s settings from the icon left of the address bar."
+          >
+            <span />
+          </Row>
+        </Card>
+      ) : (
       <Card title="General" className="settings-card">
         <Row
           title="Start AnyGear when you sign in"
@@ -61,6 +78,7 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
           <Switch on={prefs.closeToTray} label="Keep running in the tray" onChange={(v) => onPrefs({ ...prefs, closeToTray: v })} />
         </Row>
       </Card>
+      )}
 
       <Card title="Appearance" className="settings-card">
         <Row title="Theme" note="System follows your computer’s light or dark setting.">
@@ -85,7 +103,18 @@ export function SettingsPage({ prefs, onPrefs, version }: { prefs: Prefs; onPref
         >
           <span className="mono setting-value">{version ?? "…"}</span>
         </Row>
-        <Updater version={null} inSettings />
+        {onWeb ? (
+          <Row
+            title="The desktop app"
+            note="Applies your settings in the background, remembers sleeping wireless devices and adds sound devices. Free, like this page."
+          >
+            <a className="btn btn-secondary" href="/download">
+              Download
+            </a>
+          </Row>
+        ) : (
+          <Updater version={null} inSettings />
+        )}
       </Card>
     </div>
   );

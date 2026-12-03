@@ -11,7 +11,7 @@ use crate::device::PhysicalDevice;
 
 /// One input field from the report descriptor. Bits count from the start of the report's data
 /// (after the report ID, when there is one).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
 pub struct Field {
     pub report_id: u8,
     pub page: u16,
@@ -209,6 +209,7 @@ pub fn decode(fields: &[Field], data: &[u8], def: &LiveInputDef) -> LiveInputs {
 }
 
 /// Reads the controller's current state from its joystick or gamepad collection.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn read(device: &PhysicalDevice, def: &LiveInputDef) -> Result<LiveInputs, String> {
     let interface = device
         .interfaces
@@ -231,6 +232,41 @@ pub fn read(device: &PhysicalDevice, def: &LiveInputDef) -> Result<LiveInputs, S
         .map_err(|e| format!("The controller didn't report its state: {e}"))?;
     // The first byte is the report ID; the fields count from after it.
     Ok(decode(&fields, &report[1..n.max(1)], def))
+}
+
+/// What the page knows about a game controller: its input fields (from the browser's parsed
+/// report descriptor) and the latest input report of each ID. Browsers can't ask a controller
+/// for its state, so there is nothing until it first moves.
+#[cfg(target_arch = "wasm32")]
+#[derive(serde::Deserialize)]
+struct Seen {
+    fields: Vec<Field>,
+    reports: Vec<(u8, Vec<u8>)>,
+}
+
+/// Reads the controller's latest state, in the browser.
+#[cfg(target_arch = "wasm32")]
+pub fn read(device: &PhysicalDevice, def: &LiveInputDef) -> Result<LiveInputs, String> {
+    let interface = device
+        .interfaces
+        .iter()
+        .find(|i| i.usage_page == GENERIC_DESKTOP && matches!(i.usage, 4 | 5))
+        .ok_or("This device has no game controller input.")?;
+    let path = interface.path.as_bytes();
+    // SAFETY: the buffers are valid for their lengths for the duration of the call.
+    let json = crate::web::fetch(|out, cap| unsafe {
+        crate::web::hid_live(path.as_ptr(), path.len(), out, cap)
+    })
+    .ok_or_else(|| format!("Could not open the controller: {}", crate::web::error()))?;
+    let seen: Seen = serde_json::from_slice(&json).map_err(|e| e.to_string())?;
+    let report_id = seen.fields.first().map_or(0, |f| f.report_id);
+    let data = seen
+        .reports
+        .iter()
+        .find(|(id, _)| *id == report_id)
+        .map(|(_, data)| data)
+        .ok_or("Turn the wheel or press a pedal: the browser sees the controller once it moves.")?;
+    Ok(decode(&seen.fields, data, def))
 }
 
 #[cfg(test)]

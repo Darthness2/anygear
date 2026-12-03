@@ -1,6 +1,7 @@
 import { Copy, Minus, Search, Square, X } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 import { inTauri } from "./backend.ts";
+import { onWeb } from "./platform.ts";
 
 const isMac = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent);
 
@@ -49,10 +50,18 @@ export function TitleBar({
 
   return (
     <header className="titlebar" data-tauri-drag-region data-mac={isMac || undefined}>
-      <div className="titlebar-brand" data-tauri-drag-region>
-        <Mark />
-        <span data-tauri-drag-region>AnyGear</span>
-      </div>
+      {onWeb ? (
+        // On the website, the name leads back to the rest of the site.
+        <a className="titlebar-brand" href="/">
+          <Mark />
+          <span>AnyGear</span>
+        </a>
+      ) : (
+        <div className="titlebar-brand" data-tauri-drag-region>
+          <Mark />
+          <span data-tauri-drag-region>AnyGear</span>
+        </div>
+      )}
       <label className="titlebar-search">
         <Search size={14} aria-hidden="true" />
         <input
@@ -72,7 +81,11 @@ export function TitleBar({
         {!query && <kbd>{isMac ? "⌘K" : "Ctrl K"}</kbd>}
       </label>
       <div className="titlebar-fill" data-tauri-drag-region />
-      {!isMac && (
+      {onWeb ? (
+        <a className="btn btn-ghost btn-small titlebar-get" href="/download">
+          Get the app
+        </a>
+      ) : !isMac && (
         <div className="window-controls">
           <button type="button" aria-label="Minimise" onClick={act((w) => w.minimize())}>
             <Minus size={15} strokeWidth={1.5} />

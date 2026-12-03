@@ -662,3 +662,10 @@
     transform: none;
   }
 }
+
+/* The browser version needs a computer: phones don't get the header link (src/web/Chrome.tsx). */
+@media (max-width: 560px) {
+  .site-nav > .nav-browser {
+    display: none;
+  }
+}

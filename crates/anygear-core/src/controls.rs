@@ -474,7 +474,7 @@ impl HidControls {
         device: &PhysicalDevice,
     ) -> Result<DeviceControls, String> {
         for _ in 0..12 {
-            std::thread::sleep(std::time::Duration::from_millis(500));
+            crate::clock::sleep(std::time::Duration::from_millis(500));
             if let Ok(state) = self.state(resolved, device) {
                 return Ok(state);
             }

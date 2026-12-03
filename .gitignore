@@ -9,3 +9,5 @@
 .vscode/*
 !.vscode/extensions.json
 /dist-app
+# Built by scripts/build-wasm.mjs
+/src/web/app/anygear_web.wasm

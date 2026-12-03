@@ -49,7 +49,7 @@ impl Store {
 
     fn load(&self) -> File {
         // A missing or damaged file means nothing remembered yet; never fail a device over it.
-        std::fs::read_to_string(&self.path)
+        crate::files::read_to_string(&self.path)
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()
@@ -66,13 +66,13 @@ impl Store {
             .or_default()
             .insert(capability.to_string(), value);
         if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir)?;
+            crate::files::create_dir_all(dir)?;
         }
         let text = serde_json::to_string_pretty(&file).map_err(std::io::Error::other)?;
         // Write then rename, so a crash never leaves a half-written file.
         let tmp = self.path.with_extension("json.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, &self.path)
+        crate::files::write(&tmp, &text)?;
+        crate::files::rename(&tmp, &self.path)
     }
 }
 

@@ -3346,3 +3346,38 @@ kbd {
     justify-items: center;
   }
 }
+
+/* ---------- On the website (src/web/app-main.tsx) ---------- */
+
+/* The browser version's way in: asking the browser for a device. */
+.sidebar-add {
+  width: calc(100% - 2 * var(--space-3));
+  margin: var(--space-3) var(--space-3) var(--space-4);
+}
+
+a.titlebar-brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.titlebar-get {
+  margin-right: var(--space-3);
+}
+
+/* A browser that can't reach devices: one message, centred, at any width. */
+.web-unsupported {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--space-5);
+}
+
+.web-unsupported .notice {
+  max-width: 460px;
+}
+
+.web-unsupported-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

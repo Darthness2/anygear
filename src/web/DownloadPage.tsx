@@ -93,6 +93,11 @@ export function DownloadPage() {
                 </span>
               </div>
             )}
+
+            <p className="quiet-line">
+              Rather not install anything? <a href="/app">Use AnyGear in your browser</a> (Chrome or Edge on a
+              computer).
+            </p>
           </div>
         </section>
 

@@ -80,6 +80,7 @@ export function Overview({
   onClearSearch,
   hiddenCount = 0,
   onShowHidden,
+  onAdd,
 }: {
   groups: SidebarGroup[];
   onOpen: (key: string) => void;
@@ -91,6 +92,8 @@ export function Overview({
   onClearSearch?: () => void;
   hiddenCount?: number;
   onShowHidden?: () => void;
+  /** On the website, where the browser has to be asked before a device can be used. */
+  onAdd?: () => void;
 }) {
   const all = groups.flatMap((g) => g.items.map((it) => ({ it, group: g.id })));
   const gear = all.filter(({ it, group }) => (group === "input" || group === "racing") && !it.quiet).map(({ it }) => it);
@@ -170,6 +173,17 @@ export function Overview({
                 Clear search
               </button>
             )}
+          </Empty>
+        ) : onAdd ? (
+          <Empty icon={<Plug size={22} strokeWidth={1.6} />} title="Add your keyboard, mouse or wheel">
+            <p>
+              Your browser asks which device AnyGear may use, and lists only the ones it supports. Nothing is installed,
+              and your settings stay on this computer.
+            </p>
+            <button type="button" className="btn btn-primary" onClick={onAdd}>
+              Add a device
+            </button>
+            {showHidden}
           </Empty>
         ) : (
           <Empty icon={<Plug size={22} strokeWidth={1.6} />} title="Plug in a keyboard, mouse or wheel">

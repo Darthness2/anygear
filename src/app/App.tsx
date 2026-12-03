@@ -3,12 +3,13 @@ import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
 import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { deviceKind } from "./deviceKind.ts";
-import { Eye, EyeOff } from "lucide-react";
+import { Download, Eye, EyeOff, Plus } from "lucide-react";
 import { artFor } from "./DeviceArt.tsx";
 import { deviceFacts } from "./facts.ts";
 import { installSegmentedThumbs } from "./motion.ts";
 import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
+import { onWeb, webBackend } from "./platform.ts";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
 import { SettingsPage } from "./SettingsPage.tsx";
 import { Sidebar, type SidebarGroup, type SidebarItem } from "./Sidebar.tsx";
@@ -110,7 +111,11 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /** On the website: why this browser can't reach devices, if it can't. */
+  const unsupported = onWeb ? webBackend().unsupported() : null;
+
   const refresh = useCallback(async () => {
+    if (unsupported) return;
     try {
       const devices = await listDevices();
       setLoad({ state: "ready", devices });
@@ -121,12 +126,26 @@ export function App() {
       setLoad({ state: "error", message: errorText(error) });
       setVersion(null);
     }
-  }, [version]);
+  }, [version, unsupported]);
 
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => void refresh(), REFRESH_MS);
-    return () => window.clearInterval(timer);
+    // In the browser, plugging a device in or out is announced: no need to wait for the timer.
+    const stop = onWeb ? webBackend().onChange(() => void refresh()) : undefined;
+    return () => {
+      window.clearInterval(timer);
+      stop?.();
+    };
+  }, [refresh]);
+
+  /** On the website: the browser asks which device AnyGear may use, then it is listed. */
+  const addDevice = useCallback(async () => {
+    try {
+      if (await webBackend().addDevice()) await refresh();
+    } catch (error) {
+      console.error(error);
+    }
   }, [refresh]);
 
   // Keep the tray's Sound output menu in step with the outputs and the default.
@@ -290,7 +309,19 @@ export function App() {
     if (a) void audioSet(a.id, { kind: "muted", value: !a.muted }).then(setAudio).catch(() => {});
   };
 
-  const footer = (
+  const footer = onWeb ? (
+    <>
+      <div className="service-line">
+        <span className="status-dot" data-state={load.state === "error" ? "fail" : version ? "ok" : undefined} />
+        {load.state === "error" ? "Can’t run here" : version ? "Running in this browser" : "Starting…"}
+      </div>
+      {load.state !== "error" && (
+        <button type="button" className="btn btn-secondary sidebar-add" onClick={() => void addDevice()}>
+          <Plus size={16} strokeWidth={1.8} aria-hidden="true" /> Add a device
+        </button>
+      )}
+    </>
+  ) : (
     <>
       <div className="service-line">
         {load.state === "error" ? (
@@ -321,6 +352,26 @@ export function App() {
       </button>
     ) : null;
 
+  // Phones and browsers without WebHID get the way out, not an app that can't do anything.
+  if (unsupported) {
+    return (
+      <div className="web-unsupported">
+        <div className="notice panel">
+          <h2>This browser can’t reach your devices</h2>
+          <p>{unsupported}</p>
+          <div className="web-unsupported-actions">
+            <a className="btn btn-primary" href="/download">
+              <Download size={16} strokeWidth={1.8} aria-hidden="true" /> Download the app
+            </a>
+            <a className="btn btn-secondary" href="/">
+              Back to the website
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="window">
       <TitleBar query={query} onQuery={setQuery} searchRef={searchRef} />
@@ -339,7 +390,17 @@ export function App() {
         <main className="content" ref={contentRef}>
           {load.state === "loading" && <p className="quiet">Looking for devices…</p>}
 
-          {load.state === "error" && (
+          {load.state === "error" && onWeb && (
+            <div className="notice panel">
+              <h2>AnyGear couldn’t start in this browser</h2>
+              <p>{load.message}</p>
+              <button type="button" className="btn btn-primary" onClick={() => void refresh()}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {load.state === "error" && !onWeb && (
             <div className="notice panel">
               <h2>AnyGear can’t reach its service</h2>
               <p>{load.message}</p>
@@ -360,6 +421,7 @@ export function App() {
               onClearSearch={() => setQuery("")}
               hiddenCount={hiddenCount}
               onShowHidden={() => updatePrefs({ ...prefs, showHidden: true })}
+              onAdd={onWeb ? () => void addDevice() : undefined}
             />
           )}
           {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}

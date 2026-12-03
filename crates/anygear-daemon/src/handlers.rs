@@ -3,15 +3,12 @@
 use std::sync::{Arc, Mutex};
 
 use anygear_core::audio::{Audio, AudioValue, MockAudio};
-use anygear_core::profiles::{self, Profile, ProfileList, Profiles};
-use anygear_core::store::device_key;
-use anygear_core::{
-    group_devices, CapabilityValue, Controls, ControlsState, DeviceControls, Discovery,
-    PhysicalDevice,
-};
+use anygear_core::profiles::Profiles;
+use anygear_core::service::{DeviceRef, Failure, ProfileParams, Service};
+use anygear_core::{CapabilityValue, Controls, Discovery, PhysicalDevice};
 use anygear_ipc::{
-    DeviceRef, Request, Response, ServiceStatus, DEVICE_ERROR, DEVICE_NOT_FOUND, INTERNAL_ERROR,
-    INVALID_PARAMS, INVALID_REQUEST, METHOD_AUDIO_LIST, METHOD_AUDIO_SET, METHOD_DEVICES_LIST,
+    Request, Response, ServiceStatus, DEVICE_ERROR, INTERNAL_ERROR, INVALID_PARAMS,
+    INVALID_REQUEST, METHOD_AUDIO_LIST, METHOD_AUDIO_SET, METHOD_DEVICES_LIST,
     METHOD_DEVICE_CONTROLS, METHOD_DEVICE_SET, METHOD_NOT_FOUND, METHOD_SERVICE_SHUTDOWN,
     METHOD_SERVICE_STATUS, PARSE_ERROR,
 };
@@ -80,174 +77,15 @@ impl Context {
     }
 }
 
-#[derive(Deserialize)]
-struct ProfileParams {
-    #[serde(flatten)]
-    device: DeviceRef,
-    #[serde(default)]
-    name: String,
-    /// The new name, for `profiles.rename`.
-    #[serde(default)]
-    to: String,
-    /// The profile to add, for `profiles.import`.
-    #[serde(default)]
-    profile: Option<Profile>,
-}
-
-/// What `profiles.apply` returns: the device as it is now, and its profiles.
-#[derive(serde::Serialize)]
-struct Applied {
-    controls: DeviceControls,
-    profiles: ProfileList,
-}
-
-fn io_error(e: std::io::Error) -> (i32, String) {
-    if e.kind() == std::io::ErrorKind::InvalidInput {
-        (DEVICE_ERROR, e.to_string())
-    } else {
-        (DEVICE_ERROR, format!("AnyGear couldn't save profiles: {e}"))
-    }
-}
-
-/// The device's settings right now, as `CapabilityState`s.
-fn current(ctx: &Context, found: &PhysicalDevice) -> Result<DeviceControls, (i32, String)> {
-    match ctx
-        .controls
-        .controls(found)
-        .map_err(|e| (DEVICE_ERROR, e))?
-    {
-        Some(c) if matches!(c.state, ControlsState::Ready { .. }) => Ok(c),
-        Some(_) => Err((
-            DEVICE_ERROR,
-            "The device isn't answering. Wake it up, then try again.".into(),
-        )),
-        None => Err((
-            DEVICE_ERROR,
-            "AnyGear can't change settings on this device yet.".into(),
-        )),
-    }
-}
-
-fn capabilities(c: &DeviceControls) -> &[anygear_core::CapabilityState] {
-    match &c.state {
-        ControlsState::Ready { capabilities } => capabilities,
-        ControlsState::NotResponding => &[],
-    }
-}
-
-/// Answers `profiles.*`.
-fn profiles_request(ctx: &Context, method: &str, p: ProfileParams) -> Result<Value, (i32, String)> {
-    let key = device_key(p.device.vendor_id, p.device.product_id);
-    let list = |ctx: &Context| serde_json::to_value(ctx.profiles.list(&key)).unwrap_or(Value::Null);
-    match method {
-        "profiles.list" => Ok(list(ctx)),
-        "profiles.save" => {
-            let found = find(ctx, p.device)?;
-            let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
-            let now = current(ctx, &found)?;
-            ctx.profiles
-                .save(
-                    Profile {
-                        format: profiles::FORMAT,
-                        name: p.name,
-                        device: key.clone(),
-                        saved_at: profiles::now(),
-                        values: profiles::snapshot(capabilities(&now)),
-                    },
-                    true,
-                )
-                .map_err(io_error)?;
-            Ok(list(ctx))
+impl Context {
+    /// The shared request logic, over this context's devices and profiles.
+    fn service(&self) -> Service<'_> {
+        Service {
+            discovery: self.discovery.as_ref(),
+            controls: self.controls.as_ref(),
+            profiles: &self.profiles,
+            device_lock: &self.device_lock,
         }
-        "profiles.apply" => {
-            let profile = ctx
-                .profiles
-                .get(&key, &p.name)
-                .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
-            let found = find(ctx, p.device)?;
-            let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
-            let now = current(ctx, &found)?;
-            let changes = profiles::diff(capabilities(&now), &profile.values);
-            let controls = if changes.is_empty() {
-                now
-            } else {
-                match ctx.controls.set_many(&found, changes) {
-                    Ok(c) => c,
-                    Err(e) => {
-                        let _ = ctx.profiles.mark_changed(&key);
-                        return Err((DEVICE_ERROR, e));
-                    }
-                }
-            };
-            ctx.profiles
-                .set_active(&key, &profile.name)
-                .map_err(io_error)?;
-            serde_json::to_value(Applied {
-                controls,
-                profiles: ctx.profiles.list(&key),
-            })
-            .map_err(|e| (INTERNAL_ERROR, e.to_string()))
-        }
-        "profiles.rename" => {
-            ctx.profiles
-                .rename(&key, &p.name, &p.to)
-                .map_err(io_error)?;
-            Ok(list(ctx))
-        }
-        "profiles.delete" => {
-            ctx.profiles.delete(&key, &p.name).map_err(io_error)?;
-            Ok(list(ctx))
-        }
-        "profiles.export" => {
-            let profile = ctx
-                .profiles
-                .get(&key, &p.name)
-                .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
-            serde_json::to_value(profile).map_err(|e| (INTERNAL_ERROR, e.to_string()))
-        }
-        "profiles.import" => {
-            let Some(profile) = p.profile else {
-                return Err((INVALID_PARAMS, "expected a profile".into()));
-            };
-            if profile.format != profiles::FORMAT {
-                return Err((
-                    DEVICE_ERROR,
-                    "That profile was saved by a newer AnyGear. Update AnyGear, then try again."
-                        .into(),
-                ));
-            }
-            if profile.device != key {
-                return Err((
-                    DEVICE_ERROR,
-                    "That profile is for a different device.".into(),
-                ));
-            }
-            if profile.values.is_empty() || profile.values.len() > 2000 {
-                return Err((DEVICE_ERROR, "That profile has no usable settings.".into()));
-            }
-            // An imported file is untrusted: every value must pass this device's definition.
-            let found = find(ctx, p.device)?;
-            ctx.controls.check(&found, &profile.values).map_err(|_| {
-                (
-                    DEVICE_ERROR,
-                    "That profile has settings this device doesn't allow, so it wasn't added."
-                        .to_string(),
-                )
-            })?;
-            let name = ctx.profiles.free_name(&key, &profile.name);
-            ctx.profiles
-                .save(
-                    Profile {
-                        name,
-                        saved_at: profiles::now(),
-                        ..profile
-                    },
-                    false,
-                )
-                .map_err(io_error)?;
-            Ok(list(ctx))
-        }
-        other => Err((METHOD_NOT_FOUND, format!("unknown method: {other}"))),
     }
 }
 
@@ -286,15 +124,7 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
     let id = request.id;
 
     match request.method.as_str() {
-        METHOD_DEVICES_LIST => {
-            blocking(id, ctx, |ctx| {
-                ctx.discovery
-                    .enumerate()
-                    .map(|interfaces| group_devices(&interfaces))
-                    .map_err(|e| (INTERNAL_ERROR, e.to_string()))
-            })
-            .await
-        }
+        METHOD_DEVICES_LIST => blocking(id, ctx, |ctx| ctx.service().devices()).await,
         METHOD_SERVICE_STATUS => reply(
             id,
             &ServiceStatus {
@@ -309,12 +139,7 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                     "expected vendor_id and product_id",
                 );
             };
-            blocking(id, ctx, move |ctx| {
-                let found = find(ctx, device)?;
-                let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
-                ctx.controls.controls(&found).map_err(|e| (DEVICE_ERROR, e))
-            })
-            .await
+            blocking(id, ctx, move |ctx| ctx.service().controls(device)).await
         }
         METHOD_DEVICE_SET => {
             let Ok(params) = serde_json::from_value::<SetParams>(request.params) else {
@@ -325,17 +150,7 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                 );
             };
             blocking(id, ctx, move |ctx| {
-                let found = find(ctx, params.device)?;
-                let _guard = ctx.device_lock.lock().unwrap_or_else(|e| e.into_inner());
-                let result = ctx
-                    .controls
-                    .set(&found, params.value)
-                    .map_err(|e| (DEVICE_ERROR, e));
-                // Even a failed change may have changed something; never claim a match.
-                let _ = ctx
-                    .profiles
-                    .mark_changed(&device_key(found.vendor_id, found.product_id));
-                result
+                ctx.service().set(params.device, params.value)
             })
             .await
         }
@@ -348,7 +163,7 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                 );
             };
             let method = method.to_string();
-            blocking(id, ctx, move |ctx| profiles_request(ctx, &method, params)).await
+            blocking(id, ctx, move |ctx| ctx.service().profiles(&method, params)).await
         }
         "device.inputs" => {
             let Ok(device) = serde_json::from_value::<DeviceRef>(request.params) else {
@@ -358,15 +173,13 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                     "expected vendor_id and product_id",
                 );
             };
-            // A read of the controller's input report: no device lock, so it stays quick while
-            // settings are being read.
             blocking(id, ctx, move |ctx| {
                 let found = find_live(ctx, device)?;
-                let result = ctx.controls.inputs(&found);
+                let result = ctx.service().inputs_of(&found);
                 if result.is_err() {
                     forget_live();
                 }
-                result.map_err(|e| (DEVICE_ERROR, e))
+                result
             })
             .await
         }
@@ -378,15 +191,13 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
                     "expected vendor_id, product_id and count",
                 );
             };
-            // One output report, sent while the live view is open (it can follow the gas pedal):
-            // no device lock, so a keyboard being read elsewhere can't make it stutter.
             blocking(id, ctx, move |ctx| {
                 let found = find_live(ctx, params.device)?;
-                let result = ctx.controls.lights(&found, params.count);
+                let result = ctx.service().lights_of(&found, params.count);
                 if result.is_err() {
                     forget_live();
                 }
-                result.map_err(|e| (DEVICE_ERROR, e))
+                result
             })
             .await
         }
@@ -455,7 +266,7 @@ const LIVE_DEVICE_FOR: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Finds a device the live view uses. It asks many times a second and finding a device lists
 /// every HID device, so where it is is remembered for a few seconds.
-fn find_live(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
+fn find_live(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, Failure> {
     let key = (device.vendor_id, device.product_id);
     let cached = LIVE_DEVICE
         .lock()
@@ -466,7 +277,7 @@ fn find_live(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, S
     if let Some(d) = cached {
         return Ok(d);
     }
-    let d = find(ctx, device)?;
+    let d = ctx.service().find(device)?;
     *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) =
         Some((key, d.clone(), std::time::Instant::now()));
     Ok(d)
@@ -477,27 +288,11 @@ fn forget_live() {
     *LIVE_DEVICE.lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-fn find(ctx: &Context, device: DeviceRef) -> Result<PhysicalDevice, (i32, String)> {
-    let interfaces = ctx
-        .discovery
-        .enumerate()
-        .map_err(|e| (INTERNAL_ERROR, e.to_string()))?;
-    group_devices(&interfaces)
-        .into_iter()
-        .find(|d| d.vendor_id == device.vendor_id && d.product_id == device.product_id)
-        .ok_or_else(|| {
-            (
-                DEVICE_NOT_FOUND,
-                "That device isn't connected any more.".to_string(),
-            )
-        })
-}
-
 /// Runs device work off the async threads, since HID calls block.
 async fn blocking<T, F>(id: u64, ctx: &Arc<Context>, work: F) -> Response
 where
     T: serde::Serialize + Send + 'static,
-    F: FnOnce(&Context) -> Result<T, (i32, String)> + Send + 'static,
+    F: FnOnce(&Context) -> Result<T, Failure> + Send + 'static,
 {
     let ctx = Arc::clone(ctx);
     match tokio::task::spawn_blocking(move || work(&ctx)).await {
@@ -511,5 +306,19 @@ fn reply<T: serde::Serialize>(id: u64, result: &T) -> Response {
     match serde_json::to_value(result) {
         Ok(value) => Response::ok(id, value),
         Err(e) => Response::err(Some(id), INTERNAL_ERROR, e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use anygear_core::service;
+
+    #[test]
+    fn shared_errors_use_the_protocol_codes() {
+        assert_eq!(service::DEVICE_ERROR, anygear_ipc::DEVICE_ERROR);
+        assert_eq!(service::DEVICE_NOT_FOUND, anygear_ipc::DEVICE_NOT_FOUND);
+        assert_eq!(service::INTERNAL_ERROR, anygear_ipc::INTERNAL_ERROR);
+        assert_eq!(service::INVALID_PARAMS, anygear_ipc::INVALID_PARAMS);
+        assert_eq!(service::METHOD_NOT_FOUND, anygear_ipc::METHOD_NOT_FOUND);
     }
 }

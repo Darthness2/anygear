@@ -20,3 +20,12 @@ thiserror = "2"
 toml = "1"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }
+
+# The browser build (crates/anygear-web): small, since the website downloads it.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

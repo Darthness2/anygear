@@ -68,9 +68,7 @@ pub fn default_dir() -> Option<PathBuf> {
 }
 
 pub fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    crate::clock::unix_secs()
 }
 
 /// A name people can give a profile, trimmed; `None` when it can't be used.
@@ -127,7 +125,7 @@ impl Profiles {
 
     fn load(&self, device: &str) -> DeviceFile {
         // A missing or damaged file means no profiles yet; never fail a device over it.
-        std::fs::read_to_string(self.path(device, false))
+        crate::files::read_to_string(&self.path(device, false))
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default()
@@ -141,11 +139,11 @@ impl Profiles {
 
     fn load_for_change(&self, device: &str) -> io::Result<DeviceFile> {
         let path = self.path(device, false);
-        match std::fs::read_to_string(&path) {
+        match crate::files::read_to_string(&path) {
             Ok(text) => match serde_json::from_str(&text) {
                 Ok(file) => Ok(file),
                 Err(_) => {
-                    std::fs::rename(&path, path.with_extension("damaged.json"))?;
+                    crate::files::rename(&path, &path.with_extension("damaged.json"))?;
                     Ok(DeviceFile::default())
                 }
             },
@@ -155,12 +153,12 @@ impl Profiles {
     }
 
     fn write(&self, path: &Path, value: &impl Serialize) -> io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
+        crate::files::create_dir_all(&self.dir)?;
         let text = serde_json::to_string_pretty(value).map_err(io::Error::other)?;
         // Write then rename, so a crash never leaves a half-written file.
         let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, path)
+        crate::files::write(&tmp, &text)?;
+        crate::files::rename(&tmp, path)
     }
 
     fn store(&self, device: &str, file: &DeviceFile) -> io::Result<()> {
@@ -168,7 +166,7 @@ impl Profiles {
     }
 
     pub fn original(&self, device: &str) -> Option<Profile> {
-        std::fs::read_to_string(self.path(device, true))
+        crate::files::read_to_string(&self.path(device, true))
             .ok()
             .and_then(|text| serde_json::from_str(&text).ok())
     }

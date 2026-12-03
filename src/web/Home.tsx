@@ -56,8 +56,8 @@ export function Home() {
               <a className="btn btn-primary" href="/download">
                 Download the preview
               </a>
-              <a className="btn btn-secondary" href={REPO}>
-                Follow on GitHub
+              <a className="btn btn-secondary" href="/app">
+                Use it in your browser
               </a>
             </div>
           </div>

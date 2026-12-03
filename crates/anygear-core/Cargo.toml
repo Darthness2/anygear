@@ -7,12 +7,14 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-hidapi.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 
+# Not in the browser build, which reaches devices through the page (WebHID) instead.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+hidapi.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"

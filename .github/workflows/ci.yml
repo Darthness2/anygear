@@ -48,4 +48,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # The website's app page runs the device code as WebAssembly (crates/anygear-web).
+      - name: Lint the browser build
+        run: cargo clippy -p anygear-web -p anygear-core --target wasm32-unknown-unknown -- -D warnings
       - run: npm run build

@@ -7,26 +7,12 @@
 use std::collections::VecDeque;
 use std::io;
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use crate::device::PhysicalDevice;
-
-/// One hidapi context for the whole process. Creating one lists every HID device (about
-/// 100 ms on Windows), and opening a device by its path doesn't need that list.
-static API: std::sync::OnceLock<Mutex<hidapi::HidApi>> = std::sync::OnceLock::new();
-
-/// Opens a HID device by its OS path, through the shared context.
-pub fn open_path(path: &std::ffi::CStr) -> io::Result<hidapi::HidDevice> {
-    let api = match API.get() {
-        Some(api) => api,
-        None => {
-            let created = hidapi::HidApi::new().map_err(io::Error::other)?;
-            API.get_or_init(|| Mutex::new(created))
-        }
-    };
-    let api = api.lock().unwrap_or_else(|e| e.into_inner());
-    api.open_path(path).map_err(io::Error::other)
-}
+#[cfg(not(target_arch = "wasm32"))]
+pub use native::{open_path, HidTransport};
+#[cfg(target_arch = "wasm32")]
+pub use web::HidTransport;
 
 pub trait Transport: Send {
     /// Sends one report. The first byte is the report ID.
@@ -35,74 +21,209 @@ pub trait Transport: Send {
     fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>>;
 }
 
-/// Real device access through `hidapi`, for a chosen set of a device's interfaces.
-pub struct HidTransport {
-    /// (report ID this handle is written with, or None for "any", handle)
-    handles: Vec<(Option<u8>, hidapi::HidDevice)>,
-}
+#[cfg(not(target_arch = "wasm32"))]
+mod native {
+    use std::io;
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
 
-impl HidTransport {
-    /// Opens the interfaces of `device` whose `(usage_page, usage)` is listed, tagged with the
-    /// report ID that should be written to each. Paths opened twice are only opened once.
-    pub fn open(device: &PhysicalDevice, wanted: &[(u16, u16, Option<u8>)]) -> io::Result<Self> {
-        let mut handles = Vec::new();
-        let mut opened_paths: Vec<&str> = Vec::new();
-        for (page, usage, report_id) in wanted {
-            let Some(interface) = device
-                .interfaces
-                .iter()
-                .find(|i| i.usage_page == *page && i.usage == *usage)
-            else {
-                continue;
-            };
-            if opened_paths.contains(&interface.path.as_str()) {
-                // One OS handle carries several collections (Linux, macOS). Writes with any
-                // report ID fall back to the first handle, so there's nothing more to open.
-                continue;
+    use super::Transport;
+    use crate::device::PhysicalDevice;
+
+    /// One hidapi context for the whole process. Creating one lists every HID device (about
+    /// 100 ms on Windows), and opening a device by its path doesn't need that list.
+    static API: std::sync::OnceLock<Mutex<hidapi::HidApi>> = std::sync::OnceLock::new();
+
+    /// Opens a HID device by its OS path, through the shared context.
+    pub fn open_path(path: &std::ffi::CStr) -> io::Result<hidapi::HidDevice> {
+        let api = match API.get() {
+            Some(api) => api,
+            None => {
+                let created = hidapi::HidApi::new().map_err(io::Error::other)?;
+                API.get_or_init(|| Mutex::new(created))
             }
-            let path = std::ffi::CString::new(interface.path.clone()).map_err(io::Error::other)?;
-            let handle = open_path(&path)?;
-            opened_paths.push(&interface.path);
-            handles.push((*report_id, handle));
-        }
-        if handles.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::NotFound,
-                "no matching interface",
-            ));
-        }
-        Ok(Self { handles })
-    }
-}
-
-impl Transport for HidTransport {
-    fn write(&self, report: &[u8]) -> io::Result<()> {
-        let id = report.first().copied();
-        let handle = self
-            .handles
-            .iter()
-            .find(|(rid, _)| *rid == id)
-            .or_else(|| self.handles.first())
-            .map(|(_, h)| h)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))?;
-        handle.write(report).map(drop).map_err(io::Error::other)
+        };
+        let api = api.lock().unwrap_or_else(|e| e.into_inner());
+        api.open_path(path).map_err(io::Error::other)
     }
 
-    fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
-        let deadline = Instant::now() + timeout;
-        let slice = (10 / self.handles.len().max(1)).max(1) as i32;
-        let mut buf = [0u8; 64];
-        loop {
-            for (_, handle) in &self.handles {
-                let n = handle
-                    .read_timeout(&mut buf, slice)
-                    .map_err(io::Error::other)?;
-                if n > 0 {
-                    return Ok(Some(buf[..n].to_vec()));
+    /// Real device access through `hidapi`, for a chosen set of a device's interfaces.
+    pub struct HidTransport {
+        /// (report ID this handle is written with, or None for "any", handle)
+        handles: Vec<(Option<u8>, hidapi::HidDevice)>,
+    }
+
+    impl HidTransport {
+        /// Opens the interfaces of `device` whose `(usage_page, usage)` is listed, tagged with the
+        /// report ID that should be written to each. Paths opened twice are only opened once.
+        pub fn open(
+            device: &PhysicalDevice,
+            wanted: &[(u16, u16, Option<u8>)],
+        ) -> io::Result<Self> {
+            let mut handles = Vec::new();
+            let mut opened_paths: Vec<&str> = Vec::new();
+            for (page, usage, report_id) in wanted {
+                let Some(interface) = device
+                    .interfaces
+                    .iter()
+                    .find(|i| i.usage_page == *page && i.usage == *usage)
+                else {
+                    continue;
+                };
+                if opened_paths.contains(&interface.path.as_str()) {
+                    // One OS handle carries several collections (Linux, macOS). Writes with any
+                    // report ID fall back to the first handle, so there's nothing more to open.
+                    continue;
+                }
+                let path =
+                    std::ffi::CString::new(interface.path.clone()).map_err(io::Error::other)?;
+                let handle = open_path(&path)?;
+                opened_paths.push(&interface.path);
+                handles.push((*report_id, handle));
+            }
+            if handles.is_empty() {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "no matching interface",
+                ));
+            }
+            Ok(Self { handles })
+        }
+    }
+
+    impl Transport for HidTransport {
+        fn write(&self, report: &[u8]) -> io::Result<()> {
+            let id = report.first().copied();
+            let handle = self
+                .handles
+                .iter()
+                .find(|(rid, _)| *rid == id)
+                .or_else(|| self.handles.first())
+                .map(|(_, h)| h)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))?;
+            handle.write(report).map(drop).map_err(io::Error::other)
+        }
+
+        fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+            let deadline = Instant::now() + timeout;
+            let slice = (10 / self.handles.len().max(1)).max(1) as i32;
+            let mut buf = [0u8; 64];
+            loop {
+                for (_, handle) in &self.handles {
+                    let n = handle
+                        .read_timeout(&mut buf, slice)
+                        .map_err(io::Error::other)?;
+                    if n > 0 {
+                        return Ok(Some(buf[..n].to_vec()));
+                    }
+                }
+                if Instant::now() >= deadline {
+                    return Ok(None);
                 }
             }
-            if Instant::now() >= deadline {
-                return Ok(None);
+        }
+    }
+}
+
+/// Device access in the browser: the same interface, through the page's WebHID (see `web`).
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use std::io;
+    use std::time::Duration;
+
+    use super::Transport;
+    use crate::device::PhysicalDevice;
+
+    pub struct HidTransport {
+        /// (report ID this handle is written with, or None for "any", the page's handle)
+        handles: Vec<(Option<u8>, i32)>,
+    }
+
+    impl HidTransport {
+        /// Opens the interfaces of `device` whose `(usage_page, usage)` is listed, as the
+        /// computer version does.
+        pub fn open(
+            device: &PhysicalDevice,
+            wanted: &[(u16, u16, Option<u8>)],
+        ) -> io::Result<Self> {
+            let mut transport = Self {
+                handles: Vec::new(),
+            };
+            let mut opened_paths: Vec<&str> = Vec::new();
+            for (page, usage, report_id) in wanted {
+                let Some(interface) = device
+                    .interfaces
+                    .iter()
+                    .find(|i| i.usage_page == *page && i.usage == *usage)
+                else {
+                    continue;
+                };
+                if opened_paths.contains(&interface.path.as_str()) {
+                    continue;
+                }
+                let path = interface.path.as_bytes();
+                // SAFETY: the buffer is valid for its length for the duration of the call.
+                let handle = unsafe { crate::web::hid_open(path.as_ptr(), path.len()) };
+                if handle <= 0 {
+                    // Dropping `transport` closes what was opened so far.
+                    return Err(crate::web::error());
+                }
+                opened_paths.push(&interface.path);
+                transport.handles.push((*report_id, handle));
+            }
+            if transport.handles.is_empty() {
+                return Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "no matching interface",
+                ));
+            }
+            Ok(transport)
+        }
+    }
+
+    impl Drop for HidTransport {
+        fn drop(&mut self) {
+            for (_, handle) in &self.handles {
+                // SAFETY: a plain call into the page.
+                unsafe { crate::web::hid_close(*handle) };
+            }
+        }
+    }
+
+    impl Transport for HidTransport {
+        fn write(&self, report: &[u8]) -> io::Result<()> {
+            let id = report.first().copied();
+            let handle = self
+                .handles
+                .iter()
+                .find(|(rid, _)| *rid == id)
+                .or_else(|| self.handles.first())
+                .map(|(_, h)| *h)
+                .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no handle"))?;
+            // SAFETY: the buffer is valid for its length for the duration of the call.
+            match unsafe { crate::web::hid_write(handle, report.as_ptr(), report.len()) } {
+                0 => Ok(()),
+                _ => Err(crate::web::error()),
+            }
+        }
+
+        fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
+            let handles: Vec<i32> = self.handles.iter().map(|(_, h)| *h).collect();
+            let mut buf = [0u8; 65];
+            // SAFETY: both buffers are valid for their lengths for the duration of the call.
+            let n = unsafe {
+                crate::web::hid_read(
+                    handles.as_ptr(),
+                    handles.len(),
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                    timeout.as_secs_f64() * 1000.0,
+                )
+            };
+            match n {
+                0 => Ok(None),
+                n if n > 0 => Ok(Some(buf[..(n as usize).min(buf.len())].to_vec())),
+                _ => Err(crate::web::error()),
             }
         }
     }

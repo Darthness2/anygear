@@ -16,7 +16,9 @@
 
 use std::fmt;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::clock::{self, Instant};
 
 use crate::capability::{
     CapabilityState, CapabilityValue, DksAction, DksKey, KeyCode, KeyColor, KeyDepth, KeyLayer,
@@ -459,7 +461,7 @@ impl<T: Transport> Atk<T> {
             }
             self.exchange(&payload)?;
             if i == 0 || i == last {
-                std::thread::sleep(TABLE_PAUSE);
+                clock::sleep(TABLE_PAUSE);
             }
         }
         Ok(())
@@ -1218,7 +1220,7 @@ pub fn apply<T: Transport>(
                 atk.set_key_colors(row, col, &colors[start..start + n])?;
             }
             if !rows_changed.is_empty() {
-                std::thread::sleep(Duration::from_millis(100));
+                clock::sleep(Duration::from_millis(100));
                 atk.save_key_colors()?;
                 if atk.key_colors(m)? != colors {
                     return Err(AtkError::NotKept);

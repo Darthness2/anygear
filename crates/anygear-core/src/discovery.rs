@@ -2,8 +2,6 @@
 //!
 //! Discovery only enumerates. It never opens a device and never sends anything to one.
 
-use hidapi::HidApi;
-
 use crate::device::InterfaceInfo;
 
 #[derive(thiserror::Error, Debug)]
@@ -17,15 +15,27 @@ pub trait Discovery: Send + Sync {
     fn enumerate(&self) -> Result<Vec<InterfaceInfo>, DiscoveryError>;
 }
 
-/// The real thing: asks the operating system through `hidapi`.
+/// The real thing: asks the operating system through `hidapi` (in the browser, the page lists
+/// the devices the person has let this site use).
 ///
 /// A fresh `HidApi` is created per call, so each call sees the devices connected right now.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct HidDiscovery;
 
+#[cfg(target_arch = "wasm32")]
 impl Discovery for HidDiscovery {
     fn enumerate(&self) -> Result<Vec<InterfaceInfo>, DiscoveryError> {
-        let api = HidApi::new().map_err(|e| DiscoveryError::Backend(e.to_string()))?;
+        // SAFETY: the page writes at most `cap` bytes into the buffer.
+        let json = crate::web::fetch(|out, cap| unsafe { crate::web::hid_list(out, cap) })
+            .ok_or_else(|| DiscoveryError::Backend(crate::web::error().to_string()))?;
+        serde_json::from_slice(&json).map_err(|e| DiscoveryError::Backend(e.to_string()))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Discovery for HidDiscovery {
+    fn enumerate(&self) -> Result<Vec<InterfaceInfo>, DiscoveryError> {
+        let api = hidapi::HidApi::new().map_err(|e| DiscoveryError::Backend(e.to_string()))?;
         Ok(api
             .device_list()
             .map(|device| InterfaceInfo {

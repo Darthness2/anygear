@@ -1,12 +1,15 @@
 //! Device discovery and the device model shared by the AnyGear service and its clients.
 
 pub mod atk;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod audio;
 pub mod capability;
+pub mod clock;
 pub mod controls;
 pub mod definitions;
 pub mod device;
 pub mod discovery;
+pub mod files;
 pub mod hidpp;
 pub mod joystick;
 pub mod keycodes;
@@ -15,8 +18,11 @@ pub mod logitech_onboard;
 pub mod logitech_wheel;
 pub mod profiles;
 pub mod remembering;
+pub mod service;
 pub mod store;
 pub mod transport;
+#[cfg(target_arch = "wasm32")]
+pub mod web;
 
 pub use capability::{
     ButtonAction, CapabilityState, CapabilityValue, ControlsState, DeviceControls, DksAction,
