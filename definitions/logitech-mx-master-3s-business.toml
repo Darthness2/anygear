@@ -1,0 +1,21 @@
+# Logitech MX Master 3S for Business, through a Logitech Bolt receiver.
+# Untested: nobody has tried AnyGear with this model yet. The ID comes from libratbag's device
+# data (MIT, facts only), which lists it for Bluetooth; Bolt receivers report the same ID for
+# what is paired to them. The driver asks the mouse which HID++ 2.0 features it has, so a
+# feature it lacks is simply not shown. An everyday mouse: battery and sensitivity only.
+# Bluetooth connections aren't supported yet.
+id = "logitech-mx-master-3s-business"
+name = "Logitech MX Master 3S for Business"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0xb035
+
+[dpi]
+min = 100
+max = 8000

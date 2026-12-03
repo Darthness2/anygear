@@ -1,0 +1,21 @@
+# Logitech MX Anywhere 3, through its wireless receiver.
+# Untested: nobody has tried AnyGear with this model yet. The IDs come from libratbag's device
+# data (MIT, facts only). The driver asks the mouse which HID++ 2.0 features it has and reads
+# its own DPI steps and onboard memory layout, so a feature it lacks is simply not shown.
+# An everyday mouse: battery and sensitivity only (it has no onboard profiles or report rate).
+# Bluetooth connections aren't supported yet.
+id = "logitech-mx-anywhere-3"
+name = "Logitech MX Anywhere 3"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x4090
+
+[dpi]
+min = 100
+max = 8000

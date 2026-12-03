@@ -32,6 +32,11 @@ extern "C" {
         cap: usize,
         timeout_ms: f64,
     ) -> i32;
+    /// Sends a feature report; the first byte is the report ID. 0 when sent.
+    pub fn hid_send_feature(handle: i32, report: *const u8, len: usize) -> i32;
+    /// Reads feature report `id` into `out` without the report ID: its length, below 0 when
+    /// reading failed.
+    pub fn hid_get_feature(handle: i32, id: u8, out: *mut u8, cap: usize) -> i32;
     /// A game controller's input fields and latest input reports, as JSON (see `joystick`).
     pub fn hid_live(path: *const u8, len: usize, out: *mut u8, cap: usize) -> i32;
     /// A stored file's text: its length (more than `cap` means ask again), or -1 if there is none.

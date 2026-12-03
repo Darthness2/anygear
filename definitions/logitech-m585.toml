@@ -1,0 +1,16 @@
+# Logitech M585 / M590, through its wireless receiver.
+# Untested: nobody has tried AnyGear with this model yet. The IDs come from libratbag's device
+# data (MIT, facts only). The driver asks the mouse which HID++ 2.0 features it has, so a
+# feature it lacks is simply not shown.
+# An everyday mouse: battery only. Bluetooth connections aren't supported yet.
+id = "logitech-m585"
+name = "Logitech M585 / M590"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x406b

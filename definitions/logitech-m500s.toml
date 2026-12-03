@@ -1,0 +1,20 @@
+# Logitech M500s, plugged in by cable.
+# Untested: nobody has tried AnyGear with this model yet. The IDs come from libratbag's device
+# data (MIT, facts only). The driver asks the mouse which HID++ 2.0 features it has, so a
+# feature it lacks is simply not shown.
+# A corded everyday mouse with adjustable sensitivity.
+id = "logitech-m500s"
+name = "Logitech M500s"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["dpi"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc093
+
+[dpi]
+min = 400
+max = 4000

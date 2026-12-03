@@ -20,6 +20,11 @@ buttons = ["Left", "Right", "Middle", "Back", "Forward"]
 vendor_id = 0x046d
 wireless_id = 0x4093
 
+# Plugged in by its cable (from libratbag's device data; not yet tried on the owner's mouse).
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc094
+
 [dpi]
 min = 100
 max = 25600

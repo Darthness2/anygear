@@ -17,10 +17,12 @@ pub mod logitech;
 pub mod logitech_onboard;
 pub mod logitech_wheel;
 pub mod profiles;
+pub mod razer;
 pub mod remembering;
 pub mod service;
 pub mod store;
 pub mod transport;
+pub mod via;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 

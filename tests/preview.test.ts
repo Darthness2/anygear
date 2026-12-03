@@ -46,7 +46,10 @@ test("the homepage head has a large Open Graph and X card for the approved image
 test("each public page points its own absolute URL at the same preview image", () => {
   const pages: [string, string][] = [
     ["download.html", "https://anygear.app/download"],
+    ["devices.html", "https://anygear.app/devices"],
     ["web-app.html", "https://anygear.app/app"],
+    ["privacy.html", "https://anygear.app/privacy"],
+    ["legal.html", "https://anygear.app/legal"],
   ];
   for (const [file, url] of pages) {
     const html = readFileSync(file, "utf8");

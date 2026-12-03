@@ -33,7 +33,9 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0xc547, manufacturer: "Logitech", product: "USB Receiver", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(1, 0x01, 0x80), i(1, 0x0c, 0x01), i(2, 0xff00, 0x01), i(2, 0xff00, 0x02)] },
   { vendor_id: 0x054c, product_id: 0x0df2, manufacturer: "Sony Interactive Entertainment", product: "DualSense Edge Wireless Controller", interfaces: [i(3, 0x01, 0x05)] },
   { vendor_id: 0x0b05, product_id: 0x19af, manufacturer: "AsusTek Computer Inc.", product: "AURA LED Controller", interfaces: [i(2, 0xff72, 0xa1)] },
+  { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
+  { vendor_id: 0x3434, product_id: 0x0100, manufacturer: "Keychron", product: "Keychron Q1", interfaces: [i(0, 0x01, 0x06), i(1, 0xff60, 0x61)] },
   { vendor_id: 0x373b, product_id: 0x1220, manufacturer: "ATK", product: "RS7 Air", interfaces: [i(0, 0x01, 0x02), i(0, 0x01, 0x06), i(0, 0x01, 0x06), i(0, 0x01, 0x80), i(0, 0x0c, 0x01), i(1, 0xff60, 0x61)] },
 ];
 
@@ -357,7 +359,89 @@ export function mockProfiles(d: Device, method: string, name = "", to = ""): Pro
   }
 }
 
+/** A VIA keyboard (Keychron Q1, drawn from VIA's layout data): Base, Layer 1 with media keys, two empty layers. */
+const q1Base = (): number[][] => {
+  const m = Array.from({ length: 6 }, () => Array<number>(15).fill(0));
+  const put = (row: number, cols: number[], codes: number[]) => cols.forEach((c, i) => (m[row][c] = codes[i]));
+  const seq = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+  put(0, [0, ...seq(2, 12), 14], [0x29, ...seq(0x3a, 12), 0xa8]);
+  put(1, seq(0, 15), [0x35, ...seq(0x1e, 10), 0x2d, 0x2e, 0x2a, 0x4b]);
+  put(2, seq(0, 15), [0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31, 0x4e]);
+  put(3, [...seq(0, 12), 12, 13, 14], [0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0x52, 0x28, 0x4a]);
+  put(4, [0, ...seq(2, 10), 12, 13, 14], [0xe1, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0x51, 0xe5, 0x4c]);
+  put(5, [0, 1, 2, 6, 10, 11, 12, 13, 14], [0xe0, 0xe3, 0xe2, 0x2c, 0xe6, 0x5221, 0xe4, 0x50, 0x4f]);
+  return m;
+};
+const Q1_EFFECTS = ["Off", "Solid color", "Breathing", "Band spiral val", "Cycle all", "Cycle left/right", "Cycle up/down", "Rainbow moving chevron", "Typing heatmap", "Digital rain", "Splash"].map(
+  (name, id): LightEffect => ({ id, name, color: id !== 0 && id !== 8 && id !== 9, speed: id !== 0, colorful: false, per_key: false }),
+);
+const q1 = {
+  light: { effect: 4, brightness: 80, speed: 128, color: [255, 96, 0] as Rgb },
+  options: 0,
+  layers: [q1Base(), ...[0, 1, 2].map(() => Array.from({ length: 6 }, () => Array<number>(15).fill(0x0001)))],
+};
+q1.layers[1][0].splice(2, 12, 0xbd, 0xbe, 0xc1, 0xc2, 0x7826, 0x7825, 0xac, 0xae, 0xad, 0xa8, 0xaa, 0xa9);
+
+function q1Controls(): DeviceControls {
+  return {
+    name: "Keychron Q1V1 ANSI",
+    definition: "via-3434-0100",
+    kind: "keyboard",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        {
+          kind: "key_map",
+          layers: q1.layers.map((rows, l) => ({
+            name: l === 0 ? "Base" : `Layer ${l}`,
+            keys: rows.flatMap((row, r) => row.map((code, c) => ({ row: r, col: c, code }))),
+          })),
+          layout: q1.layers[0].flatMap((row, r) => row.map((code, c) => ({ row: r, col: c, code }))),
+          layout_options: q1.options,
+        },
+        {
+          kind: "lighting",
+          zones: [{ id: "keys", effects: Q1_EFFECTS, brightness_max: 100, speed_max: 255, colorful: false, ...q1.light }],
+        },
+      ],
+    },
+  };
+}
+
+/** A Razer mouse: DPI, polling rate and battery only, as AnyGear reads them. */
+const deathadder = { dpi: 1600, hz: 1000 };
+
+function deathadderControls(): DeviceControls {
+  const choices: number[] = [];
+  for (let dpi = 100; dpi <= 35000; dpi += 50) choices.push(dpi);
+  return {
+    name: "Razer DeathAdder V3 Pro (Wireless)",
+    definition: "razer-00b7",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 76, charging: false },
+        { kind: "dpi", value: deathadder.dpi, choices, changeable: true },
+        { kind: "polling_rate", hz: deathadder.hz, choices: [125, 500, 1000], changeable: true },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
+  if (d.vendor_id === 0x3434 && d.product_id === 0x0100) return q1Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
   if (d.vendor_id === 0x373b && d.product_id === 0x1220) return rs7Controls();
   if (d.vendor_id !== 0x046d || d.product_id !== 0xc547) return null;
@@ -380,6 +464,17 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   }
   noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
+  if (d.vendor_id === 0x1532) {
+    if (value.kind === "dpi") deathadder.dpi = value.value;
+    if (value.kind === "polling_rate") deathadder.hz = value.value;
+    return deathadderControls();
+  }
+  if (d.product_id === 0x0100) {
+    if (value.kind === "key_map") for (const k of value.value.keys) q1.layers[value.value.layer][k.row][k.col] = k.code;
+    if (value.kind === "lighting") q1.light = { effect: value.value.effect, brightness: value.value.brightness, speed: value.value.speed, color: value.value.color };
+    if (value.kind === "layout_options") q1.options = value.value;
+    return q1Controls();
+  }
   if (d.product_id === 0xc24f) {
     if (value.kind === "wheel_range") wheel.degrees = value.value;
     if (value.kind === "wheel_centering") wheel.centering = value.value;

@@ -171,6 +171,10 @@ mod tests {
         assert!(has(json!({ "vendorId": 0x373b, "productId": 0x1220 })));
         assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc24f })));
         assert!(has(json!({ "vendorId": 0x046d, "usagePage": 0xff00 })));
+        // A VIA keyboard (Keychron Q1).
+        assert!(has(json!({ "vendorId": 0x3434, "productId": 0x0100 })));
+        // A Razer mouse.
+        assert!(has(json!({ "vendorId": 0x1532, "productId": 0x00b7 })));
     }
 
     #[test]

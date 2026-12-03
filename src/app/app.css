@@ -301,6 +301,34 @@ button:not(:disabled):active {
   margin-bottom: 0;
 }
 
+.setting-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* A badge that opens something (Untested: tell us how it went). */
+.badge-button {
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.badge-button:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
 .device-page {
   display: flex;
   flex-direction: column;
@@ -2101,8 +2129,11 @@ button:not(:disabled):active {
   flex-direction: column;
   justify-content: space-between;
   width: calc(var(--w) * var(--u) - 4px);
-  height: calc(var(--u) - 4px);
+  height: calc(var(--h, 1) * var(--u) - 4px);
   padding: 4px 5px;
+  /* Ergonomic boards turn some keys (drawn from VIA's layout data). */
+  rotate: var(--r, 0deg);
+  transform-origin: calc(var(--ox, 0) * var(--u)) calc(var(--oy, 0) * var(--u));
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -3380,4 +3411,12 @@ a.titlebar-brand {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Underglow: light along the bottom edge, under the board. */
+.lp-underglow {
+  left: var(--space-5);
+  right: var(--space-5);
+  bottom: 4px;
+  height: 4px;
 }

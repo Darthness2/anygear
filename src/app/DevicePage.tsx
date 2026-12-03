@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Bug } from "lucide-react";
 import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
@@ -7,9 +8,11 @@ import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
 import { KeyboardSettingsPanel } from "./keyboardSettings.tsx";
 import { KeymapCard, originalFrom, type Original } from "./keymap.tsx";
 import { physicalKeys } from "./keys.ts";
+import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
+import { reportBug, reportDevice, reportDeviceResult } from "./report.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
@@ -43,10 +46,13 @@ export function DevicePage({
   device,
   onControls,
   show: showButtons,
+  version,
 }: {
   device: Device;
   onControls: (c: DeviceControls | null) => void;
   show: ShowControls;
+  /** The app's version, for bug reports. */
+  version: string | null;
 }) {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
@@ -178,7 +184,9 @@ export function DevicePage({
   const stages = caps.find((c): c is Extract<CapabilityState, { kind: "dpi_stages" }> => c.kind === "dpi_stages");
   const onboard = caps.some((c) => c.kind === "onboard_memory" && c.enabled);
   // Drawn and named as built, so a remapped key keeps its place and its name on the other tabs.
-  const builtKeys = actuation ? physicalKeys(actuation.keys, keyMap?.layout) : [];
+  const { board, keys: boardKeys } = useKeyboardBoard(controls?.definition, keyMap);
+  const viaBoard = viaLayoutId(controls?.definition) ? board : undefined;
+  const builtKeys = actuation ? physicalKeys(actuation.keys, keyMap?.layout) : viaBoard ? boardKeys.map((k) => ({ ...k, depth: 0 })) : [];
 
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
@@ -244,7 +252,17 @@ export function DevicePage({
         <div className="head-side">
           <ShowButtons show={showButtons} />
           {battery && <BatteryPill cap={battery} />}
-          {controls?.experimental && (
+          {controls?.untested ? (
+            <button
+              type="button"
+              className="badge badge-button"
+              title="Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept. Click to tell us how it went, so it can become tested."
+              onClick={() => reportDeviceResult({ version, device: reportDevice(device, controls) })}
+            >
+              <span className="status-dot" data-state="warn" />
+              Untested
+            </button>
+          ) : controls?.experimental && (
             <span className="badge" title="Support for this device is new. It works, but hasn’t been confirmed by many people yet.">
               <span className="status-dot" data-state="warn" />
               Experimental
@@ -269,9 +287,18 @@ export function DevicePage({
         <div className="notice panel" role="alert">
           <h2>AnyGear couldn’t read this device</h2>
           <p>{load.message}</p>
-          <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
-            Try again
-          </button>
+          <div className="notice-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
+              Try again
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => reportBug({ version, device: reportDevice(device, controls), problem: load.message })}
+            >
+              <Bug size={15} strokeWidth={1.8} aria-hidden="true" /> Report this problem
+            </button>
+          </div>
         </div>
       )}
 
@@ -320,9 +347,9 @@ export function DevicePage({
           data-switched={switched || undefined}
           role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
           {section === "lighting" && lighting && (
-            <LightingPanel lighting={lighting} keyColors={keyColors} keys={builtKeys} bindings={bindings} busy={busy} apply={apply} />
+            <LightingPanel lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
           )}
-          {section === "keymap" && keyMap && <KeymapCard keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
+          {section === "keymap" && keyMap && <KeymapCard definition={controls?.definition} keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
           {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
           {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} />}

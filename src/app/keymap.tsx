@@ -1,5 +1,5 @@
 import { Keyboard, RotateCcw, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Binding } from "./advanced.tsx";
 import { Card, type Apply } from "./cards.tsx";
 import {
@@ -14,8 +14,9 @@ import {
   shortcut,
   type GroupId,
 } from "./keycodes.ts";
-import { PLAIN_KEYS, isDks, isTapDance, keyName, layoutKeys, posKey } from "./keys.ts";
+import { PLAIN_KEYS, isDks, isTapDance, keyName, posKey } from "./keys.ts";
 import type { CapabilityState, CapabilityValue, KeyCode } from "./types.ts";
+import { keyStyle, layoutChoices, optionName, packChoices, useKeyboardBoard, type Board, type ViaLayout } from "./viaLayout.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
 
@@ -56,7 +57,7 @@ const DENSE = new Set<GroupId>(["keys", "symbols", "function"]);
 
 /** The keyboard on one layer. Click a key to select it; drag to paint a selection. */
 function KeymapBoard({
-  layout,
+  placed,
   codes,
   base,
   layer,
@@ -66,7 +67,8 @@ function KeymapBoard({
   selected,
   onSelected,
 }: {
-  layout: KeyCode[];
+  /** Where each key is drawn; `code` is what names the key itself. */
+  placed: Board;
   codes: Map<string, number>;
   /** The first layer, for keys that fall through to it. */
   base: Map<string, number>;
@@ -77,9 +79,6 @@ function KeymapBoard({
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }) {
-  const signature = layout.map((k) => `${k.row}:${k.col}:${k.code}`).join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const placed = useMemo(() => layoutKeys(layout), [signature]);
   const painting = useRef<boolean | null>(null);
   const latest = useRef(selected);
   latest.current = selected;
@@ -123,7 +122,7 @@ function KeymapBoard({
               data-through={through || undefined}
               data-off={code === NO || undefined}
               data-changed={changed || undefined}
-              style={{ "--x": k.x, "--y": k.y, "--w": k.w, "--d": "0%" } as React.CSSProperties}
+              style={{ ...keyStyle(k), "--d": "0%" } as React.CSSProperties}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 painting.current = !on;
@@ -148,12 +147,15 @@ function KeymapBoard({
 
 /** What every key does, layer by layer: pick keys, then pick what they do. */
 export function KeymapCard({
+  definition,
   keymap,
   bindings,
   original,
   busy,
   apply,
 }: {
+  /** The device's definition id: a VIA keyboard is drawn from VIA's own layout. */
+  definition?: string;
   keymap: Cap<"key_map">;
   bindings: Map<string, Binding>;
   original: Original | null;
@@ -172,14 +174,15 @@ export function KeymapCard({
   const codes = codesOf(layer);
   const base = codesOf(0);
   const physical = new Map(keymap.layout.map((k) => [posKey(k), k.code]));
-  const chosen = keymap.layout.filter((k) => selected.has(posKey(k)));
+  const { board, keys: layoutKeysShown, layout: via } = useKeyboardBoard(definition, keymap);
+  const chosen = layoutKeysShown.filter((k) => selected.has(posKey(k)));
   const current = chosen.map((k) => codes.get(posKey(k)) ?? NO);
   const shared = current.length > 0 && current.every((c) => c === current[0]) ? current[0] : null;
   const who = chosen.length === 1 ? keyName(physical.get(posKey(chosen[0])) ?? 0) : `${chosen.length} keys`;
   const none = chosen.length === 0;
   const layerName = names[layer] ?? `Layer ${layer + 1}`;
 
-  const changedHere = keymap.layout.filter((k) => {
+  const changedHere = layoutKeysShown.filter((k) => {
     const was = original?.get(`${layer}:${posKey(k)}`);
     return canReset(was, codes.get(posKey(k)) ?? NO);
   });
@@ -255,14 +258,16 @@ export function KeymapCard({
       }
     >
       <p className="card-note">
-        Change what any key does. Fn layers work while Fn is held, and Mac layers when the keyboard is in Mac mode. Empty keys on an Fn layer do
-        what they do on {names[0] ?? "the first layer"}.
+        {names.some((n) => /Mac/.test(n))
+          ? `Change what any key does. Fn layers work while Fn is held, and Mac layers when the keyboard is in Mac mode. Empty keys on an Fn layer do what they do on ${names[0] ?? "the first layer"}.`
+          : `Change what any key does. Other layers work while a key set to switch to them is held. Empty keys on a layer do what they do on ${names[0] ?? "the first layer"}.`}
       </p>
 
       <div className="kt km">
         <div className="kt-map">
+          {board ? (
           <KeymapBoard
-            layout={keymap.layout}
+            placed={board}
             codes={codes}
             base={base}
             layer={layer}
@@ -272,6 +277,10 @@ export function KeymapCard({
             selected={selected}
             onSelected={setSelected}
           />
+          ) : (
+            <p className="km-loading">Loading this keyboard's layout…</p>
+          )}
+          {via && <LayoutChoices layout={via} packed={keymap.layout_options} busy={busy} apply={apply} />}
           <div className="kb-tools">
             <p className="kb-legend">
               <span>{layerName}</span>
@@ -416,5 +425,67 @@ export function KeymapCard({
         </div>
       </div>
     </Card>
+  );
+}
+
+
+/**
+ * A VIA keyboard's layout choices (split backspace, the bottom row and so on): what the keyboard
+ * is built as. Changing one only changes how it is drawn here and in VIA, never what keys do.
+ */
+function LayoutChoices({ layout, packed, busy, apply }: { layout: ViaLayout; packed: number | undefined; busy: boolean; apply: Apply }) {
+  const counts = layout.o;
+  if (counts.length === 0) return null;
+  const choices = layoutChoices(counts, packed);
+  const names = layout.n ?? [];
+  const pick = (i: number, choice: number, text: string) => {
+    const next = choices.map((c, j) => (j === i ? choice : c));
+    apply(
+      { kind: "layout_options", value: packChoices(counts, next) },
+      text,
+      { kind: "layout_options", value: packChoices(counts, choices) },
+    );
+  };
+  return (
+    <div className="km-layout" role="group" aria-label="How this keyboard is built">
+      <span className="quality-label">Built as</span>
+      {counts.map((count, i) => {
+        const [raw = `Option ${i + 1}`, ...choiceNames] = names[i] ?? [];
+        const label = optionName(raw);
+        if (choiceNames.length === 0) {
+          const on = choices[i] === 1;
+          return (
+            <label key={i} className="km-layout-item">
+              <button
+                type="button"
+                role="switch"
+                className="switch"
+                aria-checked={on}
+                disabled={busy}
+                onClick={() => pick(i, on ? 0 : 1, `${label}: ${on ? "off" : "on"}`)}
+              />
+              <span>{label}</span>
+            </label>
+          );
+        }
+        return (
+          <label key={i} className="km-layout-item">
+            <span>{label}</span>
+            <select
+              className="select"
+              value={choices[i]}
+              disabled={busy}
+              onChange={(e) => pick(i, Number(e.target.value), `${label}: ${choiceNames[Number(e.target.value)] ?? e.target.value}`)}
+            >
+              {Array.from({ length: count }, (_, c) => (
+                <option key={c} value={c}>
+                  {choiceNames[c] ?? `Choice ${c + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      })}
+    </div>
   );
 }

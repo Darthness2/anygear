@@ -1,0 +1,24 @@
+# Logitech G25 racing wheel.
+# Untested: nobody has tried AnyGear with this wheel yet. Rotation range and centring use the
+# same commands as the G29, following the Linux kernel's hid-lg4ff driver (which lists the
+# same 40 to 900 degrees). The wheel must be in its native mode, which Logitech's own software
+# switches it to; without it the wheel shows up as a Driving Force EX (046d:c294), which
+# AnyGear doesn't change. Which axis is which pedal isn't known yet, so only steering is shown.
+id = "logitech-g25"
+name = "Logitech G25"
+kind = "wheel"
+family = "logitech-wheel"
+status = "untested"
+
+capabilities = ["wheel_range", "wheel_centering", "live_input"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc299
+
+[wheel_range]
+min = 40
+max = 900
+
+[live_input]
+steering = "x"

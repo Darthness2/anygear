@@ -1,0 +1,44 @@
+name: Tell us how a device went
+description: You tried AnyGear with an untested device. Did it work?
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Untested devices were added from public facts. A report from someone who owns one is how a device becomes tested.
+        **This report is public.** Please leave out serial numbers and anything personal.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and USB ID (vvvv:pppp), as AnyGear shows them.
+      placeholder: Razer DeathAdder V3 Pro (1532:00b7)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Everything I tried worked
+        - Some things worked
+        - Nothing worked
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you tried
+      description: Which settings you changed, and whether the device did what AnyGear said (a new DPI felt different, a remapped key typed the new key, and so on).
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where you use AnyGear
+      description: The desktop app or the website, and your operating system.
+      placeholder: Desktop app on Windows 11
+  - type: input
+    id: version
+    attributes:
+      label: AnyGear version
+      placeholder: "0.8.0"

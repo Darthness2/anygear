@@ -340,7 +340,8 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
         | CapabilityValue::Lighting { .. }
         | CapabilityValue::KeyColors(_)
         | CapabilityValue::KeyboardOptions(_)
-        | CapabilityValue::KeyMap { .. } => {
+        | CapabilityValue::KeyMap { .. }
+        | CapabilityValue::LayoutOptions(_) => {
             return Err(HidppError::Unsupported);
         }
         CapabilityValue::OnboardMemory(enabled) => {

@@ -14,6 +14,7 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
+import { KIND_NAMES, RAZER_MICE, SUPPORTED, VIA_KEYBOARDS, type SupportedDevice } from "./supported.ts";
 
 type Load =
   | { state: "loading" }
@@ -64,8 +65,9 @@ export function DownloadPage() {
             )}
             <h1>Download AnyGear</h1>
             <p className="lede">
-              Free for Windows, macOS and Linux. Change settings on the Logitech G Pro X
-              Superlight and G29 today, with more devices being added.
+              Free for Windows, macOS and Linux. Change settings on {SUPPORTED.length + RAZER_MICE} Logitech
+              and Razer mice, Logitech wheels and ATK keyboards today, and remap{" "}
+              {VIA_KEYBOARDS.toLocaleString("en")} keyboards that use VIA or Vial.
             </p>
 
             {load.state === "loading" && <p className="quiet-line">Checking for the latest build…</p>}
@@ -134,9 +136,54 @@ export function DownloadPage() {
             </section>
           </>
         )}
+
+        <SupportedList />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** What AnyGear can set up, by kind, with the way to the full list (/devices). */
+function SupportedList() {
+  const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel"];
+  const ours = (k: SupportedDevice["kind"]) => SUPPORTED.filter((d) => d.kind === k);
+  const lines: Record<SupportedDevice["kind"], string[]> = {
+    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, polling rate, battery`],
+    keyboard: [
+      "ATK RS7 Air: key travel, rapid trigger, snap tap, keymap, lighting",
+      `${VIA_KEYBOARDS.toLocaleString("en")} keyboards with VIA or Vial: keymap on every layer, lighting`,
+    ],
+    wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring, pedal and button test`],
+  };
+  const total = SUPPORTED.length + RAZER_MICE + VIA_KEYBOARDS;
+  return (
+    <section className="wrap supported" aria-labelledby="supported-title">
+      <h2 id="supported-title">Works with {total.toLocaleString("en")} devices</h2>
+      <p className="quiet-line">
+        {SUPPORTED.filter((d) => d.tested).length} have been tried on a real one. The rest were added from public facts:
+        AnyGear reads their limits from the device and checks every change.
+      </p>
+      <div className="platforms supported-grid">
+        {kinds.map((k) => (
+          <div className="platform" key={k}>
+            <h2>{KIND_NAMES[k]}</h2>
+            <ul className="files">
+              {lines[k].map((line) => (
+                <li key={line}>
+                  <span>{line}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        <a className="btn btn-secondary" href="/devices">
+          Find your device
+        </a>
+      </div>
+    </section>
   );
 }
 

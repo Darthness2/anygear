@@ -300,6 +300,53 @@ fn cancel_update() {
     UPDATING.store(false, Ordering::SeqCst);
 }
 
+/// Pages the app may open in the browser: AnyGear's own site and its GitHub project (bug
+/// reports, the licence). Anything else is refused, so a link can never be turned into a way to
+/// start another program.
+const OPENABLE: &[&str] = &[
+    "https://anygear.app/",
+    "https://github.com/Darthness2/anygear/",
+];
+
+fn openable(url: &str) -> bool {
+    OPENABLE.iter().any(|p| url.starts_with(p))
+        && !url
+            .chars()
+            .any(|c| c.is_whitespace() || c == '"' || c.is_control())
+}
+
+/// Opens one of AnyGear's pages in the default browser.
+#[tauri::command]
+fn open_link(url: String) -> Result<(), String> {
+    if !openable(&url) {
+        return Err("AnyGear only opens its own pages.".into());
+    }
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("rundll32.exe");
+        c.args(["url.dll,FileProtocolHandler", &url]);
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut c = std::process::Command::new("open");
+        c.arg(&url);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut command = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&url);
+        c
+    };
+    command
+        .spawn()
+        .map(drop)
+        .map_err(|e| format!("Couldn’t open your browser: {e}"))
+}
+
 async fn tokio_sleep(d: std::time::Duration) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(d)).await;
 }
@@ -350,9 +397,27 @@ pub fn run() {
             profiles_call,
             profile_export,
             profile_import,
+            open_link,
             tray::set_close_to_tray,
             tray::update_tray_outputs
         ])
         .run(tauri::generate_context!())
         .expect("error while running the AnyGear app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::openable;
+
+    #[test]
+    fn opens_only_anygears_own_pages() {
+        assert!(openable(
+            "https://github.com/Darthness2/anygear/issues/new?template=bug_report.yml&version=0.8.0"
+        ));
+        assert!(openable("https://anygear.app/privacy"));
+        assert!(!openable("https://github.com/someone/else"));
+        assert!(!openable("https://anygear.app.example.com/"));
+        assert!(!openable("file:///C:/Windows/System32/calc.exe"));
+        assert!(!openable("https://anygear.app/\" calc"));
+    }
 }

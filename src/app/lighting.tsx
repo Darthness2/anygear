@@ -7,10 +7,11 @@ import { ColorPicker } from "./ColorPicker.tsx";
 import { groupEffects } from "./effects.ts";
 import { keyLabel, keyName, layoutKeys, posKey } from "./keys.ts";
 import type { CapabilityState, KeyColor, KeyDepth, LightEffect, LightZone } from "./types.ts";
+import { keyStyle, type Board } from "./viaLayout.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
 
-const ZONE_NAMES: Record<string, string> = { keys: "Keys", logo: "Logo", side: "Side light" };
+const ZONE_NAMES: Record<string, string> = { keys: "Keys", logo: "Logo", side: "Side light", underglow: "Underglow", backlight: "Backlight" };
 
 /** How a zone looks right now, for the preview. */
 type Look =
@@ -22,8 +23,8 @@ type Look =
 /** How the preview moves: a breath, a wave across the board, or still. */
 type Motion = "breathe" | "wave" | "still";
 
-const BREATHING = new Set(["Breathing", "Spectrum breathing"]);
-const STILL = new Set(["Off", "Custom", "Static", "Focus", "Up-down rainbow", "Left-right rainbow", "Light up on press", "Cross", "Ripple on press", "Rainbow on press"]);
+const BREATHING = new Set(["Breathing", "Spectrum breathing", "Breathing 1", "Breathing 2", "Breathing 3", "Breathing 4", "Hue breathing"]);
+const STILL = new Set(["Off", "Steady", "Solid color", "Custom", "Static", "Focus", "Up-down rainbow", "Left-right rainbow", "Light up on press", "Cross", "Ripple on press", "Rainbow on press"]);
 
 function lookOf(zone: LightZone, effect: LightEffect | undefined, colors: Map<string, Rgb>): Look {
   if (!effect || effect.name === "Off") return { kind: "off" };
@@ -47,6 +48,7 @@ const glow = (zone: LightZone) => 0.25 + 0.75 * (zone.brightness / Math.max(1, z
 /** The keyboard lit as it is: keys, logo and side strips. Paints keys in per-key mode. */
 function LightPreview({
   keys,
+  board,
   bindings,
   zones,
   selected,
@@ -54,6 +56,8 @@ function LightPreview({
   paint,
 }: {
   keys: KeyDepth[];
+  /** Where keys are drawn, when the keyboard has its own layout (VIA keyboards). */
+  board?: Board | null;
   bindings: Map<string, Binding>;
   zones: LightZone[];
   selected: string;
@@ -62,7 +66,7 @@ function LightPreview({
 }) {
   const signature = keys.map((k) => `${k.row}:${k.col}:${k.code}`).join(",");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const layout = useMemo(() => layoutKeys(keys), [signature]);
+  const layout = useMemo(() => board ?? layoutKeys(keys), [signature, board]);
   const stroke = useRef<Map<string, Rgb> | null>(null);
   const [, redraw] = useState(0);
 
@@ -77,8 +81,10 @@ function LightPreview({
   }, [paint]);
 
   const zone = (id: string) => zones.find((z) => z.id === id);
-  const keysZone = zone("keys");
-  const keysLook = looks.get("keys");
+  // A single-colour backlight lights the keys too.
+  const keysId = zone("keys") ? "keys" : "backlight";
+  const keysZone = zone(keysId);
+  const keysLook = looks.get(keysId);
   const dab = (id: string) => {
     if (!paint || !stroke.current) return;
     stroke.current.set(id, paint.brush);
@@ -111,6 +117,7 @@ function LightPreview({
     <div className="lp" data-painting={paint ? "" : undefined}>
       {strip("logo")}
       {strip("side")}
+      {strip("underglow")}
       <div className="kb lp-kb" role="group" aria-label={paint ? "Keyboard: click or drag across keys to paint them" : "Lighting preview"}>
         <div className="kb-board" style={{ "--units": layout.width, "--rows": layout.rows } as React.CSSProperties}>
           {layout.keys.map((k) => {
@@ -122,9 +129,7 @@ function LightPreview({
               painted ?? (look.kind === "solid" ? look.color : look.kind === "per_key" ? look.colors.get(id) ?? [0, 0, 0] : null);
             const lit = look.kind === "rainbow" || (color !== null && !sameRgb(color as Rgb, [0, 0, 0]));
             const style = {
-              "--x": k.x,
-              "--y": k.y,
-              "--w": k.w,
+              ...keyStyle(k),
               // Position across the board, 0 to 1, for waves.
               "--fx": k.x / layout.width,
               "--c": color ? css(color as Rgb) : undefined,
@@ -228,6 +233,7 @@ export function LightingPanel({
   lighting,
   keyColors,
   keys,
+  board,
   bindings,
   busy,
   apply,
@@ -235,6 +241,7 @@ export function LightingPanel({
   lighting: Cap<"lighting">;
   keyColors?: Cap<"key_colors">;
   keys: KeyDepth[];
+  board?: Board | null;
   bindings: Map<string, Binding>;
   busy: boolean;
   apply: Apply;
@@ -308,6 +315,7 @@ export function LightingPanel({
         <div className="lt-main">
           <LightPreview
             keys={keys}
+            board={board}
             bindings={bindings}
             zones={lighting.zones}
             selected={zone.id}

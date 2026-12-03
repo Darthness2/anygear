@@ -352,6 +352,7 @@ mod tests {
             definition: "mouse".into(),
             kind: "mouse".into(),
             experimental: false,
+            untested: false,
             through_receiver: false,
             asleep: false,
             pending: Vec::new(),

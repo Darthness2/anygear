@@ -1,4 +1,4 @@
-import { ChevronRight, LayoutGrid, Settings } from "lucide-react";
+import { Bug, ChevronRight, LayoutGrid, Settings } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { Art } from "./DeviceArt.tsx";
 import type { GroupId, IconKind } from "./groups.ts";
@@ -90,6 +90,7 @@ export function Sidebar({
   searching,
   footer,
   extra,
+  onReport,
 }: {
   groups: SidebarGroup[];
   selected: string;
@@ -100,6 +101,8 @@ export function Sidebar({
   footer: React.ReactNode;
   /** Shown above Settings: the hidden-devices switch. */
   extra?: React.ReactNode;
+  /** Opens a bug report, with the device that's open if there is one. */
+  onReport: () => void;
 }) {
   const { listRef, innerRef, markRef } = useSelectionMark(selected);
   const nav = (key: string, label: string, icon: React.ReactNode) => (
@@ -202,6 +205,10 @@ export function Sidebar({
       <div className="sidebar-foot">
         {extra}
         {nav("settings", "Settings", <Settings size={16} strokeWidth={1.6} aria-hidden="true" />)}
+        <button type="button" className="nav-item" onClick={onReport} title="Opens a short form on GitHub, with the app version and the open device filled in">
+          <Bug size={16} strokeWidth={1.6} aria-hidden="true" />
+          <span>Report a bug</span>
+        </button>
         {footer}
       </div>
     </aside>

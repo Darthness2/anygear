@@ -30,6 +30,8 @@ interface HidDevice extends EventTarget {
   readonly collections: readonly CollectionInfo[];
   open(): Promise<void>;
   sendReport(reportId: number, data: BufferSource): Promise<void>;
+  sendFeatureReport(reportId: number, data: BufferSource): Promise<void>;
+  receiveFeatureReport(reportId: number): Promise<DataView>;
 }
 interface HidConnectionEvent extends Event {
   device: HidDevice;
@@ -208,6 +210,33 @@ const imports = {
     }
   },
 
+  hid_send_feature: async (handle: number, ptr: number, len: number) => {
+    const h = handles.get(handle);
+    if (!h) return fail("The device isn’t connected any more.");
+    const report = memory().slice(ptr, ptr + len);
+    try {
+      await h.device.sendFeatureReport(report[0], report.subarray(1));
+      return 0;
+    } catch (e) {
+      return fail(`The browser couldn’t send to the device: ${problem(e)}`);
+    }
+  },
+
+  hid_get_feature: async (handle: number, id: number, out: number, cap: number) => {
+    const h = handles.get(handle);
+    if (!h) return fail("The device isn’t connected any more.");
+    try {
+      const view = await h.device.receiveFeatureReport(id);
+      let bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+      // Some browsers put the report ID first; the device code wants the data only.
+      if (bytes.length > cap) bytes = bytes.subarray(bytes.length - cap);
+      memory().set(bytes, out);
+      return bytes.length;
+    } catch (e) {
+      return fail(`The browser couldn’t read from the device: ${problem(e)}`);
+    }
+  },
+
   hid_read: async (list: number, count: number, out: number, cap: number, timeout: number) => {
     const view = new DataView(wasm!.memory.buffer);
     const mine: Handle[] = [];
@@ -276,7 +305,7 @@ const imports = {
 };
 
 /** The imports that wait, which pause the WebAssembly while the page carries on. */
-const waiting = new Set(["sleep_ms", "hid_list", "hid_open", "hid_write", "hid_read", "hid_live"]);
+const waiting = new Set(["sleep_ms", "hid_list", "hid_open", "hid_write", "hid_send_feature", "hid_get_feature", "hid_read", "hid_live"]);
 
 interface Module {
   exports: Exports;

@@ -1,0 +1,50 @@
+name: Report a bug
+description: Something in AnyGear doesn't work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. The app fills in what it knows below; check it and change anything that's wrong.
+        **This report is public.** Please leave out serial numbers and anything personal.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead? Copy any message AnyGear showed.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: The steps that lead to it, if you know them.
+      placeholder: |
+        1. Open the mouse's page
+        2. Change DPI to 1600
+        3. ...
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Its name and USB ID (vvvv:pppp), if the bug is about a device.
+      placeholder: Logitech G502 X (046d:c099)
+  - type: input
+    id: where
+    attributes:
+      label: Where you use AnyGear
+      description: The desktop app or the website, and your operating system.
+      placeholder: Desktop app on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AnyGear version
+      description: Shown in Settings, under About.
+      placeholder: "0.8.0"
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, or other software that talks to the device (its maker's app, for example).

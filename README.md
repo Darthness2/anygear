@@ -1,43 +1,87 @@
 # AnyGear
 
-One app to control and customise every accessory you plug in — keyboards, mice, racing wheels and more — whatever the brand. AnyGear runs on Windows, Linux and macOS, and is built around community-contributed device definitions so that support grows one device at a time.
+One free, open-source app to set up the keyboards, mice and racing wheels you plug in, whatever
+the brand. AnyGear runs on Windows, macOS and Linux, and in Chrome or Edge with nothing to install.
 
-**Status:** early development (milestone 0). AnyGear can list connected devices. It cannot change any device settings yet.
+- **Download:** [anygear.app/download](https://anygear.app/download)
+- **Use it in your browser:** [anygear.app/app](https://anygear.app/app)
+- **Is my device supported?** [anygear.app/devices](https://anygear.app/devices)
+- **Found a bug?** [Report it](https://github.com/Darthness2/anygear/issues/new/choose), or use
+  Report a bug in the app.
 
-## How it is built
+## What it can do
 
-- `anygeard` is a background service that runs as you, not as an administrator. It is the only part that touches devices.
-- `anygear` is a command-line tool that talks to the service. A desktop app (Tauri) will do the same.
-- Everything is written in Rust. See [the design](docs/superpowers/specs/2026-11-27-anygear-design.md) for the full picture.
+| Devices | Settings |
+| --- | --- |
+| Logitech mice (HID++ 2.0), by cable or receiver | DPI and DPI steps, polling rate, button actions, onboard memory, battery |
+| Razer mice | DPI, polling rate, battery |
+| ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
+| Over 2,000 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
+| Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights |
+| Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 
-## Try it
+Three devices have been tried on real hardware (the G Pro X Superlight, the G29 and the RS7 Air).
+The rest were added from public facts and are marked Untested: AnyGear reads their limits from
+the device itself and checks every change, but nobody has tried them yet. If you have one,
+[tell us how it went](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
 
-You need [Rust](https://rustup.rs). On Linux you also need the `libudev` development package (`libudev-dev` on Debian and Ubuntu).
+Profiles save a whole setup per device, and can be exported and imported. Before its first change
+to a device, AnyGear saves how it was as the "Original" profile.
+
+## Safe by design
+
+- It only changes a device it has a definition for. Unknown devices are only read.
+- Definitions are data and can't carry raw bytes to send.
+- It never updates or changes firmware.
+- Serial numbers and anything you type never leave your computer.
+- It runs as you and doesn't need administrator rights.
+
+See [the privacy page](https://anygear.app/privacy) for everything that goes over the internet.
+
+## How it's built
+
+- `anygeard`, a background service that runs as you, is the only part that touches devices.
+- The desktop app ([Tauri](https://tauri.app)) and `anygear`, a command-line tool, talk to it.
+- The website's app page runs the same device code in the browser as WebAssembly, through WebHID.
+- Everything that touches devices is Rust; the interface is React and TypeScript.
+
+The full design is in [docs/superpowers/specs](docs/superpowers/specs/2026-11-27-anygear-design.md),
+and [AGENTS.md](AGENTS.md) describes the code in detail.
+
+## Build it yourself
+
+You need [Rust](https://rustup.rs) and [Node.js](https://nodejs.org) 24 or later. On Linux you
+also need the `libudev` development package (`libudev-dev` on Debian and Ubuntu) and
+[Tauri's prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
-cargo build --workspace
-target/debug/anygear list
-target/debug/anygear status
+npm ci
+npm run tauri dev      # the desktop app
+npm run dev            # the website, with the app page at http://localhost:1420/app
+cargo run -p anygear-cli -- list   # the command-line tool
 ```
 
-`anygear list` starts the service by itself if it is not running. Add `--json` for machine-readable output.
-
-## Tested on
-
-| OS | State |
-| --- | --- |
-| Windows 11 | Run on real hardware |
-| macOS | Builds and passes tests in CI; not yet run on real hardware |
-| Linux | Builds and passes tests in CI; not yet run on real hardware |
-
-## Development
+## Checks
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+npm test
+npm run build
 ```
+
+## Contributing
+
+Bug reports, device reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md),
+and [SECURITY.md](SECURITY.md) for security problems.
 
 ## Licence
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+AnyGear is free software under the GNU General Public License, version 3 or later. See
+[LICENSE](LICENSE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the projects it's
+built with and learns from.
+
+AnyGear isn't made, endorsed or sponsored by any device maker. Logitech, Razer, ATK, Keychron,
+VIA, Vial, QMK and other names are trademarks of their owners, used only to say which devices
+work.

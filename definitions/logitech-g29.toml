@@ -22,12 +22,13 @@ min = 40
 max = 900
 
 # Which axes of the wheel's joystick report are the steering and the pedals. The pedals read 255
-# when up and 0 when fully pressed. Gas is Y and clutch is Z, checked by pressing them on a real
-# G29 (public mappings have the two the other way round).
+# when up and 0 when fully pressed. Gas is Z and clutch is Y: the owner pressed them on a real G29
+# after a first swap on 2026-12-02 and found them still the wrong way round, so this is the
+# mapping public G29 references give.
 [live_input]
 steering = "x"
 pedals = [
-  { name = "Gas", axis = "y", inverted = true },
+  { name = "Gas", axis = "z", inverted = true },
   { name = "Brake", axis = "rz", inverted = true },
-  { name = "Clutch", axis = "z", inverted = true },
+  { name = "Clutch", axis = "y", inverted = true },
 ]

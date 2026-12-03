@@ -1,0 +1,19 @@
+AnyGear 0.8.0 works with over 2,300 devices, runs in your browser, and makes it easy to report a problem.
+
+New
+- AnyGear in your browser: open anygear.app/app in Chrome or Edge on a computer, add your device, and set it up with nothing to install. Nothing leaves your computer.
+- Over 2,000 keyboards that run QMK with VIA or Vial: change the keymap on every layer, the lighting (on newer VIA firmware) and layout choices such as split Backspace or ISO Enter. Each keyboard is drawn from VIA's own layout.
+- 117 Razer mice: DPI, polling rate (up to 8000 Hz where the mouse takes it) and battery.
+- 47 more Logitech mice, including the MX Master 3S and 4 and the MX Anywhere 3S on a Bolt receiver, and the G25, Driving Force GT and G27 wheels.
+- Report a bug from the sidebar, from any device error, or from the website. The form opens on GitHub with the app version and the device filled in, never a serial number.
+- Click a device's Untested badge to tell us how it went, so it can become tested.
+- Settings has links to the new privacy page and terms, and anygear.app/devices lists every supported device, searchable by name or USB ID.
+
+Fixed
+- Logitech G29: the gas and clutch pedals show the right names.
+
+Good to know
+- Devices marked Untested were added from public facts. AnyGear reads their limits from the device and checks every change, and saves how each device was before its first change as the Original profile.
+- Razer mice may only work in the desktop app, not in the browser. Bluetooth connections aren't supported yet.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

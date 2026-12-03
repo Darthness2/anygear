@@ -175,7 +175,8 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         | CapabilityValue::Lighting { .. }
         | CapabilityValue::KeyColors(_)
         | CapabilityValue::KeyboardOptions(_)
-        | CapabilityValue::KeyMap { .. } => {
+        | CapabilityValue::KeyMap { .. }
+        | CapabilityValue::LayoutOptions(_) => {
             // Wired wheels and keyboards never sleep; there is nothing to remember these against.
             return Err(refused());
         }
@@ -436,6 +437,7 @@ mod tests {
                 definition: "test".into(),
                 kind: "mouse".into(),
                 experimental: false,
+                untested: false,
                 through_receiver: true,
                 asleep: false,
                 pending: vec![],

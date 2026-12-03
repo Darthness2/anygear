@@ -12,20 +12,236 @@ use crate::keycodes;
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
     (
+        "atk-rs7-air.toml",
+        include_str!("../../../definitions/atk-rs7-air.toml"),
+    ),
+    (
+        "logitech-driving-force-gt.toml",
+        include_str!("../../../definitions/logitech-driving-force-gt.toml"),
+    ),
+    (
+        "logitech-g-pro.toml",
+        include_str!("../../../definitions/logitech-g-pro.toml"),
+    ),
+    (
+        "logitech-g-pro-wireless.toml",
+        include_str!("../../../definitions/logitech-g-pro-wireless.toml"),
+    ),
+    (
         "logitech-g-pro-x-superlight.toml",
         include_str!("../../../definitions/logitech-g-pro-x-superlight.toml"),
+    ),
+    (
+        "logitech-g203.toml",
+        include_str!("../../../definitions/logitech-g203.toml"),
+    ),
+    (
+        "logitech-g25.toml",
+        include_str!("../../../definitions/logitech-g25.toml"),
+    ),
+    (
+        "logitech-g27.toml",
+        include_str!("../../../definitions/logitech-g27.toml"),
     ),
     (
         "logitech-g29.toml",
         include_str!("../../../definitions/logitech-g29.toml"),
     ),
     (
-        "atk-rs7-air.toml",
-        include_str!("../../../definitions/atk-rs7-air.toml"),
+        "logitech-g302.toml",
+        include_str!("../../../definitions/logitech-g302.toml"),
+    ),
+    (
+        "logitech-g303.toml",
+        include_str!("../../../definitions/logitech-g303.toml"),
+    ),
+    (
+        "logitech-g303-shroud.toml",
+        include_str!("../../../definitions/logitech-g303-shroud.toml"),
+    ),
+    (
+        "logitech-g305.toml",
+        include_str!("../../../definitions/logitech-g305.toml"),
+    ),
+    (
+        "logitech-g402.toml",
+        include_str!("../../../definitions/logitech-g402.toml"),
+    ),
+    (
+        "logitech-g403.toml",
+        include_str!("../../../definitions/logitech-g403.toml"),
+    ),
+    (
+        "logitech-g403-hero.toml",
+        include_str!("../../../definitions/logitech-g403-hero.toml"),
+    ),
+    (
+        "logitech-g403-wireless.toml",
+        include_str!("../../../definitions/logitech-g403-wireless.toml"),
+    ),
+    (
+        "logitech-g502-hero.toml",
+        include_str!("../../../definitions/logitech-g502-hero.toml"),
+    ),
+    (
+        "logitech-g502-lightspeed.toml",
+        include_str!("../../../definitions/logitech-g502-lightspeed.toml"),
+    ),
+    (
+        "logitech-g502-proteus-core.toml",
+        include_str!("../../../definitions/logitech-g502-proteus-core.toml"),
+    ),
+    (
+        "logitech-g502-proteus-spectrum.toml",
+        include_str!("../../../definitions/logitech-g502-proteus-spectrum.toml"),
+    ),
+    (
+        "logitech-g502-x.toml",
+        include_str!("../../../definitions/logitech-g502-x.toml"),
+    ),
+    (
+        "logitech-g502-x-lightspeed.toml",
+        include_str!("../../../definitions/logitech-g502-x-lightspeed.toml"),
+    ),
+    (
+        "logitech-g502-x-plus.toml",
+        include_str!("../../../definitions/logitech-g502-x-plus.toml"),
+    ),
+    (
+        "logitech-g603.toml",
+        include_str!("../../../definitions/logitech-g603.toml"),
+    ),
+    (
+        "logitech-g604.toml",
+        include_str!("../../../definitions/logitech-g604.toml"),
+    ),
+    (
+        "logitech-g703.toml",
+        include_str!("../../../definitions/logitech-g703.toml"),
+    ),
+    (
+        "logitech-g703-hero.toml",
+        include_str!("../../../definitions/logitech-g703-hero.toml"),
+    ),
+    (
+        "logitech-g705.toml",
+        include_str!("../../../definitions/logitech-g705.toml"),
+    ),
+    (
+        "logitech-g900.toml",
+        include_str!("../../../definitions/logitech-g900.toml"),
+    ),
+    (
+        "logitech-g903.toml",
+        include_str!("../../../definitions/logitech-g903.toml"),
+    ),
+    (
+        "logitech-g903-hero.toml",
+        include_str!("../../../definitions/logitech-g903-hero.toml"),
+    ),
+    (
+        "logitech-g602.toml",
+        include_str!("../../../definitions/logitech-g602.toml"),
+    ),
+    (
+        "logitech-m325.toml",
+        include_str!("../../../definitions/logitech-m325.toml"),
+    ),
+    (
+        "logitech-m500s.toml",
+        include_str!("../../../definitions/logitech-m500s.toml"),
+    ),
+    (
+        "logitech-m545.toml",
+        include_str!("../../../definitions/logitech-m545.toml"),
+    ),
+    (
+        "logitech-m585.toml",
+        include_str!("../../../definitions/logitech-m585.toml"),
+    ),
+    (
+        "logitech-m720.toml",
+        include_str!("../../../definitions/logitech-m720.toml"),
+    ),
+    (
+        "logitech-m705.toml",
+        include_str!("../../../definitions/logitech-m705.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-2.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-2.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-2s.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-2s.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-3.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-3.toml"),
+    ),
+    (
+        "logitech-mx-ergo.toml",
+        include_str!("../../../definitions/logitech-mx-ergo.toml"),
+    ),
+    (
+        "logitech-mx-master.toml",
+        include_str!("../../../definitions/logitech-mx-master.toml"),
+    ),
+    (
+        "logitech-mx-master-2s.toml",
+        include_str!("../../../definitions/logitech-mx-master-2s.toml"),
+    ),
+    (
+        "logitech-mx-master-3.toml",
+        include_str!("../../../definitions/logitech-mx-master-3.toml"),
+    ),
+    (
+        "logitech-mx-master-3s.toml",
+        include_str!("../../../definitions/logitech-mx-master-3s.toml"),
+    ),
+    (
+        "logitech-mx-master-3s-business.toml",
+        include_str!("../../../definitions/logitech-mx-master-3s-business.toml"),
+    ),
+    (
+        "logitech-mx-master-4.toml",
+        include_str!("../../../definitions/logitech-mx-master-4.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-3s.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-3s.toml"),
+    ),
+    (
+        "logitech-mx-anywhere-3b.toml",
+        include_str!("../../../definitions/logitech-mx-anywhere-3b.toml"),
+    ),
+    (
+        "logitech-mx-vertical.toml",
+        include_str!("../../../definitions/logitech-mx-vertical.toml"),
+    ),
+    (
+        "logitech-mx518.toml",
+        include_str!("../../../definitions/logitech-mx518.toml"),
     ),
 ];
 
-pub const FAMILIES: &[&str] = &["logitech-hidpp20", "logitech-wheel", "atk-he"];
+pub const FAMILIES: &[&str] = &[
+    "logitech-hidpp20",
+    "logitech-wheel",
+    "atk-he",
+    "via",
+    "razer",
+];
+
+/// Keyboards running QMK with VIA, generated by `scripts/import-via.mjs` from VIA's own keyboard
+/// list: one line each, `vvvv-pppp`, matrix rows, matrix columns and name, tab-separated.
+const VIA_KEYBOARDS: &str = include_str!("../../../definitions/via/keyboards.tsv");
+/// The lighting effect lists VIA keyboards name in their own menus.
+const VIA_EFFECTS: &str = include_str!("../../../definitions/via/effects.tsv");
+
+/// Razer mice, generated by `scripts/import-razer.mjs` from OpenRazer's data: one line each,
+/// product ID, name, highest DPI, polling rate command and rates, transaction ID, battery.
+const RAZER_MICE: &str = include_str!("../../../definitions/razer/mice.tsv");
 pub const CAPABILITIES: &[&str] = &[
     "battery",
     "dpi",
@@ -47,6 +263,7 @@ pub const CAPABILITIES: &[&str] = &[
     "dpi_stages",
     "mouse_buttons",
     "rev_lights",
+    "layout_options",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -69,6 +286,9 @@ fn plain(code: u16) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Status {
+    /// Nobody has tried AnyGear with this device yet: added from public facts.
+    Untested,
+    /// Works on at least one real device, not yet confirmed by several people.
     Experimental,
     Confirmed,
 }
@@ -175,6 +395,12 @@ pub struct Definition {
     /// How many rev lights a wheel has.
     pub rev_lights: Option<u8>,
     pub live_input: Option<LiveInputDef>,
+    /// For a VIA keyboard: its lighting zones and layout choices, from VIA's data.
+    #[serde(skip)]
+    pub via: Option<crate::via::Spec>,
+    /// For a Razer mouse: which commands it answers, from OpenRazer's data.
+    #[serde(skip)]
+    pub razer: Option<crate::razer::Spec>,
 }
 
 impl Definition {
@@ -267,7 +493,10 @@ impl Definition {
                         .as_ref()
                         .is_none_or(|r| (r.min..=r.max).contains(dpi))
             }
-            CapabilityValue::PollingRate(_) => self.allows_name("polling_rate"),
+            CapabilityValue::PollingRate(hz) => {
+                self.allows_name("polling_rate")
+                    && self.razer.as_ref().is_none_or(|r| r.rate_ok(*hz))
+            }
             CapabilityValue::OnboardMemory(_) => self.allows_name("onboard_memory"),
             CapabilityValue::WheelRange(degrees) => {
                 self.allows_name("wheel_range")
@@ -336,11 +565,19 @@ impl Definition {
                         .all(|a| plain(a.code) && a.status != 0 && a.status < 1 << 10)
             }
             CapabilityValue::Lighting {
-                zone, brightness, ..
+                zone,
+                effect,
+                brightness,
+                ..
             } => {
                 self.allows_name("lighting")
                     && self.light_zones.iter().flatten().any(|z| z == zone)
                     && *brightness <= 100
+                    && self.via.as_ref().is_none_or(|v| v.effect_ok(zone, *effect))
+            }
+            CapabilityValue::LayoutOptions(value) => {
+                self.allows_name("layout_options")
+                    && self.via.as_ref().is_some_and(|v| v.options_ok(*value))
             }
             CapabilityValue::KeyColors(keys) => {
                 let positions: Vec<KeyPos> = keys
@@ -469,34 +706,178 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
     Ok(def)
 }
 
-/// All bundled definitions. An invalid file is skipped (and fails the test suite).
+/// All bundled definitions, read once. An invalid file is skipped (and fails the test suite).
 pub fn all() -> Vec<Definition> {
-    BUNDLED
-        .iter()
-        .filter_map(|(name, text)| match parse(name, text) {
-            Ok(def) => Some(def),
-            Err(e) => {
-                eprintln!("anygear: skipping definition {e}");
-                None
-            }
-        })
-        .collect()
+    loaded().to_vec()
+}
+
+fn loaded() -> &'static [Definition] {
+    static ALL: std::sync::OnceLock<Vec<Definition>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| {
+        BUNDLED
+            .iter()
+            .filter_map(|(name, text)| match parse(name, text) {
+                Ok(def) => Some(def),
+                Err(e) => {
+                    eprintln!("anygear: skipping definition {e}");
+                    None
+                }
+            })
+            .chain(VIA_KEYBOARDS.lines().filter_map(|line| {
+                let def = via_keyboard(line);
+                if def.is_none() && !line.starts_with('#') && !line.trim().is_empty() {
+                    eprintln!("anygear: skipping VIA keyboard line {line:?}");
+                }
+                def
+            }))
+            .chain(RAZER_MICE.lines().filter_map(|line| {
+                let def = razer_mouse(line);
+                if def.is_none() && !line.starts_with('#') && !line.trim().is_empty() {
+                    eprintln!("anygear: skipping Razer mouse line {line:?}");
+                }
+                def
+            }))
+            .collect()
+    })
+}
+
+/// A VIA keyboard from its line in `definitions/via/keyboards.tsv`: its keymap may be changed on
+/// every layer the keyboard reports, any key position in its matrix. Never tried by AnyGear.
+fn via_keyboard(line: &str) -> Option<Definition> {
+    let mut fields = line.split('\t');
+    let (vendor, product) = fields.next()?.split_once('-')?;
+    let vendor_id = u16::from_str_radix(vendor, 16).ok()?;
+    let product_id = u16::from_str_radix(product, 16).ok()?;
+    let rows: u8 = fields.next()?.parse().ok()?;
+    let cols: u8 = fields.next()?.parse().ok()?;
+    let name = fields.next()?.trim();
+    if name.is_empty() || !(1..=32).contains(&rows) || !(1..=32).contains(&cols) {
+        return None;
+    }
+    static LISTS: std::sync::OnceLock<Vec<Vec<(u8, String)>>> = std::sync::OnceLock::new();
+    let lists = LISTS.get_or_init(|| crate::via::effect_lists(VIA_EFFECTS));
+    let zones = crate::via::parse_zones(fields.next().unwrap_or(""), lists)?;
+    let options = fields
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .filter(|o| !o.is_empty())
+        .map(|o| o.trim().parse::<u8>().ok().filter(|n| *n >= 2))
+        .collect::<Option<Vec<u8>>>()?;
+    let mut capabilities = vec!["key_map".to_string()];
+    if !zones.is_empty() {
+        capabilities.push("lighting".into());
+    }
+    if !options.is_empty() {
+        capabilities.push("layout_options".into());
+    }
+    let light_zones = (!zones.is_empty()).then(|| zones.iter().map(|z| z.zone.clone()).collect());
+    Some(Definition {
+        id: format!("via-{vendor}-{product}"),
+        name: name.to_string(),
+        kind: "keyboard".into(),
+        family: "via".into(),
+        status: Status::Untested,
+        capabilities,
+        matches: vec![Match {
+            vendor_id,
+            product_id: Some(product_id),
+            wireless_id: None,
+        }],
+        dpi: None,
+        wheel_range: None,
+        matrix: Some(Matrix {
+            rows,
+            cols,
+            layout: Vec::new(),
+        }),
+        actuation: None,
+        rapid_trigger: None,
+        dead_zone: None,
+        key_pair_slots: None,
+        tap_term: None,
+        light_zones,
+        // As many as VIA can address; the service checks the keyboard's own count.
+        layers: Some(
+            (0..crate::via::MAX_LAYERS)
+                .map(crate::via::layer_name)
+                .collect(),
+        ),
+        buttons: None,
+        rev_lights: None,
+        live_input: None,
+        via: Some(crate::via::Spec { zones, options }),
+        razer: None,
+    })
+}
+
+/// A Razer mouse from its line in `definitions/razer/mice.tsv`: its DPI, polling rate and
+/// battery, as far as OpenRazer's data says it has them. Never tried by AnyGear.
+fn razer_mouse(line: &str) -> Option<Definition> {
+    let (product_id, name, spec) = crate::razer::parse_line(line)?;
+    let mut capabilities = Vec::new();
+    if spec.battery {
+        capabilities.push("battery".to_string());
+    }
+    if spec.dpi_max.is_some() {
+        capabilities.push("dpi".into());
+    }
+    if spec.polling.is_some() {
+        capabilities.push("polling_rate".into());
+    }
+    Some(Definition {
+        id: format!("razer-{product_id:04x}"),
+        name,
+        kind: "mouse".into(),
+        family: "razer".into(),
+        status: Status::Untested,
+        capabilities,
+        matches: vec![Match {
+            vendor_id: crate::razer::VENDOR_ID,
+            product_id: Some(product_id),
+            wireless_id: None,
+        }],
+        dpi: spec.dpi_max.map(|max| Range {
+            min: crate::razer::DPI_MIN,
+            max,
+        }),
+        wheel_range: None,
+        matrix: None,
+        actuation: None,
+        rapid_trigger: None,
+        dead_zone: None,
+        key_pair_slots: None,
+        tap_term: None,
+        light_zones: None,
+        layers: None,
+        buttons: None,
+        rev_lights: None,
+        live_input: None,
+        via: None,
+        razer: Some(spec),
+    })
 }
 
 pub fn for_wired(vendor_id: u16, product_id: u16) -> Option<Definition> {
-    all().into_iter().find(|d| {
-        d.matches
-            .iter()
-            .any(|m| m.vendor_id == vendor_id && m.product_id == Some(product_id))
-    })
+    loaded()
+        .iter()
+        .find(|d| {
+            d.matches
+                .iter()
+                .any(|m| m.vendor_id == vendor_id && m.product_id == Some(product_id))
+        })
+        .cloned()
 }
 
 pub fn for_wireless(vendor_id: u16, wireless_id: u16) -> Option<Definition> {
-    all().into_iter().find(|d| {
-        d.matches
-            .iter()
-            .any(|m| m.vendor_id == vendor_id && m.wireless_id == Some(wireless_id))
-    })
+    loaded()
+        .iter()
+        .find(|d| {
+            d.matches
+                .iter()
+                .any(|m| m.vendor_id == vendor_id && m.wireless_id == Some(wireless_id))
+        })
+        .cloned()
 }
 
 #[cfg(test)]
@@ -582,6 +963,111 @@ mod tests {
                 "file name must be the id"
             );
         }
+    }
+
+    #[test]
+    fn via_keyboards_change_only_their_keymap() {
+        let def = for_wired(0x0007, 0x0007).expect("gg86 is a VIA keyboard");
+        assert_eq!(def.family, "via");
+        assert_eq!(def.status, Status::Untested);
+        let key = |row, col, code| KeyCode { row, col, code };
+        assert!(def.allows_value(&CapabilityValue::KeyMap {
+            layer: 1,
+            keys: vec![key(5, 16, 0x04)],
+        }));
+        // Off the matrix, beyond the layers VIA can address, or the bootloader key.
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: vec![key(6, 0, 0x04)],
+        }));
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 16,
+            keys: vec![key(0, 0, 0x04)],
+        }));
+        assert!(!def.allows_value(&CapabilityValue::KeyMap {
+            layer: 0,
+            keys: vec![key(0, 0, 0x7c00)],
+        }));
+        assert!(!def.allows_value(&CapabilityValue::Lighting {
+            zone: "keys".into(),
+            effect: 1,
+            brightness: 50,
+            speed: 0,
+            color: [0, 0, 0],
+            colorful: false,
+        }));
+    }
+
+    #[test]
+    fn via_keyboards_bring_their_lighting_and_layout_choices() {
+        // Jels60: underglow, four on/off layout options and one with five choices.
+        let def = for_wired(0x006a, 0x0060).expect("Jels60 is a VIA keyboard");
+        assert_eq!(def.light_zones, Some(vec!["underglow".to_string()]));
+        let light = |zone: &str, effect: u8| CapabilityValue::Lighting {
+            zone: zone.into(),
+            effect,
+            brightness: 80,
+            speed: 128,
+            color: [255, 0, 0],
+            colorful: false,
+        };
+        assert!(def.allows_value(&light("underglow", 1)));
+        assert!(!def.allows_value(&light("underglow", 43)));
+        assert!(!def.allows_value(&light("keys", 1)));
+        // The last option takes the lowest three bits: 4 is its last choice, 5 doesn't exist.
+        // Four on/off options above it, all on.
+        assert!(def.allows_value(&CapabilityValue::LayoutOptions((0b1111 << 3) | 4)));
+        assert!(!def.allows_value(&CapabilityValue::LayoutOptions(5)));
+        assert!(!def.allows_value(&CapabilityValue::LayoutOptions(1 << 7)));
+        // Every bundled VIA line parses.
+        let lines = VIA_KEYBOARDS
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty());
+        for line in lines {
+            assert!(via_keyboard(line).is_some(), "{line}");
+        }
+    }
+
+    #[test]
+    fn no_two_definitions_claim_the_same_device() {
+        let mut seen = std::collections::HashMap::new();
+        for def in all() {
+            for m in &def.matches {
+                let key = (m.vendor_id, m.product_id, m.wireless_id);
+                if let Some(other) = seen.insert(key, def.id.clone()) {
+                    panic!("{} and {} both match {key:04x?}", other, def.id);
+                }
+            }
+        }
+        let lines = |text: &str| {
+            text.lines()
+                .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+                .count()
+        };
+        let (via, razer) = (lines(VIA_KEYBOARDS), lines(RAZER_MICE));
+        assert!(via > 1000, "VIA keyboards are bundled");
+        assert!(razer > 100, "Razer mice are bundled");
+        assert_eq!(
+            all().len(),
+            BUNDLED.len() + via + razer,
+            "every definition is valid"
+        );
+    }
+
+    #[test]
+    fn razer_mice_change_only_dpi_and_the_rates_they_take() {
+        let def = for_wired(0x1532, 0x007c).expect("DeathAdder V2 Pro is listed");
+        assert_eq!((def.family.as_str(), def.kind.as_str()), ("razer", "mouse"));
+        assert_eq!(def.status, Status::Untested);
+        assert!(def.allows_value(&CapabilityValue::Dpi(20000)));
+        assert!(!def.allows_value(&CapabilityValue::Dpi(20050)));
+        assert!(!def.allows_value(&CapabilityValue::Dpi(50)));
+        assert!(def.allows_value(&CapabilityValue::PollingRate(1000)));
+        assert!(!def.allows_value(&CapabilityValue::PollingRate(2000)));
+        assert!(!def.allows_value(&CapabilityValue::OnboardMemory(true)));
+        // A newer one takes up to 8000 Hz.
+        let v3 = for_wired(0x1532, 0x00c1).expect("Viper V3 Pro is listed");
+        assert!(v3.allows_value(&CapabilityValue::PollingRate(8000)));
     }
 
     #[test]
