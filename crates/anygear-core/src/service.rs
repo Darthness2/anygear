@@ -14,6 +14,7 @@ use crate::controls::Controls;
 use crate::device::{group_devices, PhysicalDevice};
 use crate::discovery::Discovery;
 use crate::profiles::{self, Profile, ProfileList, Profiles};
+use crate::report::{self, CheckResult};
 use crate::store::device_key;
 
 pub const METHOD_NOT_FOUND: i32 = -32601;
@@ -30,6 +31,33 @@ pub type Failure = (i32, String);
 pub struct DeviceRef {
     pub vendor_id: u16,
     pub product_id: u16,
+}
+
+/// `device.report_check`: one change of a guided report, or putting it back.
+#[derive(Deserialize)]
+pub struct ReportCheckParams {
+    #[serde(flatten)]
+    pub device: DeviceRef,
+    pub value: CapabilityValue,
+}
+
+/// `device.report`: the results of a guided report, to be put together.
+#[derive(Deserialize)]
+pub struct ReportParams {
+    #[serde(flatten)]
+    pub device: DeviceRef,
+    pub checks: Vec<CheckResult>,
+    #[serde(default)]
+    pub notes: Option<String>,
+    /// "desktop" (the default) or "web".
+    #[serde(default)]
+    pub platform: Option<String>,
+    /// "Windows", "macOS", "Linux" or "ChromeOS"; the service knows its own.
+    #[serde(default)]
+    pub os: Option<String>,
+    /// "Edge 137", on the website.
+    #[serde(default)]
+    pub browser: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -302,6 +330,119 @@ impl Service<'_> {
             .map_err(|e| (DEVICE_ERROR, e))
     }
 
+    /// The device's settings and its definition, for a report.
+    fn report_subject(
+        &self,
+        device: DeviceRef,
+    ) -> Result<
+        (
+            PhysicalDevice,
+            DeviceControls,
+            crate::definitions::Definition,
+        ),
+        Failure,
+    > {
+        let found = self.find(device)?;
+        let controls = {
+            let _guard = self.lock();
+            self.current(&found)?
+        };
+        let def = crate::definitions::by_id(&controls.definition).ok_or((
+            DEVICE_ERROR,
+            "AnyGear can't change settings on this device yet.".to_string(),
+        ))?;
+        Ok((found, controls, def))
+    }
+
+    /// `device.report_plan`: the safe checks a guided report would run on this device now.
+    pub fn report_plan(&self, device: DeviceRef) -> Result<Value, Failure> {
+        let (found, controls, def) = self.report_subject(device)?;
+        let mut checks = report::plan(&def, capabilities(&controls));
+        for check in checks.iter_mut().filter(|c| c.capability == "live_input") {
+            check.plausible = Some(self.inputs_of(&found).is_ok());
+        }
+        to_value(serde_json::json!({
+            "name": controls.name,
+            "definition": def.id,
+            "checks": checks,
+        }))
+    }
+
+    /// `device.report_check`: makes one change of a guided report (or puts it back) through the
+    /// usual `set`, and says whether the device reads back as asked.
+    pub fn report_check(&self, p: ReportCheckParams) -> Result<Value, Failure> {
+        let controls = self.set(p.device, p.value.clone())?;
+        to_value(serde_json::json!({
+            "matched": report::read_back(&p.value, capabilities(&controls)),
+            "controls": controls,
+        }))
+    }
+
+    /// `device.report`: puts a guided report's results together as the evidence library's JSON.
+    pub fn report(&self, p: ReportParams) -> Result<Value, Failure> {
+        let (found, controls, def) = self.report_subject(p.device)?;
+        let platform = p.platform.unwrap_or_else(|| "desktop".into());
+        if platform != "desktop" && platform != "web" {
+            return Err((INVALID_PARAMS, "platform is desktop or web".into()));
+        }
+        let os = match p.os.as_deref() {
+            Some(os @ ("Windows" | "macOS" | "Linux" | "ChromeOS")) => os.to_string(),
+            Some(_) => {
+                return Err((
+                    INVALID_PARAMS,
+                    "os is Windows, macOS, Linux or ChromeOS".into(),
+                ))
+            }
+            None => report::this_os()
+                .ok_or((INVALID_PARAMS, "expected os".to_string()))?
+                .to_string(),
+        };
+        let browser = p.browser.filter(|b| {
+            b.len() <= 30
+                && b.split_once(' ').is_some_and(|(name, n)| {
+                    name.chars().all(|c| c.is_ascii_alphabetic())
+                        && !n.is_empty()
+                        && n.chars().all(|c| c.is_ascii_digit())
+                })
+        });
+        let wireless_id = controls
+            .through_receiver
+            .then(|| {
+                def.matches
+                    .iter()
+                    .find(|m| m.vendor_id == found.vendor_id)
+                    .and_then(|m| m.wireless_id)
+            })
+            .flatten();
+        let facts = report::DeviceFacts {
+            definition_id: def.id.clone(),
+            vendor_id: found.vendor_id,
+            product_id: found.product_id,
+            wireless_id,
+            name: found.product.clone(),
+            interfaces: found
+                .interfaces
+                .iter()
+                .map(|i| (i.usage_page, i.usage))
+                .collect(),
+        };
+        let env = report::Environment {
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            platform,
+            os,
+            browser,
+        };
+        report::assemble(
+            &def,
+            &facts,
+            &env,
+            &p.checks,
+            p.notes.as_deref(),
+            crate::clock::unix_secs(),
+        )
+        .map_err(|e| (INVALID_PARAMS, e))
+    }
+
     /// Answers a device or profile request by its method name. The browser version uses this
     /// for everything; the service has its own dispatch around the same calls.
     pub fn call(&self, method: &str, p: Value) -> Result<Value, Failure> {
@@ -319,6 +460,11 @@ impl Service<'_> {
                 self.lights_of(&self.find(p.device)?, p.count)?;
                 Ok(Value::Null)
             }
+            "device.report_plan" => self.report_plan(params(p, DEVICE)?),
+            "device.report_check" => {
+                self.report_check(params(p, "vendor_id, product_id and value")?)
+            }
+            "device.report" => self.report(params(p, "vendor_id, product_id and checks")?),
             method if method.starts_with("profiles.") => self.profiles(method, params(p, DEVICE)?),
             other => Err((METHOD_NOT_FOUND, format!("unknown method: {other}"))),
         }
@@ -356,6 +502,7 @@ mod tests {
             through_receiver: false,
             asleep: false,
             pending: Vec::new(),
+            evidence: None,
             state: ControlsState::Ready {
                 capabilities: Vec::new(),
             },
@@ -415,5 +562,97 @@ mod tests {
                 METHOD_NOT_FOUND
             );
         });
+    }
+
+    #[test]
+    fn a_guided_report_plans_checks_and_puts_together_json_without_paths() {
+        use crate::capability::CapabilityState;
+        let mut device = mouse();
+        device.path = r"\?\HID#VID_046D&PID_C547&MI_02#7&2b1c3d4e&0&0000#{4d1e55b2}".into();
+        let discovery = MockDiscovery(vec![device]);
+        let mut mouse_controls = controls();
+        mouse_controls.definition = "logitech-g-pro-x-superlight".into();
+        mouse_controls.through_receiver = true;
+        mouse_controls.state = ControlsState::Ready {
+            capabilities: vec![
+                CapabilityState::Battery {
+                    percent: Some(70),
+                    charging: false,
+                },
+                CapabilityState::Dpi {
+                    value: 800,
+                    choices: vec![400, 800, 1600],
+                    changeable: true,
+                },
+            ],
+        };
+        let mut after = mouse_controls.clone();
+        after.state = ControlsState::Ready {
+            capabilities: vec![CapabilityState::Dpi {
+                value: 400,
+                choices: vec![400, 800, 1600],
+                changeable: true,
+            }],
+        };
+        let mock = MockControls {
+            controls: Some(mouse_controls),
+            set_result: Ok(after),
+        };
+        let dir = std::env::temp_dir().join(format!("anygear-report-{}", std::process::id()));
+        let profiles = Profiles::new(&dir);
+        let lock = Mutex::new(());
+        let s = Service {
+            discovery: &discovery,
+            controls: &mock,
+            profiles: &profiles,
+            device_lock: &lock,
+        };
+        let device = serde_json::json!({ "vendor_id": 0x046d, "product_id": 0xc547 });
+        let plan = s.call("device.report_plan", device.clone()).unwrap();
+        let checks = plan["checks"].as_array().unwrap();
+        let dpi = checks
+            .iter()
+            .find(|c| c["capability"] == "dpi" && c["kind"] == "write")
+            .unwrap();
+        assert_eq!(
+            dpi["change"],
+            serde_json::json!({ "kind": "dpi", "value": 400 })
+        );
+        let mut step = device.clone();
+        step["value"] = dpi["change"].clone();
+        assert_eq!(
+            s.call("device.report_check", step).unwrap()["matched"],
+            true
+        );
+        let mut params = device.clone();
+        params["checks"] = serde_json::json!([
+            { "capability": "battery", "kind": "read", "plausible": true },
+            { "capability": "dpi", "kind": "write", "requested": 400, "original": 800,
+              "readback_matched": true, "observed": "yes", "restored": true }
+        ]);
+        params["os"] = "Linux".into();
+        let report = s.call("device.report", params.clone()).unwrap();
+        assert_eq!(report["device"]["connection"], "receiver");
+        assert_eq!(report["device"]["wireless_id"], "4093");
+        assert_eq!(report["anygear"]["os"], "Linux");
+        assert_eq!(report["result"], "all_worked");
+        let text = report.to_string();
+        assert!(
+            !text.contains("HID#") && !text.contains("2b1c3d4e"),
+            "{text}"
+        );
+        // A capability the definition lacks, or a made-up system, is refused.
+        params["checks"][0]["capability"] = "wheel_range".into();
+        assert_eq!(
+            s.call("device.report", params.clone()).unwrap_err().0,
+            INVALID_PARAMS
+        );
+        params["checks"][0]["capability"] = "battery".into();
+        params["os"] = "Windows 11 at home".into();
+        assert_eq!(
+            s.call("device.report", params).unwrap_err().0,
+            INVALID_PARAMS
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

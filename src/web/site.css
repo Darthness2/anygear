@@ -876,6 +876,17 @@
   font-size: var(--text-sm);
 }
 
+/* What the evidence library says about a tested device. */
+.device-row-evidence {
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.device-row-issues {
+  color: var(--warn);
+  font-size: var(--text-xs);
+}
+
 .device-row-id {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261201-a3f77a19",
+  "created": "2026-12-01",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.7.0", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "atk-rs7-air",
+    "vendor_id": "373b",
+    "product_id": "1220",
+    "connection": "usb",
+    "firmware": "2.02"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "key_map", "kind": "read", "plausible": true },
+    { "capability": "key_map", "kind": "write", "requested": "Insert on Windows to F13", "original": "Insert", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from atk_selftest_keymap: Insert to F13 and back, three empty Fn-layer keys in one change, the gate refusing bootloader and mod-tap codes and missing layers, and a saved profile applied. What the remapped keys type was not tested by pressing them."
+}

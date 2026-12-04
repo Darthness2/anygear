@@ -48,6 +48,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Every device report in evidence/ is valid, and each status follows from them.
+      - name: Check the evidence library
+        run: node scripts/evidence.mjs --check
       # The website's app page runs the device code as WebAssembly (crates/anygear-web).
       - name: Lint the browser build
         run: cargo clippy -p anygear-web -p anygear-core --target wasm32-unknown-unknown -- -D warnings

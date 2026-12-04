@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261202-575c8276",
+  "created": "2026-12-02",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.7.1", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "logitech-g-pro-x-superlight",
+    "vendor_id": "046d",
+    "wireless_id": "4093",
+    "connection": "receiver"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "dpi_stages", "kind": "read", "plausible": true },
+    { "capability": "mouse_buttons", "kind": "read", "plausible": true },
+    { "capability": "dpi_stages", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "mouse_buttons", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "polling_rate", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from superlight_selftest_onboard on the owner's mouse (onboard profile 1). The mouse moved to the new starting DPI step and reported the new rate; removing the only left click was refused; the profile was written back byte for byte. What remapped buttons do was not tested by pressing them."
+}

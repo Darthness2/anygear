@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261202-3e999a3f",
+  "created": "2026-12-02",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.7.3", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "atk-rs7-air",
+    "vendor_id": "373b",
+    "product_id": "1220",
+    "connection": "usb",
+    "firmware": "2.02"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "actuation", "kind": "write", "requested": "every key 1 mm", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "rapid_trigger", "kind": "write", "requested": "Insert 0.3 mm press, 0.6 mm release", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from atk_selftest_travel: every key to 1 mm including keys in snap tap pairs, Insert's rapid trigger distances, a paired key's rapid trigger turned off, everything restored and compared."
+}

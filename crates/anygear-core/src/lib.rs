@@ -19,6 +19,7 @@ pub mod logitech_wheel;
 pub mod profiles;
 pub mod razer;
 pub mod remembering;
+pub mod report;
 pub mod service;
 pub mod store;
 pub mod transport;

@@ -59,6 +59,13 @@ function superlightControls(): DeviceControls {
     definition: "logitech-g-pro-x-superlight",
     kind: "mouse",
     experimental: true,
+    evidence: {
+      verified: ["battery", "dpi", "dpi_stages", "mouse_buttons", "onboard_memory", "polling_rate"],
+      read_back: [],
+      verified_matches: ["wireless:4093"],
+      reporters: 1,
+      known_issues: [],
+    },
     through_receiver: true,
     asleep: false,
     pending: [],

@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261201-e3f27c0c",
+  "created": "2026-12-01",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.6.0", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "logitech-g29",
+    "vendor_id": "046d",
+    "product_id": "c24f",
+    "connection": "usb"
+  },
+  "result": "some_worked",
+  "checks": [
+    { "capability": "live_input", "kind": "read", "plausible": true }
+  ],
+  "notes": "Backfilled from wheel_live, read only: steering and three pedals moved as the wheel and pedals did. Gas and clutch were later swapped to the mapping public G29 references give. Rotation range, centring (2026-11-27) and the rev lights (2026-12-02) were accepted by the wheel, but the wheel can't report them back and their effect was not observed, so they are left out."
+}

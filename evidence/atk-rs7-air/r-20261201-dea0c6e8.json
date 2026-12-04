@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "report_id": "r-20261201-dea0c6e8",
+  "created": "2026-12-01",
+  "source": "maintainer",
+  "reporter": "Darthness2",
+  "anygear": { "version": "0.6.0", "platform": "desktop", "os": "Windows" },
+  "device": {
+    "definition_id": "atk-rs7-air",
+    "vendor_id": "373b",
+    "product_id": "1220",
+    "connection": "usb",
+    "firmware": "2.02"
+  },
+  "result": "all_worked",
+  "checks": [
+    { "capability": "lighting", "kind": "read", "plausible": true },
+    { "capability": "key_colors", "kind": "read", "plausible": true },
+    { "capability": "keyboard_options", "kind": "read", "plausible": true },
+    { "capability": "lighting", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "key_colors", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true },
+    { "capability": "keyboard_options", "kind": "write", "readback_matched": true, "observed": "not_checked", "restored": true }
+  ],
+  "notes": "Backfilled from atk_selftest_lights on the owner's keyboard. The logo and side strips read colours back close rather than exact. Whether the polling rate restart was included that day was not recorded, so polling rate is left out."
+}

@@ -441,6 +441,7 @@ mod tests {
                 through_receiver: true,
                 asleep: false,
                 pending: vec![],
+                evidence: None,
                 state,
             }
         }
