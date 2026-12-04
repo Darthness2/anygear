@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockSet } from "./mock.ts";
+import { browserName, osName } from "../web/links.ts";
+import type { CheckResult, Plan, Report } from "./deviceTest.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -67,6 +69,49 @@ export async function deviceSet(d: Device, value: CapabilityValue): Promise<Devi
   if (useMock) return mockSet(d, value);
   if (onWeb) return web<DeviceControls>("device.set", { ...ref(d), value });
   return invoke<DeviceControls>("device_set", { vendorId: d.vendor_id, productId: d.product_id, value });
+}
+
+/** The safe checks a guided report would run on this device now. */
+export async function reportPlan(d: Device): Promise<Plan> {
+  if (useMock) return mockReportPlan(d);
+  if (onWeb) return web<Plan>("device.report_plan", ref(d));
+  return invoke<Plan>("report_call", { method: "plan", vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** Makes one change of a guided report, or puts it back; says whether the device read back as asked. */
+export async function reportCheck(d: Device, value: CapabilityValue): Promise<{ matched: boolean; controls: DeviceControls }> {
+  if (useMock) {
+    const controls = await mockSet(d, value);
+    return { matched: true, controls };
+  }
+  if (onWeb) return web("device.report_check", { ...ref(d), value });
+  return invoke("report_call", { method: "check", vendorId: d.vendor_id, productId: d.product_id, value });
+}
+
+/** Puts a guided report's results together. Nothing is sent anywhere: this only builds the JSON. */
+export async function buildReport(d: Device, checks: CheckResult[], notes: string): Promise<Report> {
+  if (useMock) return mockReport(d, checks, notes);
+  if (onWeb) {
+    // The page has to say where it runs; only the system's name and the browser, never a version of the system.
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    const os = osName(navigator.userAgent, nav.userAgentData?.platform);
+    return web<Report>("device.report", {
+      ...ref(d),
+      checks,
+      notes: notes || undefined,
+      platform: "web",
+      os,
+      browser: browserName(navigator.userAgent),
+    });
+  }
+  return invoke<Report>("report_call", { method: "report", vendorId: d.vendor_id, productId: d.product_id, checks, notes: notes || null });
+}
+
+/** Saves a report to a file the person picks; false when they cancel. */
+export async function saveReport(text: string, name: string): Promise<boolean> {
+  if (inTauri) return invoke<boolean>("report_save", { text, name });
+  downloadText(profileFileName(name), text);
+  return true;
 }
 
 type ProfileAction = "list" | "save" | "rename" | "delete";

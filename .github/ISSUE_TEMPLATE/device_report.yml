@@ -31,6 +31,12 @@ body:
       description: Which settings you changed, and whether the device did what AnyGear said (a new DPI felt different, a remapped key typed the new key, and so on).
     validations:
       required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: If you used “Test this device” in AnyGear (or `anygear report`), paste the report it made here. It holds the device's model, the checks and what you saw; no serial number.
+      render: json
   - type: input
     id: where
     attributes:

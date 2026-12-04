@@ -12,8 +12,9 @@ import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
+import { DeviceTest } from "./DeviceTest.tsx";
 import { evidenceDetail } from "./evidence.ts";
-import { reportBug, reportDevice, reportDeviceResult } from "./report.ts";
+import { reportBug, reportDevice } from "./report.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
@@ -61,6 +62,9 @@ export function DevicePage({
   const toastId = useRef(0);
   const [profileList, setProfileList] = useState<ProfileList | null>(null);
   const [original, setOriginal] = useState<Original | null>(null);
+  /** "Test this device" takes the place of the settings while it runs. */
+  const [testing, setTesting] = useState(false);
+  useEffect(() => setTesting(false), [device.vendor_id, device.product_id]);
 
   // Profiles, and how the keymap was before AnyGear changed it (for "changed" marks and Reset).
   const loadProfiles = useCallback(async () => {
@@ -253,24 +257,24 @@ export function DevicePage({
         <div className="head-side">
           <ShowButtons show={showButtons} />
           {battery && <BatteryPill cap={battery} />}
-          {controls?.untested ? (
+          {controls && (controls.untested || controls.experimental) && controls.state.status === "ready" && (
             <button
               type="button"
               className="badge badge-button"
-              title="Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept. Click to tell us how it went, so it can become tested."
-              onClick={() => reportDeviceResult({ version, device: reportDevice(device, controls) })}
+              aria-pressed={testing}
+              title={
+                controls.untested
+                  ? "Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept. Click to test yours and tell us how it went, so it can become tested."
+                  : `${evidenceDetail(controls.evidence)} Click to test yours.`
+              }
+              onClick={() => setTesting(true)}
             >
               <span className="status-dot" data-state="warn" />
-              Untested
+              {controls.untested ? "Untested" : "Experimental"}
             </button>
-          ) : controls?.experimental && (
-            <span className="badge" title={evidenceDetail(controls.evidence)}>
-              <span className="status-dot" data-state="warn" />
-              Experimental
-            </span>
           )}
           {/* Last, so its menu opens leftward inside the page. */}
-          {profileList && controls && controls.state.status === "ready" && (
+          {profileList && controls && controls.state.status === "ready" && !testing && (
             <ProfileMenu list={profileList} busy={busy} onAction={onProfile} />
           )}
         </div>
@@ -323,7 +327,23 @@ export function DevicePage({
         </div>
       )}
 
-      {sections.length > 1 && (
+      {testing && controls && (
+        <div className="cards">
+          <DeviceTest
+            device={device}
+            controls={controls}
+            version={version}
+            onControls={(c) => {
+              setLoad({ state: "ready", controls: c });
+              onControls(c);
+              void loadProfiles();
+            }}
+            onClose={() => setTesting(false)}
+          />
+        </div>
+      )}
+
+      {!testing && sections.length > 1 && (
         <nav className="segmented section-tabs" role="tablist" aria-label={`${controls?.name ?? deviceName(device)} settings`}>
           {sections.map((sec) => (
             <button
@@ -340,7 +360,7 @@ export function DevicePage({
         </nav>
       )}
 
-      {caps.length > 0 && (
+      {!testing && caps.length > 0 && (
         <div
           id="device-section"
           key={section}

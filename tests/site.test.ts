@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { allDevices, fromToml, matches, type Filter } from "../src/web/deviceList.ts";
-import { browserName, bugReportUrl, deviceReportUrl, deviceRequestUrl, osName } from "../src/web/links.ts";
+import { browserName, bugReportUrl, deviceReportLink, deviceReportUrl, deviceRequestUrl, osName } from "../src/web/links.ts";
 import { RAZER_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
 
 const toml = readdirSync("definitions")
@@ -86,6 +86,8 @@ test("report links fill in fields the issue forms have", () => {
       "bug_report.yml",
     ],
     [deviceReportUrl({ version: "0.8.0", where: "Website", device: { name: "Keychron Q1", id: "3434:0100" } }), "device_report.yml"],
+    // A guided report fills in the result, what was tried and the report itself.
+    [deviceReportLink({ version: "0.8.0", where: "Website" }, { result: "all_worked", summary: "- DPI 800: seen working", json: "{}" }).url, "device_report.yml"],
     [deviceRequestUrl({ name: "SteelSeries Rival 3", id: "1038:1824" }), "device_request.yml"],
   ];
   for (const [url, file] of cases) {

@@ -175,6 +175,67 @@ async fn profiles_call(
         .map_err(message)
 }
 
+/// A guided device report for the evidence library: the plan of safe checks, one change (or
+/// putting it back), or the finished report. Changes go through the service's usual `set`.
+#[tauri::command]
+async fn report_call(
+    method: String,
+    vendor_id: u16,
+    product_id: u16,
+    value: Option<Value>,
+    checks: Option<Value>,
+    notes: Option<String>,
+) -> Result<Value, String> {
+    let mut params = json!({ "vendor_id": vendor_id, "product_id": product_id });
+    let method = match method.as_str() {
+        "plan" => "device.report_plan",
+        "check" => {
+            params["value"] = value.ok_or("Expected a value.")?;
+            "device.report_check"
+        }
+        "report" => {
+            params["checks"] = checks.ok_or("Expected the checks.")?;
+            if let Some(notes) = notes {
+                params["notes"] = notes.into();
+            }
+            "device.report"
+        }
+        _ => return Err("Unknown report action.".into()),
+    };
+    client().await?.call(method, params).await.map_err(message)
+}
+
+/// Saves a device report to a file the person picks; false when they cancel. Only a JSON
+/// object of a report's size is written.
+#[tauri::command]
+async fn report_save(app: tauri::AppHandle, text: String, name: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if text.len() > 64 * 1024 || !serde_json::from_str::<Value>(&text).is_ok_and(|v| v.is_object())
+    {
+        return Err("That isn't a device report.".into());
+    }
+    let default = file_name(&name);
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Save device report")
+            .set_file_name(&default)
+            .add_filter("Device report", &["json"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = path
+            .into_path()
+            .map_err(|e| format!("That location can't be used: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the report: {e}"))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// A file name for a profile: letters, digits, spaces, dashes and brackets only.
 fn file_name(name: &str) -> String {
     let safe: String = name
@@ -397,6 +458,8 @@ pub fn run() {
             profiles_call,
             profile_export,
             profile_import,
+            report_call,
+            report_save,
             open_link,
             tray::set_close_to_tray,
             tray::update_tray_outputs

@@ -7,7 +7,8 @@ Thanks for helping. There are three ways in, from easiest to most involved.
 Most supported devices are marked Untested: they were added from public facts and nobody has
 tried them with AnyGear yet. If you own one, try it and
 [tell us how it went](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
-In the app, clicking a device's Untested badge opens that form with the device filled in.
+In the app, clicking a device's Untested or Experimental badge runs a few safe checks, puts every
+setting back, shows you the report and offers to open that form with it filled in.
 
 To make it count towards the device's status, run `anygear report <vvvv:pppp> --out report.json`
 with the desktop app installed. It tries a few settings one at a time, puts each back, asks what

@@ -94,6 +94,13 @@ export function PrivacyPage() {
         a device’s page, that device’s name and USB ID. You can see and change all of it before sending, and nothing is
         sent until you do. Please don’t include serial numbers or personal details.
       </p>
+      <p>
+        Testing a device from its Untested or Experimental badge runs a few checks on your computer and shows you the
+        report they make: the device’s model and USB IDs, AnyGear’s version, your operating system (and browser, on the
+        website), how each check went and any note you add. It never holds a serial number. The report stays on your
+        computer unless you choose Send on GitHub, which opens the same kind of form with the report filled in, or copy
+        or save it yourself.
+      </p>
 
       <h2>Removing your data</h2>
       <p>
