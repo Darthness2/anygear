@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
 import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
+import { Welcome } from "./Welcome.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { Download, Eye, EyeOff, Plus } from "lucide-react";
 import { artFor } from "./DeviceArt.tsx";
@@ -412,7 +413,16 @@ export function App() {
             </div>
           )}
 
-          {load.state === "ready" && page === "overview" && (
+          {/* Shown once, on first open, in place of the home screen. */}
+          {load.state === "ready" && page === "overview" && !prefs.welcomed && (
+            <Welcome
+              web={onWeb}
+              onDone={() => updatePrefs({ ...prefs, welcomed: true })}
+              onAdd={onWeb ? () => void addDevice() : undefined}
+            />
+          )}
+
+          {load.state === "ready" && page === "overview" && prefs.welcomed && (
             <Overview
               groups={groups}
               onOpen={open}
