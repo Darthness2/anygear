@@ -513,6 +513,10 @@
   padding-bottom: var(--space-9);
 }
 
+.unsigned + .unsigned {
+  padding-top: 0;
+}
+
 .unsigned-panel {
   max-width: 44rem;
   padding: var(--space-6);
