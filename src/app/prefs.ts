@@ -9,14 +9,27 @@ export interface Prefs {
   hidden: string[];
   /** Show unused and hidden devices too. */
   showHidden: boolean;
+  /** The welcome screen has been shown (it appears once, on first open). */
+  welcomed: boolean;
 }
 
 const KEY = "anygear.prefs";
-const DEFAULTS: Prefs = { theme: "system", closeToTray: true, collapsed: [], pinned: [], hidden: [], showHidden: false };
+const DEFAULTS: Prefs = { theme: "system", closeToTray: true, collapsed: [], pinned: [], hidden: [], showHidden: false, welcomed: false };
+
+/** Preferences from what local storage holds (`null` on first open). Someone who already has
+ *  saved preferences has used AnyGear before the welcome screen existed, so they skip it. */
+export function prefsFrom(saved: string | null): Prefs {
+  if (saved === null) return DEFAULTS;
+  try {
+    return { ...DEFAULTS, welcomed: true, ...JSON.parse(saved) };
+  } catch {
+    return DEFAULTS;
+  }
+}
 
 export function loadPrefs(): Prefs {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    return prefsFrom(localStorage.getItem(KEY));
   } catch {
     return DEFAULTS;
   }

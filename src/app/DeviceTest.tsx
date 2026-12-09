@@ -3,7 +3,7 @@ import { MAX_LINK, deviceReportLink } from "../web/links.ts";
 import { applyProfile, buildReport, inTauri, errorText, reportCheck, reportPlan, saveReport } from "./backend.ts";
 import { readResult, reportName, resultLine, summary, title, worked, writeResult, type Check, type CheckResult, type Observed, type Plan, type Report } from "./deviceTest.ts";
 import { openExternal, reportDevice, reportDeviceResult, whereAmI } from "./report.ts";
-import type { Device, DeviceControls } from "./types.ts";
+import { deviceKey, type Device, type DeviceControls } from "./types.ts";
 
 /** The longest link the desktop app opens through the system. */
 const DESKTOP_LINK = 2000;
@@ -50,9 +50,16 @@ export function DeviceTest({
   const pending = useRef<Check | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // The app lists devices again every few seconds, which hands this panel a new `device` object
+  // for the same device. Everything below follows the device itself (its USB ID), never the
+  // object, or each refresh would start the plan over and put a change back mid-question.
+  const key = deviceKey(device);
+  const latest = useRef(device);
+  latest.current = device;
+
   useEffect(() => {
     let gone = false;
-    reportPlan(device)
+    reportPlan(latest.current)
       .then((p) => {
         if (gone) return;
         setPlan(p);
@@ -62,15 +69,15 @@ export function DeviceTest({
     return () => {
       gone = true;
     };
-  }, [device]);
+  }, [key]);
 
   // Closing the panel or leaving the page mid-check still puts the setting back.
   useEffect(
     () => () => {
       const check = pending.current;
-      if (check?.restore) void reportCheck(device, check.restore).catch(() => undefined);
+      if (check?.restore) void reportCheck(latest.current, check.restore).catch(() => undefined);
     },
-    [device],
+    [key],
   );
 
   // Each step starts at its heading, for keyboards and screen readers.
@@ -88,7 +95,8 @@ export function DeviceTest({
         pending.current = null;
         return null;
       } catch (e) {
-        return errorText(e);
+        const why = errorText(e).replace(/\.$/, "");
+        return `AnyGear couldn’t put ${title(check.capability).toLowerCase()} back as it was (${why.charAt(0).toLowerCase()}${why.slice(1)}), so the checks stopped here.`;
       }
     },
     [device, onControls],
@@ -246,7 +254,9 @@ export function DeviceTest({
             AnyGear will run {total === 1 ? "one check" : `${total} checks`} on the {name}
             {writes > 0
               ? `: it reads a few settings, and changes ${writes === 1 ? "one" : writes} for a moment so you can say whether you saw it. Each change is put back before the next.`
-              : ", all of them only reading settings."}{" "}
+              : total === 1
+                ? ", which only reads a setting."
+                : ", all of them only reading settings."}{" "}
             At the end you see the report, and nothing is sent unless you choose to send it.
           </p>
           <ul className="test-list">
@@ -277,9 +287,7 @@ export function DeviceTest({
       {phase.at === "asking" && plan && (
         <>
           <p className="test-question">{plan.checks[phase.index].question}</p>
-          <p className="card-note">
-            {title(plan.checks[phase.index].capability)} is now {String(plan.checks[phase.index].requested)} (it was {String(plan.checks[phase.index].original)}). Whatever you answer, it’s put back.
-          </p>
+          <p className="card-note">Whatever you answer, it’s put back.</p>
           <div className="notice-actions" role="group" aria-label="What did you see?">
             <button type="button" className="btn btn-primary" onClick={() => void answer(phase.index, "yes")}>
               Yes

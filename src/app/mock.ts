@@ -534,7 +534,7 @@ export function mockReportPlan(d: Device): Plan {
         checks.push({
           capability: "dpi",
           kind: "write",
-          question: `The pointer should now move about half as far. Does it?`,
+          question: `DPI is now ${to} (it was ${c.value}). Move the mouse: is the pointer slower?`,
           change: { kind: "dpi", value: to },
           restore: { kind: "dpi", value: c.value },
           requested: to,
@@ -549,7 +549,7 @@ export function mockReportPlan(d: Device): Plan {
         checks.push({
           capability: "polling_rate",
           kind: "write",
-          question: `The polling rate is now ${to} Hz. Does the pointer still move normally?`,
+          question: `The polling rate is now ${to} Hz (it was ${c.hz}). Does the mouse still move and click normally?`,
           change: { kind: "polling_rate", value: to },
           restore: { kind: "polling_rate", value: c.hz },
           requested: to,

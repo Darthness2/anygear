@@ -33,7 +33,8 @@ export async function listDevices(): Promise<Device[]> {
     const mode = new URLSearchParams(location.search).get("mock");
     if (mode === "error") throw "Could not start the AnyGear service: anygeard was not found.";
     if (mode === "empty") return [];
-    return MOCK_DEVICES;
+    // New objects each time, as the service and the page's device code give them.
+    return structuredClone(MOCK_DEVICES);
   }
   if (onWeb) return web<Device[]>("devices.list");
   return invoke<Device[]>("list_devices");
