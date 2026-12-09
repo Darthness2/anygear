@@ -137,10 +137,48 @@ export function DownloadPage() {
           </>
         )}
 
+        <CodeSigningPolicy />
+
         <SupportedList />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/**
+ * How AnyGear's installers are signed, and who may sign them. SignPath Foundation requires the download page to
+ * say it signs the Windows builds; keep this true as the signing setup changes.
+ */
+function CodeSigningPolicy() {
+  return (
+    <section className="wrap unsigned" id="code-signing" aria-labelledby="code-signing-title">
+      <div className="panel unsigned-panel">
+        <h2 id="code-signing-title">Code signing policy</h2>
+        <p>
+          Windows: free code signing provided by <a href="https://about.signpath.io/">SignPath.io</a>, certificate by{" "}
+          <a href="https://signpath.org/">SignPath Foundation</a>. AnyGear has applied, and Windows installers will be
+          signed this way once the application is approved. Until then they are unsigned.
+        </p>
+        <p>macOS: builds are not signed or notarized by Apple yet.</p>
+        <ul>
+          <li>
+            Every signed file is built by GitHub Actions from the public source code in{" "}
+            <a href={REPO}>the AnyGear repository</a>. Nothing built on a personal computer is signed.
+          </li>
+          <li>
+            Committers and reviewers: <a href="https://github.com/Darthness2">Darthness2</a>. Approvers (who approve
+            each signing request): <a href="https://github.com/Darthness2">Darthness2</a>. Changes from other
+            contributors are reviewed before they are merged.
+          </li>
+          <li>
+            Privacy: AnyGear sends no information to other computers unless the person using it asks it to, apart from
+            its update check, which asks GitHub whether a newer version exists. The{" "}
+            <a href="/privacy">privacy page</a> lists everything.
+          </li>
+        </ul>
+      </div>
+    </section>
   );
 }
 
