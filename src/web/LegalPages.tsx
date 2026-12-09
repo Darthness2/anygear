@@ -3,7 +3,7 @@
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { REPO } from "./links.ts";
 
-const UPDATED = "2 December 2026";
+const UPDATED = "9 December 2026";
 
 function Prose({ page, title, children }: { page: "privacy" | "legal"; title: string; children: React.ReactNode }) {
   return (
@@ -100,6 +100,60 @@ export function PrivacyPage() {
         website), how each check went and any note you add. It never holds a serial number. The report stays on your
         computer unless you choose Send on GitHub, which opens the same kind of form with the report filled in, or copy
         or save it yourself.
+      </p>
+
+      <h2>What AnyGear never does</h2>
+      <ul>
+        <li>It never sells, rents or shares personal information, and never uses it for advertising.</li>
+        <li>It has no accounts, no sign-in and no email list, so it holds no names, emails or passwords.</li>
+        <li>It never reads what you type, your files or your screen, and never sends your device serial numbers.</li>
+        <li>It never changes or updates a device’s firmware.</li>
+      </ul>
+
+      <h2>Who is responsible</h2>
+      <p>
+        AnyGear is an independent open-source project, run by its maintainer (<a href="https://github.com/Darthness2">
+        Darthness2</a> on GitHub). The only personal information the project itself handles is the visit counts above
+        and anything you choose to post on GitHub. Vercel and GitHub process what they receive under their own privacy
+        policies, linked above, and may do so outside your country, including in the United States.
+      </p>
+
+      <h2>How long things are kept</h2>
+      <ul>
+        <li>Settings and profiles on your computer or in your browser: until you delete them.</li>
+        <li>
+          Visit counts: Vercel keeps them only as totals, for as long as its analytics plan allows; they can’t be
+          traced back to you.
+        </li>
+        <li>Bug and device reports on GitHub: until you or the maintainer edit or delete them.</li>
+      </ul>
+
+      <h2>Your rights</h2>
+      <p>
+        Depending on where you live (for example under the GDPR in the EU and UK, or the CCPA in California), you can ask
+        to see, correct or delete personal information about you, object to how it’s used, or complain to your data
+        protection authority. Because AnyGear keeps nothing that identifies you, there is usually nothing to hand over,
+        but you can still ask through the contacts below. AnyGear doesn’t sell or share personal information, so there is
+        nothing to opt out of; the site does no cross-site tracking, with or without Do Not Track or Global Privacy
+        Control.
+      </p>
+      <p>
+        Where the GDPR applies, the visit counts rely on a legitimate interest in knowing which pages are useful, kept
+        small by collecting no cookies and no IP addresses. Anything sent on GitHub is sent because you chose to.
+      </p>
+
+      <h2>Children</h2>
+      <p>
+        AnyGear is a general tool, not made for children, and it doesn’t knowingly collect personal information from
+        anyone, including children under 13. If you think a child has posted personal details in a report, ask for it to
+        be removed and it will be.
+      </p>
+
+      <h2>Security</h2>
+      <p>
+        Updates are checked against AnyGear’s own signing key before they install, so a changed file is refused. The
+        website is served only over HTTPS. Security problems can be reported privately through the{" "}
+        <a href={`${REPO}/security`}>security report form</a>.
       </p>
 
       <h2>Removing your data</h2>
