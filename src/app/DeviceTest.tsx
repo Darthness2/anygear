@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_LINK, deviceReportLink } from "../web/links.ts";
 import { applyProfile, buildReport, inTauri, errorText, reportCheck, reportPlan, saveReport } from "./backend.ts";
 import { readResult, reportName, resultLine, summary, title, worked, writeResult, type Check, type CheckResult, type Observed, type Plan, type Report } from "./deviceTest.ts";
+import { onWeb } from "./platform.ts";
 import { openExternal, reportDevice, reportDeviceResult, whereAmI } from "./report.ts";
+import { reportEndpoint, sendReport } from "./sendReport.ts";
 import { deviceKey, type Device, type DeviceControls } from "./types.ts";
 
 /** The longest link the desktop app opens through the system. */
@@ -46,6 +48,8 @@ export function DeviceTest({
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState("");
+  /** The report this panel has sent to anygear.app, so it isn't sent twice. */
+  const [sent, setSent] = useState<string | null>(null);
   /** The change that is on the device right now, to put back if the panel goes away. */
   const pending = useRef<Check | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -152,6 +156,7 @@ export function DeviceTest({
     try {
       const report = await buildReport(device, results, notes.trim());
       setSaid("");
+      setSent(null);
       setPhase({ at: "done", report, json: JSON.stringify(report, null, 2) });
     } catch (e) {
       setSaid(errorText(e));
@@ -183,7 +188,21 @@ export function DeviceTest({
     }
   };
 
-  const send = async (report: Report, json: string) => {
+  /** Straight to AnyGear, no account: the JSON on screen is exactly what goes. */
+  const submit = async (json: string) => {
+    setBusy(true);
+    setSaid("Sending…");
+    const result = await sendReport(json, reportEndpoint(onWeb));
+    setBusy(false);
+    if (result.ok) {
+      setSent(json);
+      setSaid("Sent. Thank you! The maintainer reads every report; once it’s added, this device’s status on anygear.app/devices changes.");
+    } else {
+      setSaid(`${result.message} Your report is still here, so you can try again, send it on GitHub or save it.`);
+    }
+  };
+
+  const sendOnGitHub = async (report: Report, json: string) => {
     if (!plan) return;
     const ctx = { version, device: reportDevice(device, controls), where: whereAmI() };
     // The desktop app hands the link to the system, and Windows may cut one past about 2,000 characters.
@@ -354,13 +373,18 @@ export function DeviceTest({
       {phase.at === "done" && plan && (
         <>
           <p className="card-note">
-            This is the whole report, exactly as it would be sent. It’s still only on this computer: nothing has been sent.
+            {sent === phase.json
+              ? "This is the report you sent."
+              : "This is the whole report, exactly as it would be sent. Nothing has been sent yet."}
           </p>
           <pre className="test-report" tabIndex={0} aria-label="The report">
             {phase.json}
           </pre>
           <div className="notice-actions">
-            <button type="button" className="btn btn-primary" onClick={() => void send(phase.report, phase.json)}>
+            <button type="button" className="btn btn-primary" disabled={busy || sent === phase.json} onClick={() => void submit(phase.json)}>
+              {sent === phase.json ? "Sent" : "Send report"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => void sendOnGitHub(phase.report, phase.json)}>
               Send on GitHub
             </button>
             <button
@@ -388,7 +412,10 @@ export function DeviceTest({
               Close
             </button>
           </div>
-          <p className="card-hint">Sending needs a GitHub account. The report holds no serial number and nothing you typed apart from your note.</p>
+          <p className="card-hint">
+            Send report needs no account: it goes privately to AnyGear’s maintainer at anygear.app. Send on GitHub posts it publicly
+            from your GitHub account instead. The report holds no serial number and nothing you typed apart from your note.
+          </p>
         </>
       )}
 

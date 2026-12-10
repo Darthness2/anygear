@@ -1,5 +1,7 @@
 /** What the welcome screen says, apart from the screen so it can be tested. */
 
+import { NEED_TESTERS, VERIFIED_DEVICES, about } from "../web/supported.ts";
+
 /** One step of the welcome screen. */
 export interface WelcomeStep {
   title: string;
@@ -24,7 +26,7 @@ export function welcomeSteps(web: boolean): WelcomeStep[] {
         },
     {
       title: "Untested? You can help",
-      text: "Many devices were added from public facts and haven’t been tried yet. Click a device’s Untested badge to run Test this device: a few safe checks, each one put back, then a report you choose whether to send.",
+      text: `${VERIFIED_DEVICES} devices are verified on real hardware so far; ${about(NEED_TESTERS)} more were added from public facts and need testers. Click a device’s Untested badge to run Test this device: a few safe checks, each one put back, then a report you choose whether to send. No account needed.`,
     },
   ];
 }
