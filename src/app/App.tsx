@@ -142,11 +142,15 @@ export function App() {
   }, [refresh]);
 
   /** On the website: the browser asks which device AnyGear may use, then it is listed. */
+  const [addError, setAddError] = useState<string | null>(null);
   const addDevice = useCallback(async () => {
+    setAddError(null);
     try {
       if (await webBackend().addDevice()) await refresh();
     } catch (error) {
+      // Said on screen: a button that does nothing looks broken.
       console.error(error);
+      setAddError(errorText(error));
     }
   }, [refresh]);
 
@@ -391,6 +395,21 @@ export function App() {
         />
 
         <main className="content" ref={contentRef}>
+          {addError && (
+            <div className="notice panel" role="alert">
+              <h2>The device couldn’t be added</h2>
+              <p>{addError}</p>
+              <div className="notice-actions">
+                <button type="button" className="btn btn-primary" onClick={() => void addDevice()}>
+                  Try again
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => setAddError(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
           {load.state === "loading" && <p className="quiet">Looking for devices…</p>}
 
           {load.state === "error" && onWeb && (
