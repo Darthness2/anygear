@@ -14,7 +14,7 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
-import { KIND_NAMES, RAZER_MICE, SUPPORTED, VIA_KEYBOARDS, type SupportedDevice } from "./supported.ts";
+import { KIND_NAMES, NEED_TESTERS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
 
 type Load =
   | { state: "loading" }
@@ -67,9 +67,9 @@ export function DownloadPage() {
             )}
             <h1>Download AnyGear</h1>
             <p className="lede">
-              Free for Windows, macOS and Linux. Change settings on {SUPPORTED.length + RAZER_MICE} Logitech
-              and Razer mice, Logitech wheels and ATK keyboards today, and remap{" "}
-              {VIA_KEYBOARDS.toLocaleString("en")} keyboards that use VIA or Vial.
+              Free for Windows, macOS and Linux. {VERIFIED_DEVICES} devices are verified on real hardware so far. AnyGear
+              also knows {about(NEED_TESTERS)} more Logitech and Razer mice, Logitech wheels and keyboards with VIA or
+              Vial from public facts; those need testers.
             </p>
 
             {load.state === "loading" && <p className="quiet-line">Checking for the latest build…</p>}
@@ -228,13 +228,15 @@ function SupportedList() {
     ],
     wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring, pedal and button test`],
   };
-  const total = SUPPORTED.length + RAZER_MICE + VIA_KEYBOARDS;
   return (
     <section className="wrap supported" aria-labelledby="supported-title">
-      <h2 id="supported-title">Works with {total.toLocaleString("en")} devices</h2>
+      <h2 id="supported-title">
+        {VERIFIED_DEVICES} verified, {NEED_TESTERS.toLocaleString("en")} need testers
+      </h2>
       <p className="quiet-line">
-        {SUPPORTED.filter((d) => d.tested).length} have been tried on a real one. The rest were added from public facts:
-        AnyGear reads their limits from the device and checks every change.
+        {VERIFIED_DEVICES} devices have been verified on real hardware. The other {NEED_TESTERS.toLocaleString("en")} were
+        added from public facts and nobody has tried them yet: AnyGear reads their limits from the device and checks every
+        change. If you have one, Test this device in the app sends a report, no account needed.
       </p>
       <div className="platforms supported-grid">
         {kinds.map((k) => (

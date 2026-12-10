@@ -73,8 +73,9 @@ export function DevicesPage() {
             <h1>Supported devices</h1>
             <p className="lede">
               {count(DEVICES.length)} mice, keyboards and wheels, {count(NICHE)} of them keyboards from small makers and
-              DIY kits that show up when you search. {TESTED} have been tried on a real one. The rest were added from
-              public facts: AnyGear reads their limits from the device itself and checks every change before it’s kept.
+              DIY kits that show up when you search. {TESTED} are verified on real hardware; the other{" "}
+              {count(DEVICES.length - TESTED)} need testers. They were added from public facts: AnyGear reads their limits
+              from the device itself and checks every change before it’s kept.
             </p>
           </div>
         </section>

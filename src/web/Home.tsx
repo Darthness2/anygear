@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { startMotion } from "./motion.ts";
 import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
+import { CLAIM } from "./supported.ts";
 
 
 const PRINCIPLES = [
@@ -54,6 +55,9 @@ export function Home() {
               Keyboards, mice and racing wheels each ship with their own app.
               AnyGear is one free, open-source app that talks to all of them, on
               Windows, macOS and Linux.
+            </p>
+            <p className="quiet-line">
+              {CLAIM}. <a href="/devices">Is yours one of them?</a>
             </p>
             <div className="actions">
               <a className="btn btn-primary" href="/download">
