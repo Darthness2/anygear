@@ -186,7 +186,12 @@ const imports = {
     try {
       await opened(found.device);
     } catch (e) {
-      return fail(`The browser couldn’t open ${found.device.productName || "the device"}. Close other programs that use it and try again. (${problem(e)})`);
+      const name = found.device.productName || "the device";
+      // Linux lets only root open devices unless a rule allows it, and says so as a failed open.
+      if (/linux/i.test(navigator.userAgent) && !/android|cros/i.test(navigator.userAgent)) {
+        return fail(`The browser couldn’t open ${name}. On Linux, AnyGear’s device rule has to be added once: see anygear.app/download#linux. (${problem(e)})`);
+      }
+      return fail(`The browser couldn’t open ${name}. Close other programs that use it and try again. (${problem(e)})`);
     }
     const n = nextHandle++;
     handles.set(n, { device: found.device, reports: inputReportIds(found.collection), queue: [], wake: null });

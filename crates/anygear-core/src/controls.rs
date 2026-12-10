@@ -337,8 +337,15 @@ fn open_razer(
             return Ok(mouse);
         }
     }
-    Err("The mouse didn't answer. If it's wireless, move it to wake it; if Razer Synapse is running, close it and try again.".into())
+    Err(RAZER_SILENT.into())
 }
+
+/// Browsers guard a mouse's own collection, which is where Razer's settings go on many models,
+/// so in a browser the likely cause is the browser, not the mouse.
+#[cfg(target_arch = "wasm32")]
+const RAZER_SILENT: &str = "The mouse didn't answer. If it's wireless, move it to wake it. Browsers keep web pages away from some mice's settings: if it still doesn't answer, use the AnyGear app from anygear.app/download.";
+#[cfg(not(target_arch = "wasm32"))]
+const RAZER_SILENT: &str = "The mouse didn't answer. If it's wireless, move it to wake it; if Razer Synapse is running, close it and try again.";
 
 fn razer_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
     let spec = def.razer.as_ref().ok_or(NOT_ALLOWED)?;

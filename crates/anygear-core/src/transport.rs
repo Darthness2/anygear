@@ -52,8 +52,19 @@ mod native {
             }
         };
         let api = api.lock().unwrap_or_else(|e| e.into_inner());
-        api.open_path(path).map_err(io::Error::other)
+        api.open_path(path).map_err(|e| {
+            let text = e.to_string();
+            if cfg!(target_os = "linux") && text.contains("Permission denied") {
+                io::Error::new(io::ErrorKind::PermissionDenied, LINUX_PERMISSION)
+            } else {
+                io::Error::other(text)
+            }
+        })
     }
+
+    /// Linux lets only root open a device unless a rule allows it. The .deb and .rpm install
+    /// AnyGear's rules; the AppImage can't, so say how.
+    pub const LINUX_PERMISSION: &str = "Linux doesn't let AnyGear open this device yet. Install AnyGear's .deb or .rpm package, which adds the permission, or follow the steps at anygear.app/download#linux, then unplug the device and plug it back in.";
 
     /// Real device access through `hidapi`, for a chosen set of a device's interfaces.
     pub struct HidTransport {

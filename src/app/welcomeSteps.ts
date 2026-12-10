@@ -20,7 +20,7 @@ export function welcomeSteps(web: boolean): WelcomeStep[] {
         }
       : {
           title: "Plug in your devices",
-          text: "AnyGear finds them by itself. A device it supports opens straight to its settings; everything else is still listed, so you can see what’s connected.",
+          text: "AnyGear finds them by itself and lists them all. Pick one to see its settings; devices it can’t change yet are listed too, so you can see what’s connected.",
         },
     {
       title: "Untested? You can help",
