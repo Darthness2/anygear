@@ -26,7 +26,7 @@ const ORDER: Platform[] = ["windows", "macos", "linux"];
 const UNSIGNED_HELP: Record<Platform, string> = {
   windows: "If Windows shows “Windows protected your PC”, choose More info, then Run anyway.",
   macos: "If macOS says it can’t check the app, open System Settings, Privacy & Security, and choose Open anyway.",
-  linux: "Make the AppImage executable (chmod +x) before running it.",
+  linux: "Make the AppImage executable (chmod +x) before running it, and add the device permission below.",
 };
 
 function visitorPlatform(): Platform | null {
@@ -50,6 +50,8 @@ export function DownloadPage() {
   const release = load.state === "ready" ? load.release : null;
   const files = release ? downloadsFor(release) : [];
   const best = platform ? files.find((f) => f.platform === platform && f.recommended) : undefined;
+  // A browser can't tell an Intel Mac from one with Apple silicon, so a Mac gets both.
+  const intelMac = platform === "macos" ? files.find((f) => f.platform === "macos" && !f.recommended) : undefined;
 
   return (
     <>
@@ -88,8 +90,13 @@ export function DownloadPage() {
             {best && (
               <div className="actions">
                 <a className="btn btn-primary btn-large" href={best.url}>
-                  Download for {PLATFORM_NAMES[best.platform]}
+                  Download for {intelMac ? "Mac with Apple silicon" : PLATFORM_NAMES[best.platform]}
                 </a>
+                {intelMac && (
+                  <a className="btn btn-secondary btn-large" href={intelMac.url}>
+                    Mac with Intel
+                  </a>
+                )}
                 <span className="mono best-meta">
                   {best.fileName}, {formatSize(best.size)}
                 </span>
@@ -137,12 +144,39 @@ export function DownloadPage() {
           </>
         )}
 
+        <LinuxAccess />
+
         <CodeSigningPolicy />
 
         <SupportedList />
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/** The rule file the .deb and .rpm install; AppImage users and the browser on Linux add it by hand. */
+export const LINUX_RULES = "https://raw.githubusercontent.com/Darthness2/anygear/main/src-tauri/linux/70-anygear.rules";
+
+/** Linux lets only root open devices unless a rule says otherwise. */
+function LinuxAccess() {
+  return (
+    <section className="wrap unsigned" id="linux" aria-labelledby="linux-title">
+      <div className="panel unsigned-panel">
+        <h2 id="linux-title">Linux: let AnyGear open your devices</h2>
+        <p>
+          Linux lets only the administrator open devices unless a rule allows it. The .deb and .rpm packages add
+          AnyGear’s rule for you. With the AppImage, or AnyGear in Chrome or Edge on Linux, add it once:
+        </p>
+        <pre className="mono linux-rules">
+          <code>{`curl -fsSL ${LINUX_RULES} | sudo tee /etc/udev/rules.d/70-anygear.rules >/dev/null\nsudo udevadm control --reload-rules && sudo udevadm trigger`}</code>
+        </pre>
+        <p>
+          It lets the person signed in to the computer open the devices AnyGear supports, nothing else.{" "}
+          <a href={LINUX_RULES}>Read the rule file</a> first if you like.
+        </p>
+      </div>
+    </section>
   );
 }
 

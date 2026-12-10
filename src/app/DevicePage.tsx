@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
 import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
@@ -56,6 +56,12 @@ export function DevicePage({
   /** The app's version, for bug reports. */
   version: string | null;
 }) {
+  // The app lists devices every 2 seconds and hands over a new object each time. Requests and
+  // timers follow the device by its USB ID, so a refresh doesn't restart them (they used to
+  // re-read the device and its profiles every 2 seconds instead of every 5).
+  const current = device;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  device = useMemo(() => current, [current.vendor_id, current.product_id]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -459,7 +465,7 @@ export function DevicePage({
           </thead>
           <tbody>
             {/* Devices can report identical interfaces (the RS7 Air does), so the index is part of the key. */}
-            {device.interfaces.map((i, index) => (
+            {current.interfaces.map((i, index) => (
               <tr key={`${index}-${i.path}`}>
                 <td className="mono">{i.interface_number}</td>
                 <td className="mono">{hex4(i.usage_page)}</td>

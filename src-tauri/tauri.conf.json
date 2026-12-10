@@ -53,6 +53,23 @@
       "nsis": {
         "installerHooks": "windows/hooks.nsh"
       }
+    },
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-anygear.rules": "linux/70-anygear.rules"
+        },
+        "postInstallScript": "linux/postinst.sh"
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/udev/rules.d/70-anygear.rules": "linux/70-anygear.rules"
+        },
+        "postInstallScript": "linux/postinst.sh"
+      }
+    },
+    "macOS": {
+      "signingIdentity": "-"
     }
   },
   "plugins": {

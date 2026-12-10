@@ -545,6 +545,17 @@
   margin-top: var(--space-2);
 }
 
+.linux-rules {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-size: var(--text-xs);
+  white-space: pre;
+}
+
 .unsigned-panel strong {
   color: var(--fg);
   font-weight: 500;
