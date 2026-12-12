@@ -1,0 +1,17 @@
+AnyGear 0.8.3 puts your force feedback LUT straight into Assetto Corsa and BeamNG.drive.
+
+New
+- On a Logitech G29's Force feedback tab, the desktop app now finds Assetto Corsa and BeamNG.drive on your PC and installs the LUT for you with "Use this LUT". It says whether each game will use it and what is still needed (for example, restart the game, or turn on "Use response correction curve" in BeamNG). Remove puts your old settings back; AnyGear keeps a backup of any file it changes.
+- Quick (about 45 seconds) and Precise (about 2 minutes) test modes.
+- "How to tell it's working" and "For the best result" tips under the test.
+
+Improved
+- The test now measures each strength in both directions and waits for the wheel to stop moving before each push, so the LUT is more accurate.
+- AnyGear warns you if the wheel hit the end of its range or if the readings were inconsistent (for example, a hand on the wheel), and suggests running it again.
+
+Fixed
+- BeamNG.drive instructions: BeamNG only reads a curve file named wheel.lut in its inputmaps folder. The browser version now saves it with that name.
+
+The automatic install has been tried on simulated game folders, not yet on every PC setup. If a game isn't found, use "Save the file yourself".
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
