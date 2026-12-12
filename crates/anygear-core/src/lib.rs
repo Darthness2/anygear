@@ -9,6 +9,7 @@ pub mod controls;
 pub mod definitions;
 pub mod device;
 pub mod discovery;
+pub mod ffb;
 pub mod files;
 pub mod hidpp;
 pub mod joystick;

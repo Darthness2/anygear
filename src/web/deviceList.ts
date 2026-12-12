@@ -60,6 +60,7 @@ const CAN: [string, string][] = [
   ["wheel_centering", "Centring"],
   ["live_input", "Input test"],
   ["rev_lights", "Rev lights"],
+  ["ffb_lut", "Force feedback LUT"],
   ["polling_rate", "Polling rate"],
   ["battery", "Battery"],
 ];

@@ -98,6 +98,10 @@ pub enum CapabilityState {
     RevLights {
         leds: u8,
     },
+    /// The wheel's force feedback response can be measured, to make a correction file (LUT)
+    /// for racing games: `device.ffb_begin`, a `device.ffb_step` per force level,
+    /// `device.ffb_end`, then `ffb.lut`.
+    FfbLut,
     /// What every key does on each layer. Codes follow QMK's numbering (see `keycodes`).
     KeyMap {
         layers: Vec<KeyLayer>,

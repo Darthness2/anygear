@@ -11,8 +11,8 @@ use crate::device::PhysicalDevice;
 use crate::hidpp::{self, Hidpp, HidppError};
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
-use crate::transport::HidTransport;
-use crate::{atk, keycodes, logitech, logitech_wheel, razer, via};
+use crate::transport::{HidTransport, Transport};
+use crate::{atk, ffb, keycodes, logitech, logitech_wheel, razer, via};
 
 pub trait Controls: Send + Sync {
     /// The device's controls, or `None` when AnyGear has no definition for it.
@@ -54,6 +54,51 @@ pub trait Controls: Send + Sync {
     fn lights(&self, _device: &PhysicalDevice, _count: u8) -> Result<(), String> {
         Err("This device has no lights AnyGear can test.".into())
     }
+    /// Gets a wheel ready to measure its force feedback: no force, the widest range.
+    fn ffb_begin(&self, _device: &PhysicalDevice) -> Result<(), String> {
+        Err(NO_FFB.into())
+    }
+    /// Measures one force level (see `ffb::measure_step`). The wheel moves by itself.
+    fn ffb_step(&self, _device: &PhysicalDevice, _level: f32) -> Result<ffb::Step, String> {
+        Err(NO_FFB.into())
+    }
+    /// Stops any force and puts the range and centring back to what AnyGear last set.
+    fn ffb_end(&self, _device: &PhysicalDevice) -> Result<(), String> {
+        Err(NO_FFB.into())
+    }
+}
+
+const NO_FFB: &str = "AnyGear can't measure this wheel's force feedback.";
+
+/// A Logitech wheel being measured: forces and the spring go out as reports, the steering is
+/// read back as the live view reads it.
+struct LogitechFfb<'a> {
+    transport: HidTransport,
+    device: &'a PhysicalDevice,
+    live: definitions::LiveInputDef,
+    /// Degrees from the centre to either end, at the range set by `ffb_begin`.
+    half_range: f32,
+}
+
+impl ffb::WheelIo for LogitechFfb<'_> {
+    fn force(&mut self, level: f32) -> Result<(), String> {
+        self.transport
+            .write(&logitech_wheel::constant_force_report(level))
+            .map_err(|e| format!("The wheel didn't accept the force: {e}"))
+    }
+    fn spring(&mut self, percent: u8) -> Result<(), String> {
+        logitech_wheel::set_centering(&self.transport, percent)
+            .map_err(|e| format!("The wheel didn't accept the change: {e}"))
+    }
+    fn position(&mut self) -> Result<f32, String> {
+        let live = crate::joystick::read(self.device, &self.live)?;
+        live.steering
+            .map(|s| s * self.half_range)
+            .ok_or_else(|| "AnyGear couldn't read where the wheel is.".to_string())
+    }
+    fn wait(&mut self, duration: std::time::Duration) {
+        crate::clock::sleep(duration);
+    }
 }
 
 const LOGITECH: u16 = 0x046d;
@@ -88,6 +133,19 @@ enum Resolved {
     Wired(Definition),
     /// A HID++ device behind a receiver, at this slot.
     Paired(Definition, u8),
+}
+
+/// A wired wheel whose definition lets its force feedback be measured, opened.
+fn ffb_wheel(device: &PhysicalDevice) -> Result<(Definition, HidTransport), String> {
+    let Some(Resolved::Wired(def)) = resolve(device)? else {
+        return Err(NO_FFB.into());
+    };
+    if def.family != "logitech-wheel" || !def.allows_ffb() {
+        return Err(NO_FFB.into());
+    }
+    let t = HidTransport::open(device, &logitech_wheel::COLLECTION)
+        .map_err(|e| format!("Could not open the wheel: {e}"))?;
+    Ok((def, t))
 }
 
 fn has_hidpp(device: &PhysicalDevice) -> bool {
@@ -416,6 +474,7 @@ impl HidControls {
         if let Some(leds) = def.rev_lights {
             capabilities.push(CapabilityState::RevLights { leds });
         }
+        capabilities.push(CapabilityState::FfbLut);
         ControlsState::Ready {
             capabilities: capabilities
                 .into_iter()
@@ -504,6 +563,50 @@ impl Controls for HidControls {
         value: CapabilityValue,
     ) -> Result<DeviceControls, String> {
         self.set_many(device, vec![value])
+    }
+
+    fn ffb_begin(&self, device: &PhysicalDevice) -> Result<(), String> {
+        let (def, t) = ffb_wheel(device)?;
+        t.write(&logitech_wheel::stop_force_report())
+            .map_err(|e| format!("The wheel didn't accept the change: {e}"))?;
+        let range = def.wheel_range.as_ref().map_or(900, |r| r.max);
+        logitech_wheel::set_range(&t, range)
+            .map_err(|e| format!("The wheel didn't accept the change: {e}"))
+    }
+
+    fn ffb_step(&self, device: &PhysicalDevice, level: f32) -> Result<ffb::Step, String> {
+        if !level.is_finite() || level == 0.0 || level.abs() > 1.0 {
+            return Err(NOT_ALLOWED.into());
+        }
+        let (def, transport) = ffb_wheel(device)?;
+        let mut io = LogitechFfb {
+            transport,
+            device,
+            live: def.live_input.clone().ok_or(NO_FFB)?,
+            half_range: f32::from(def.wheel_range.as_ref().map_or(900, |r| r.max)) / 2.0,
+        };
+        ffb::measure_step(&mut io, level)
+    }
+
+    fn ffb_end(&self, device: &PhysicalDevice) -> Result<(), String> {
+        let (def, t) = ffb_wheel(device)?;
+        let stopped = t.write(&logitech_wheel::stop_force_report());
+        let remembered = self
+            .store
+            .get(&store::device_key(device.vendor_id, device.product_id));
+        let range = remembered
+            .get("wheel_range")
+            .copied()
+            .or(def.wheel_range.as_ref().map(|r| r.max))
+            .unwrap_or(900);
+        // Without a remembered spring, off, as the wheel's drivers leave it.
+        let centering = remembered
+            .get("wheel_centering")
+            .map_or(0, |v| (*v).min(100) as u8);
+        stopped.map_err(|e| format!("The wheel didn't stop: {e}"))?;
+        logitech_wheel::set_range(&t, range)
+            .and_then(|_| logitech_wheel::set_centering(&t, centering))
+            .map_err(|e| format!("The wheel didn't take its settings back: {e}"))
     }
 
     fn check(&self, device: &PhysicalDevice, values: &[CapabilityValue]) -> Result<(), String> {
