@@ -97,6 +97,7 @@ version = "0.8.2"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
+ "dirs 6.0.0",
  "serde",
  "serde_json",
  "tauri",

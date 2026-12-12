@@ -529,7 +529,11 @@ mod tests {
                 _d: &PhysicalDevice,
                 level: f32,
             ) -> Result<crate::ffb::Step, String> {
-                Ok(crate::ffb::Step { level, moved: 7.0 })
+                Ok(crate::ffb::Step {
+                    level,
+                    moved: 7.0,
+                    clipped: false,
+                })
             }
             fn ffb_end(&self, _d: &PhysicalDevice) -> Result<(), String> {
                 Ok(())

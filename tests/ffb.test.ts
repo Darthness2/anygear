@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { curvePath, levels, lutFileName, STEPS } from "../src/app/ffbRun.ts";
+import { curvePath, levels, lutFileName, MODES } from "../src/app/ffbRun.ts";
 
-test("a run rises to full force and alternates direction, as the service does", () => {
-  assert.deepEqual(levels(4), [0.25, -0.5, 0.75, -1]);
-  const run = levels();
-  assert.equal(run.length, STEPS);
+test("a run rises to full force, each strength both ways, as the service does", () => {
+  assert.deepEqual(levels(2), [0.5, -0.5, 1, -1]);
+  const run = levels(MODES.quick.strengths);
+  assert.equal(run.length, MODES.quick.strengths * 2);
   assert.equal(Math.abs(run[run.length - 1]), 1);
-  assert.equal(levels(5000).length, 200, "capped as the service caps it");
+  assert.equal(levels(5000).length, 400, "capped as the service caps it");
 });
 
 test("the file is named after the wheel", () => {

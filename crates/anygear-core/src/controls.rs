@@ -96,6 +96,9 @@ impl ffb::WheelIo for LogitechFfb<'_> {
             .map(|s| s * self.half_range)
             .ok_or_else(|| "AnyGear couldn't read where the wheel is.".to_string())
     }
+    fn limit(&self) -> f32 {
+        self.half_range
+    }
     fn wait(&mut self, duration: std::time::Duration) {
         crate::clock::sleep(duration);
     }

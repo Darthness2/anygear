@@ -1,5 +1,6 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
+mod games;
 mod tray;
 
 use anygear_core::audio::{AudioDevice, AudioFormat, AudioLevel, AudioValue};
@@ -230,6 +231,71 @@ async fn ffb_call(
         _ => return Err("Unknown force feedback action.".into()),
     };
     client().await?.call(method, params).await.map_err(message)
+}
+
+/// The racing games AnyGear can put a LUT in, and whether each will use one.
+#[tauri::command]
+async fn games_list() -> Result<Vec<games::GameStatus>, String> {
+    tauri::async_runtime::spawn_blocking(|| games::all(&games::Places::here()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Puts a LUT in a game's settings (`install`) or puts back what was there (`remove`).
+#[tauri::command]
+async fn games_call(
+    method: String,
+    game: String,
+    text: Option<String>,
+    file: String,
+) -> Result<games::GameStatus, String> {
+    if let Some(text) = &text {
+        if !is_lut(text) {
+            return Err("That isn't a LUT.".into());
+        }
+    }
+    let file = lut_file_name(&file);
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = games::Places::here();
+        match (method.as_str(), game.as_str()) {
+            ("install", "assetto_corsa") => {
+                games::install_assetto_corsa(&p, text.as_deref().unwrap_or(""), &file)
+            }
+            ("install", "beamng") => games::install_beamng(&p, text.as_deref().unwrap_or("")),
+            ("remove", "assetto_corsa") => games::remove_assetto_corsa(&p, &file),
+            ("remove", "beamng") => games::remove_beamng(&p),
+            _ => Err("Unknown game action.".into()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Lines of `number|number`, at most 16 KB, starting at 0|0: what AnyGear makes.
+fn is_lut(text: &str) -> bool {
+    text.len() <= 16 * 1024
+        && text.starts_with("0.000|0.000")
+        && text.lines().all(|l| {
+            l.split_once('|')
+                .is_some_and(|(a, b)| a.parse::<f32>().is_ok() && b.parse::<f32>().is_ok())
+        })
+}
+
+/// A safe `.lut` file name: letters, digits, dashes and underscores only.
+fn lut_file_name(name: &str) -> String {
+    let stem: String = name
+        .trim_end_matches(".lut")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let stem = stem.trim_matches('-');
+    format!("{}.lut", if stem.is_empty() { "wheel" } else { stem })
 }
 
 /// Saves a force feedback LUT to a file the person picks; false when they cancel. Only lines of
@@ -547,6 +613,8 @@ pub fn run() {
             report_save,
             ffb_call,
             lut_save,
+            games_list,
+            games_call,
             open_link,
             tray::set_close_to_tray,
             tray::update_tray_outputs
