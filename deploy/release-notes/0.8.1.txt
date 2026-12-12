@@ -3,6 +3,7 @@ AnyGear 0.8.1 makes the first try smoother and lets you help test your device.
 New
 - Test this device: click a device's Untested or Experimental badge and AnyGear runs safe checks one at a time, asks what you saw, and puts every change back. The report is shown exactly as it would be sent, and nothing leaves your computer until you choose Send report, Send on GitHub, Copy or Save.
 - Send a device report without a GitHub account.
+- Logitech G29: a Force feedback tab makes a force feedback LUT file for Assetto Corsa and BeamNG.drive. Press Start, the wheel turns by itself for about 45 seconds, then save one .lut file both games load. New and so far only tried on a simulated wheel: keep your hands clear while it runs, and tell us how it went.
 - A short welcome screen the first time you open AnyGear.
 - anygear.app/devices shows the best-known devices first, with what has been seen working.
 
