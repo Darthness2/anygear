@@ -484,9 +484,22 @@ async fn tokio_sleep(d: std::time::Duration) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(d)).await;
 }
 
+/// Start at sign-in launches the app with `--minimized`: it stays in the tray.
+fn opened_at_sign_in(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--minimized")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must come first. Opening AnyGear while it already runs (Start menu, desktop icon,
+        // Finder) would otherwise start a second app with its own tray icon and window; instead
+        // the new copy hands over to the running one, which shows its window, and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !opened_at_sign_in(&args) {
+                tray::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -509,7 +522,7 @@ pub fn run() {
             tray::install(app.handle())?;
             // Started at sign-in: stay in the tray. Otherwise show the window (it starts hidden
             // so it never flashes before the app has drawn).
-            if !std::env::args().any(|a| a == "--minimized") {
+            if !opened_at_sign_in(&std::env::args().collect::<Vec<_>>()) {
                 tray::show_main(app.handle());
             }
             Ok(())
@@ -544,7 +557,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::openable;
+    use super::{openable, opened_at_sign_in};
+
+    #[test]
+    fn sign_in_launch_stays_in_the_tray() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(opened_at_sign_in(&args(&["anygear", "--minimized"])));
+        assert!(!opened_at_sign_in(&args(&["anygear"])));
+    }
 
     #[test]
     fn opens_only_anygears_own_pages() {

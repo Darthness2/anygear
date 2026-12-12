@@ -1,0 +1,6 @@
+AnyGear 0.8.2 fixes opening AnyGear while it is already running.
+
+Fixed
+- Opening AnyGear again (from the Start menu, a desktop icon, Finder or your app menu) now brings up the AnyGear that is already running instead of starting a second copy with its own window and tray icon.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
