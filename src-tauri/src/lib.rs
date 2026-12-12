@@ -205,6 +205,78 @@ async fn report_call(
     client().await?.call(method, params).await.map_err(message)
 }
 
+/// Measuring a wheel's force feedback (`begin`, `step` with a `level`, `end`) and making the
+/// LUT from the run (`lut` with the `steps`).
+#[tauri::command]
+async fn ffb_call(
+    method: String,
+    vendor_id: u16,
+    product_id: u16,
+    level: Option<f32>,
+    steps: Option<Value>,
+) -> Result<Value, String> {
+    let mut params = json!({ "vendor_id": vendor_id, "product_id": product_id });
+    let method = match method.as_str() {
+        "begin" => "device.ffb_begin",
+        "step" => {
+            params["level"] = level.ok_or("Expected a level.")?.into();
+            "device.ffb_step"
+        }
+        "end" => "device.ffb_end",
+        "lut" => {
+            params = json!({ "steps": steps.ok_or("Expected the steps.")? });
+            "ffb.lut"
+        }
+        _ => return Err("Unknown force feedback action.".into()),
+    };
+    client().await?.call(method, params).await.map_err(message)
+}
+
+/// Saves a force feedback LUT to a file the person picks; false when they cancel. Only lines of
+/// `number|number` are written.
+#[tauri::command]
+async fn lut_save(app: tauri::AppHandle, text: String, name: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let is_lut = text.len() <= 16 * 1024
+        && text.lines().all(|l| {
+            l.split_once('|')
+                .is_some_and(|(a, b)| a.parse::<f32>().is_ok() && b.parse::<f32>().is_ok())
+        });
+    if !is_lut {
+        return Err("That isn't a LUT.".into());
+    }
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_()".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let default = format!("{}.lut", safe.trim());
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Save force feedback LUT")
+            .set_file_name(&default)
+            .add_filter("Force feedback LUT", &["lut"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = path
+            .into_path()
+            .map_err(|e| format!("That location can't be used: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the LUT: {e}"))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Saves a device report to a file the person picks; false when they cancel. Only a JSON
 /// object of a report's size is written.
 #[tauri::command]
@@ -460,6 +532,8 @@ pub fn run() {
             profile_import,
             report_call,
             report_save,
+            ffb_call,
+            lut_save,
             open_link,
             tray::set_close_to_tray,
             tray::update_tray_outputs

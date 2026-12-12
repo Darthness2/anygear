@@ -1,4 +1,5 @@
-//! The Logitech wheel family (G29 and relatives): rotation range, centring spring and rev lights.
+//! The Logitech wheel family (G29 and relatives): rotation range, centring spring, rev lights and
+//! the constant test force that measuring a force feedback curve needs.
 //!
 //! These wheels take 7-byte output reports on their joystick interface and never report the
 //! settings back, so the service remembers what it last set. Command layouts follow the Linux
@@ -51,6 +52,21 @@ pub fn centering_reports(percent: u8) -> Vec<[u8; 8]> {
 pub fn lights_report(count: u8) -> [u8; 8] {
     let mask = ((1u16 << count.min(8)) - 1) as u8;
     report([0xf8, 0x12, mask, 0, 0, 0, 0])
+}
+
+/// Pushes the wheel with a constant force in slot 1: `level` from -1 to 1, the sign picking the
+/// direction. 0x80 is no force, as in hid-lg4ff's `FF_CONSTANT`; a level of 0 stops the force.
+pub fn constant_force_report(level: f32) -> [u8; 8] {
+    let x = (128.0 + level.clamp(-1.0, 1.0) * 127.0).round() as u8;
+    if x == 0x80 {
+        return stop_force_report();
+    }
+    report([0x11, 0x08, x, 0x80, 0, 0, 0])
+}
+
+/// Stops the force in slot 1.
+pub fn stop_force_report() -> [u8; 8] {
+    report([0x13, 0, 0, 0, 0, 0, 0])
 }
 
 pub fn set_lights<T: Transport>(t: &T, count: u8) -> io::Result<()> {
@@ -106,6 +122,29 @@ mod tests {
         assert_eq!(lights_report(5), [0, 0xf8, 0x12, 0x1f, 0, 0, 0, 0]);
         assert_eq!(lights_report(8), [0, 0xf8, 0x12, 0xff, 0, 0, 0, 0]);
         assert_eq!(lights_report(200), lights_report(8), "capped");
+    }
+
+    #[test]
+    fn constant_force_follows_hid_lg4ff() {
+        assert_eq!(
+            constant_force_report(1.0),
+            [0, 0x11, 0x08, 0xff, 0x80, 0, 0, 0]
+        );
+        assert_eq!(
+            constant_force_report(-1.0),
+            [0, 0x11, 0x08, 0x01, 0x80, 0, 0, 0]
+        );
+        assert_eq!(
+            constant_force_report(0.5),
+            [0, 0x11, 0x08, 0xc0, 0x80, 0, 0, 0]
+        );
+        assert_eq!(
+            constant_force_report(9.0),
+            constant_force_report(1.0),
+            "capped"
+        );
+        assert_eq!(constant_force_report(0.0), stop_force_report());
+        assert_eq!(stop_force_report(), [0, 0x13, 0, 0, 0, 0, 0, 0]);
     }
 
     #[test]
