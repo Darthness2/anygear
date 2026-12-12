@@ -256,6 +256,20 @@ impl<C: Controls> Controls for Remembering<C> {
         self.inner.lights(device, count)
     }
 
+    // Measuring force feedback goes straight to the wheel. Without these the trait's defaults
+    // answered "can't measure" for every wheel (0.8.1).
+    fn ffb_begin(&self, device: &PhysicalDevice) -> Result<(), String> {
+        self.inner.ffb_begin(device)
+    }
+
+    fn ffb_step(&self, device: &PhysicalDevice, level: f32) -> Result<crate::ffb::Step, String> {
+        self.inner.ffb_step(device, level)
+    }
+
+    fn ffb_end(&self, device: &PhysicalDevice) -> Result<(), String> {
+        self.inner.ffb_end(device)
+    }
+
     fn controls(&self, device: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
         let k = key(device);
         let Some(mut current) = self.inner.controls(device)? else {
@@ -488,6 +502,44 @@ mod tests {
                 _ => None,
             })
             .unwrap()
+    }
+
+    #[test]
+    fn device_only_calls_reach_the_device() {
+        struct Wheel;
+        impl Controls for Wheel {
+            fn controls(&self, _d: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
+                Ok(None)
+            }
+            fn set(
+                &self,
+                _d: &PhysicalDevice,
+                _v: CapabilityValue,
+            ) -> Result<DeviceControls, String> {
+                Err("no".into())
+            }
+            fn lights(&self, _d: &PhysicalDevice, _count: u8) -> Result<(), String> {
+                Ok(())
+            }
+            fn ffb_begin(&self, _d: &PhysicalDevice) -> Result<(), String> {
+                Ok(())
+            }
+            fn ffb_step(
+                &self,
+                _d: &PhysicalDevice,
+                level: f32,
+            ) -> Result<crate::ffb::Step, String> {
+                Ok(crate::ffb::Step { level, moved: 7.0 })
+            }
+            fn ffb_end(&self, _d: &PhysicalDevice) -> Result<(), String> {
+                Ok(())
+            }
+        }
+        let layer = Remembering::new(Wheel);
+        assert_eq!(layer.lights(&device(), 3), Ok(()));
+        assert_eq!(layer.ffb_begin(&device()), Ok(()));
+        assert_eq!(layer.ffb_step(&device(), 0.5).unwrap().moved, 7.0);
+        assert_eq!(layer.ffb_end(&device()), Ok(()));
     }
 
     #[test]
