@@ -314,6 +314,66 @@ button:not(:disabled):active {
   gap: var(--space-2);
 }
 
+/* The welcome screen: shown once, on first open, where the home screen will be. */
+.welcome {
+  max-width: 36rem;
+  margin: var(--space-6) 0;
+  padding: var(--space-6);
+}
+
+.welcome h2 {
+  margin-top: var(--space-2);
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.welcome h2:focus {
+  outline: none;
+}
+
+.welcome h2:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.welcome-step {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.welcome-text {
+  margin: var(--space-3) 0 var(--space-5);
+  color: var(--fg-muted);
+  line-height: 1.6;
+}
+
+.welcome-dots {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-dots li {
+  width: var(--space-5);
+  height: 2px;
+  border-radius: var(--radius-full);
+  background: var(--line-strong);
+  transition: background var(--dur-med) var(--ease);
+}
+
+.welcome-dots li[data-on] {
+  background: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-dots li {
+    transition: none;
+  }
+}
+
 /* A badge that opens something (Untested: tell us how it went). */
 .badge-button {
   background: none;
@@ -3419,4 +3479,85 @@ a.titlebar-brand {
   right: var(--space-5);
   bottom: 4px;
   height: 4px;
+}
+
+/* Test this device: the guided report, in the page where the settings were. */
+.device-test {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.device-test h3:focus-visible {
+  outline: none;
+}
+
+.test-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg);
+  font-size: var(--text-sm);
+}
+
+.test-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.test-list .status-dot {
+  flex: none;
+  align-self: center;
+}
+
+.test-kind {
+  flex: none;
+  min-width: 4.5em;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+}
+
+.test-question {
+  max-width: 50ch;
+  color: var(--fg);
+  font-size: var(--text-lg);
+  line-height: 1.35;
+}
+
+.test-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 36rem;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.test-notes textarea {
+  height: auto;
+  padding: var(--space-2);
+  resize: vertical;
+}
+
+.test-report {
+  max-height: 22rem;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre;
+}
+
+.test-said:empty {
+  display: none;
 }

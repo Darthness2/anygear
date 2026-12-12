@@ -1,3 +1,4 @@
+import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -518,6 +519,64 @@ let audio: AudioDevice[] = [
   { id: "in-iem", name: "IEMs (3- KM-HIFI-384KHZ)", direction: "input", form_factor: "microphone", is_default: true, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 24, channels: 1 }, active: false, container: "km-hifi" },
   { id: "in-cam", name: "Microphone (EMEET SmartCam C960)", direction: "input", form_factor: "microphone", is_default: false, volume: 100, muted: false, balance: null, format: { sample_rate: 48000, bits: 16, channels: 1 }, active: false, container: "in-cam" },
 ];
+
+/** A guided report's plan from the mock device's own settings: reads, plus one or two changes. */
+export function mockReportPlan(d: Device): Plan {
+  const controls = mockControls(d, null);
+  const checks: Check[] = [];
+  const caps = controls?.state.status === "ready" ? controls.state.capabilities : [];
+  for (const c of caps) {
+    if (c.kind === "battery") checks.push({ capability: "battery", kind: "read", question: `Battery at ${c.percent}%`, plausible: true });
+    if (c.kind === "dpi") {
+      checks.push({ capability: "dpi", kind: "read", question: `DPI ${c.value}`, plausible: true });
+      const to = Math.max(100, Math.round(c.value / 100) * 50);
+      if (c.changeable && to !== c.value) {
+        checks.push({
+          capability: "dpi",
+          kind: "write",
+          question: `DPI is now ${to} (it was ${c.value}). Move the mouse: is the pointer slower?`,
+          change: { kind: "dpi", value: to },
+          restore: { kind: "dpi", value: c.value },
+          requested: to,
+          original: c.value,
+        });
+      }
+    }
+    if (c.kind === "polling_rate") {
+      checks.push({ capability: "polling_rate", kind: "read", question: `Polling rate ${c.hz} Hz`, plausible: true });
+      const to = c.choices.find((hz) => hz !== c.hz && hz >= 500) ?? c.choices.find((hz) => hz !== c.hz);
+      if (c.changeable && to && controls?.kind === "mouse") {
+        checks.push({
+          capability: "polling_rate",
+          kind: "write",
+          question: `The polling rate is now ${to} Hz (it was ${c.hz}). Does the mouse still move and click normally?`,
+          change: { kind: "polling_rate", value: to },
+          restore: { kind: "polling_rate", value: c.hz },
+          requested: to,
+          original: c.hz,
+        });
+      }
+    }
+  }
+  return { name: controls?.name ?? d.product ?? "Device", definition: controls?.definition ?? "", checks };
+}
+
+/** The report the service would build, near enough for the preview. */
+export function mockReport(d: Device, checks: CheckResult[], notes: string): Report {
+  const hex = (n: number) => n.toString(16).padStart(4, "0");
+  const good = checks.filter((c) => (c.kind === "read" ? c.plausible : c.readback_matched && c.observed !== "no")).length;
+  return {
+    schema_version: 1,
+    report_id: "r-20261203-0badc0de",
+    created: "2026-12-03",
+    source: "user",
+    anygear: { version: "0.8.0", platform: "desktop", os: "Windows" },
+    device: { definition_id: mockControls(d, null)?.definition ?? "", vendor_id: hex(d.vendor_id), product_id: hex(d.product_id), connection: "usb" },
+    result: good === checks.length ? "all_worked" : good > 0 ? "some_worked" : "nothing_worked",
+    checks,
+    ...(notes ? { notes } : {}),
+  };
+}
 
 export function mockAudioList(): AudioDevice[] {
   return audio.map((d) => ({ ...d }));

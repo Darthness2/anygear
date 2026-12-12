@@ -37,7 +37,10 @@ export function PrivacyPage() {
           <span className="mono">~/Library/Application Support/AnyGear</span> on macOS and{" "}
           <span className="mono">~/.config/anygear</span> on Linux.
         </li>
-        <li>It has no analytics, no telemetry and no automatic crash reports.</li>
+        <li>
+          It has no analytics, no telemetry and no automatic crash reports. The only thing it sends to anygear.app is a
+          device report, and only when you press Send report (see below).
+        </li>
         <li>
           When it opens and every few hours, it asks GitHub whether there’s a newer version, and downloads it from
           GitHub if you choose to install it. GitHub sees your IP address, as it does for any download, under{" "}
@@ -61,7 +64,8 @@ export function PrivacyPage() {
         </li>
         <li>
           Settings and profiles are saved in your browser’s storage for this site. Nothing about your devices is sent
-          to AnyGear’s server or anyone else, and the page loads no analytics.
+          to AnyGear’s server or anyone else unless you send a device report yourself (see below), and the page loads
+          no analytics.
         </li>
       </ul>
 
@@ -94,6 +98,16 @@ export function PrivacyPage() {
         a device’s page, that device’s name and USB ID. You can see and change all of it before sending, and nothing is
         sent until you do. Please don’t include serial numbers or personal details.
       </p>
+      <p>
+        Testing a device from its Untested or Experimental badge runs a few checks on your computer and shows you the
+        report they make: the device’s model and USB IDs, AnyGear’s version, your operating system (and browser, on the
+        website), how each check went and any note you add. It never holds a serial number. The report stays on your
+        computer until you choose what to do with it. <strong>Send report</strong> sends exactly that report, with no
+        account, to AnyGear’s server at anygear.app (a Vercel function), which keeps it as a private file that only the
+        maintainer can read. Your IP address is used for a few minutes, in memory, to stop one address sending a flood
+        of reports, and is never stored with the report or anywhere else. <strong>Send on GitHub</strong> opens the
+        same kind of public form as above with the report filled in. You can also copy or save it yourself.
+      </p>
 
       <h2>What AnyGear never does</h2>
       <ul>
@@ -107,7 +121,7 @@ export function PrivacyPage() {
       <p>
         AnyGear is an independent open-source project, run by its maintainer (<a href="https://github.com/Darthness2">
         Darthness2</a> on GitHub). The only personal information the project itself handles is the visit counts above
-        and anything you choose to post on GitHub. Vercel and GitHub process what they receive under their own privacy
+        anything you choose to post on GitHub, and the device reports you choose to send. Vercel and GitHub process what they receive under their own privacy
         policies, linked above, and may do so outside your country, including in the United States.
       </p>
 
@@ -119,6 +133,10 @@ export function PrivacyPage() {
           traced back to you.
         </li>
         <li>Bug and device reports on GitHub: until you or the maintainer edit or delete them.</li>
+        <li>
+          Device reports sent with Send report: until the maintainer has added them to the public evidence library or
+          decided not to, and then deleted. What is added there is the report itself, which holds nothing about you.
+        </li>
       </ul>
 
       <h2>Your rights</h2>

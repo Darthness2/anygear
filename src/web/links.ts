@@ -45,13 +45,42 @@ export function deviceRequestUrl(device?: { name?: string; id?: string }): strin
   return `${NEW_ISSUE}?${p}`;
 }
 
-/** A report on how an untested device went, so it can become tested. */
-export function deviceReportUrl(ctx: ReportContext = {}): string {
+/** The device report form's own words for a guided report's result. */
+const RESULTS: Record<string, string> = {
+  all_worked: "Everything I tried worked",
+  some_worked: "Some things worked",
+  nothing_worked: "Nothing worked",
+};
+
+/** Longest address a browser and GitHub take without trouble; a longer report is pasted instead. */
+export const MAX_LINK = 7000;
+
+/**
+ * A report on how an untested device went, so it can become tested. A guided report
+ * (`tested`) fills in the result, a summary and the report itself; `fits` says whether the
+ * report is in the link or has to be pasted into the form. `max` is the longest link the opener
+ * takes: the desktop app hands the link to the system, where Windows may cut it near 2,000.
+ */
+export function deviceReportLink(
+  ctx: ReportContext = {},
+  tested?: { result: string; summary: string; json: string },
+  max = MAX_LINK,
+): { url: string; fits: boolean } {
   const p = new URLSearchParams({ template: "device_report.yml" });
   if (ctx.device) p.set("device", `${ctx.device.name} (${ctx.device.id})`);
   if (ctx.version) p.set("version", ctx.version);
   if (ctx.where) p.set("where", ctx.where);
-  return `${NEW_ISSUE}?${p}`;
+  if (!tested) return { url: `${NEW_ISSUE}?${p}`, fits: true };
+  if (RESULTS[tested.result]) p.set("result", RESULTS[tested.result]);
+  p.set("what", tested.summary);
+  const without = `${NEW_ISSUE}?${p}`;
+  p.set("report", tested.json);
+  const withReport = `${NEW_ISSUE}?${p}`;
+  return withReport.length <= max ? { url: withReport, fits: true } : { url: without, fits: false };
+}
+
+export function deviceReportUrl(ctx: ReportContext = {}): string {
+  return deviceReportLink(ctx).url;
 }
 
 /** "Windows", "macOS" or "Linux" from a browser's description of itself. */

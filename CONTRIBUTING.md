@@ -4,10 +4,13 @@ Thanks for helping. There are three ways in, from easiest to most involved.
 
 ## Tell us how a device went
 
-Most supported devices are marked Untested: they were added from public facts and nobody has
-tried them with AnyGear yet. If you own one, try it and
-[tell us how it went](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
-In the app, clicking a device's Untested badge opens that form with the device filled in.
+3 devices are verified on real hardware; about 2,300 need testers. Those were added from public
+facts and nobody has tried them with AnyGear yet. If you own one, try it: in the app, clicking a
+device's Untested or Experimental badge runs a few safe checks, puts every setting back and shows
+you the report. **Send report** sends it to the maintainer privately, with no GitHub account or
+any other account; **Send on GitHub** opens
+[the device report form](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml)
+with it filled in instead.
 
 To make it count towards the device's status, run `anygear report <vvvv:pppp> --out report.json`
 with the desktop app installed. It tries a few settings one at a time, puts each back, asks what

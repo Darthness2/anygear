@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
 import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
@@ -12,8 +12,9 @@ import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
+import { DeviceTest } from "./DeviceTest.tsx";
 import { evidenceDetail } from "./evidence.ts";
-import { reportBug, reportDevice, reportDeviceResult } from "./report.ts";
+import { reportBug, reportDevice } from "./report.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
@@ -55,12 +56,21 @@ export function DevicePage({
   /** The app's version, for bug reports. */
   version: string | null;
 }) {
+  // The app lists devices every 2 seconds and hands over a new object each time. Requests and
+  // timers follow the device by its USB ID, so a refresh doesn't restart them (they used to
+  // re-read the device and its profiles every 2 seconds instead of every 5).
+  const current = device;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  device = useMemo(() => current, [current.vendor_id, current.product_id]);
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastId = useRef(0);
   const [profileList, setProfileList] = useState<ProfileList | null>(null);
   const [original, setOriginal] = useState<Original | null>(null);
+  /** "Test this device" takes the place of the settings while it runs. */
+  const [testing, setTesting] = useState(false);
+  useEffect(() => setTesting(false), [device.vendor_id, device.product_id]);
 
   // Profiles, and how the keymap was before AnyGear changed it (for "changed" marks and Reset).
   const loadProfiles = useCallback(async () => {
@@ -253,24 +263,24 @@ export function DevicePage({
         <div className="head-side">
           <ShowButtons show={showButtons} />
           {battery && <BatteryPill cap={battery} />}
-          {controls?.untested ? (
+          {controls && (controls.untested || controls.experimental) && controls.state.status === "ready" && (
             <button
               type="button"
               className="badge badge-button"
-              title="Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept. Click to tell us how it went, so it can become tested."
-              onClick={() => reportDeviceResult({ version, device: reportDevice(device, controls) })}
+              aria-pressed={testing}
+              title={
+                controls.untested
+                  ? "Nobody has tried AnyGear with this model yet. Its settings are read from the device itself and every change is checked before it’s kept. Click to test yours and tell us how it went, so it can become tested."
+                  : `${evidenceDetail(controls.evidence)} Click to test yours.`
+              }
+              onClick={() => setTesting(true)}
             >
               <span className="status-dot" data-state="warn" />
-              Untested
+              {controls.untested ? "Untested" : "Experimental"}
             </button>
-          ) : controls?.experimental && (
-            <span className="badge" title={evidenceDetail(controls.evidence)}>
-              <span className="status-dot" data-state="warn" />
-              Experimental
-            </span>
           )}
           {/* Last, so its menu opens leftward inside the page. */}
-          {profileList && controls && controls.state.status === "ready" && (
+          {profileList && controls && controls.state.status === "ready" && !testing && (
             <ProfileMenu list={profileList} busy={busy} onAction={onProfile} />
           )}
         </div>
@@ -323,7 +333,23 @@ export function DevicePage({
         </div>
       )}
 
-      {sections.length > 1 && (
+      {testing && controls && (
+        <div className="cards">
+          <DeviceTest
+            device={device}
+            controls={controls}
+            version={version}
+            onControls={(c) => {
+              setLoad({ state: "ready", controls: c });
+              onControls(c);
+              void loadProfiles();
+            }}
+            onClose={() => setTesting(false)}
+          />
+        </div>
+      )}
+
+      {!testing && sections.length > 1 && (
         <nav className="segmented section-tabs" role="tablist" aria-label={`${controls?.name ?? deviceName(device)} settings`}>
           {sections.map((sec) => (
             <button
@@ -340,7 +366,7 @@ export function DevicePage({
         </nav>
       )}
 
-      {caps.length > 0 && (
+      {!testing && caps.length > 0 && (
         <div
           id="device-section"
           key={section}
@@ -439,7 +465,7 @@ export function DevicePage({
           </thead>
           <tbody>
             {/* Devices can report identical interfaces (the RS7 Air does), so the index is part of the key. */}
-            {device.interfaces.map((i, index) => (
+            {current.interfaces.map((i, index) => (
               <tr key={`${index}-${i.path}`}>
                 <td className="mono">{i.interface_number}</td>
                 <td className="mono">{hex4(i.usage_page)}</td>

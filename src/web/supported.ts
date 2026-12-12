@@ -78,6 +78,21 @@ export const VIA_KEYBOARDS = 2144;
  */
 export const RAZER_MICE = 117;
 
+/** Every device AnyGear has a definition for: its own files, Razer's mice and VIA keyboards. */
+export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + VIA_KEYBOARDS;
+
+/** Devices verified on real hardware. VIA and Razer devices have none yet (all are untested). */
+export const VERIFIED_DEVICES = SUPPORTED.filter((d) => d.tested).length;
+
+/** The rest, which were added from public facts and need someone to test them. */
+export const NEED_TESTERS = TOTAL_DEVICES - VERIFIED_DEVICES;
+
+/** "about 2,300": a count rounded to the hundred, for sentences where the exact number would date. */
+export const about = (n: number) => `about ${(Math.round(n / 100) * 100).toLocaleString("en")}`;
+
+/** The honest one-line claim: "3 verified on real hardware, about 2,300 need testers". */
+export const CLAIM = `${VERIFIED_DEVICES} verified on real hardware, ${about(NEED_TESTERS)} need testers`;
+
 export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {
   mouse: "Mice",
   keyboard: "Keyboards",

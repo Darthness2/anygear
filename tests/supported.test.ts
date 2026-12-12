@@ -29,3 +29,12 @@ test("the website's Razer mouse count matches the bundled list", () => {
     .filter((l) => l && !l.startsWith("#"));
   assert.equal(RAZER_MICE, lines.length);
 });
+
+test("the honest device claim adds up: verified plus need-testers is every device", async () => {
+  const { CLAIM, NEED_TESTERS, TOTAL_DEVICES, VERIFIED_DEVICES, about } = await import("../src/web/supported.ts");
+  assert.equal(VERIFIED_DEVICES + NEED_TESTERS, TOTAL_DEVICES);
+  assert.equal(VERIFIED_DEVICES, SUPPORTED.filter((d) => d.tested).length);
+  assert.equal(about(2311), "about 2,300");
+  assert.equal(about(2351), "about 2,400");
+  assert.match(CLAIM, /^\d+ verified on real hardware, about [\d,]+ need testers$/);
+});

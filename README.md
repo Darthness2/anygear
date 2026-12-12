@@ -16,14 +16,16 @@ the brand. AnyGear runs on Windows, macOS and Linux, and in Chrome or Edge with 
 | Logitech mice (HID++ 2.0), by cable or receiver | DPI and DPI steps, polling rate, button actions, onboard memory, battery |
 | Razer mice | DPI, polling rate, battery |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
-| Over 2,000 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
+| 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 
-Three devices have been tried on real hardware (the G Pro X Superlight, the G29 and the RS7 Air).
-The rest were added from public facts and are marked Untested: AnyGear reads their limits from
-the device itself and checks every change, but nobody has tried them yet. If you have one,
-[tell us how it went](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
+**3 devices are verified on real hardware; about 2,300 need testers.** The verified ones are the
+G Pro X Superlight, the G29 and the RS7 Air. The rest were added from public facts and are marked
+Untested: AnyGear reads their limits from the device itself and checks every change, but nobody
+has tried them yet. If you have one, click its Untested badge in the app and run Test this device:
+Send report sends the result to the maintainer with no account needed, or you can
+[post it on GitHub](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
 
 Profiles save a whole setup per device, and can be exported and imported. Before its first change
 to a device, AnyGear saves how it was as the "Original" profile.
