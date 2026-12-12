@@ -42,7 +42,7 @@ body:
     attributes:
       label: AnyGear version
       description: Shown in Settings, under About.
-      placeholder: "0.8.1"
+      placeholder: "0.8.2"
   - type: textarea
     id: more
     attributes:
