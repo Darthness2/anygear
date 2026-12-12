@@ -2,8 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
-import type { FfbLut, FfbStep } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import type { FfbLut, FfbStep, GameStatus } from "./ffbRun.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -93,6 +93,18 @@ export async function makeLut(d: Device, steps: FfbStep[]): Promise<FfbLut> {
   if (useMock) return mockLut(steps);
   if (onWeb) return web<FfbLut>("ffb.lut", { steps });
   return invoke<FfbLut>("ffb_call", { method: "lut", vendorId: d.vendor_id, productId: d.product_id, steps });
+}
+
+/** The racing games found on this computer and whether each uses a LUT. Desktop app only. */
+export async function gamesList(): Promise<GameStatus[]> {
+  if (useMock) return mockGames("list");
+  return invoke<GameStatus[]>("games_list");
+}
+
+/** Puts the LUT in a game's settings, or puts back what was there. Desktop app only. */
+export async function gamesCall(method: "install" | "remove", game: GameStatus["game"], file: string, text?: string): Promise<GameStatus> {
+  if (useMock) return (await mockGames(method, game))[0];
+  return invoke<GameStatus>("games_call", { method, game, file, text });
 }
 
 /** Saves a LUT to a file the person picks (a download on the website); false when they cancel. */

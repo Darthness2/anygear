@@ -1,4 +1,4 @@
-import type { FfbLut, FfbStep } from "./ffbRun.ts";
+import type { FfbLut, FfbStep, GameStatus } from "./ffbRun.ts";
 import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
 import type {
   AudioDevice,
@@ -656,5 +656,38 @@ export function mockLut(steps: FfbStep[]): FfbLut {
     const [l1, r1] = curve[at];
     return [want, r1 - r0 <= 1e-6 ? l1 : l0 + ((want - r0) / (r1 - r0)) * (l1 - l0)];
   });
-  return { response: curve, points, dead_zone: dead, text: points.map(([x, y]) => `${x.toFixed(3)}|${y.toFixed(3)}`).join("\n") + "\n" };
+  return { clipped: false, noisy: false, response: curve, points, dead_zone: dead, text: points.map(([x, y]) => `${x.toFixed(3)}|${y.toFixed(3)}`).join("\n") + "\n" };
+}
+
+const mockInstalled = new Set<string>();
+
+/** Assetto Corsa and BeamNG as if both were installed, with whatever was put in this session. */
+export async function mockGames(method: "list" | "install" | "remove", game?: GameStatus["game"]): Promise<GameStatus[]> {
+  await new Promise((r) => setTimeout(r, 150));
+  if (game && method === "install") mockInstalled.add(game);
+  if (game && method === "remove") mockInstalled.delete(game);
+  const ac: GameStatus = {
+    game: "assetto_corsa",
+    name: "Assetto Corsa",
+    found: true,
+    folder: "C:\\Users\\you\\Documents\\Assetto Corsa\\cfg",
+    active: mockInstalled.has("assetto_corsa") ? "logitech-g29-driving-force.lut" : null,
+    ours: mockInstalled.has("assetto_corsa"),
+    notes: mockInstalled.has("assetto_corsa") ? ["Takes effect the next time Assetto Corsa starts."] : ["Assetto Corsa isn't using a LUT now."],
+    can_remove: mockInstalled.has("assetto_corsa"),
+  };
+  const beam: GameStatus = {
+    game: "beamng",
+    name: "BeamNG.drive",
+    found: true,
+    folder: "C:\\Users\\you\\AppData\\Local\\BeamNG\\BeamNG.drive\\current\\settings\\inputmaps",
+    active: mockInstalled.has("beamng") ? "wheel.lut" : null,
+    ours: mockInstalled.has("beamng"),
+    notes: mockInstalled.has("beamng")
+      ? ['BeamNG uses it only with "Use response correction curve" turned on: Options, Controls, your wheel, force feedback settings. Then press Ctrl+L in the game or restart it.']
+      : [],
+    can_remove: mockInstalled.has("beamng"),
+  };
+  const all = [ac, beam];
+  return game && method !== "list" ? all.filter((g) => g.game === game) : all;
 }
