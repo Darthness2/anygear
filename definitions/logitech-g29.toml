@@ -8,7 +8,10 @@ kind = "wheel"
 family = "logitech-wheel"
 status = "experimental"
 
-capabilities = ["wheel_range", "wheel_centering", "live_input", "rev_lights"]
+capabilities = ["wheel_range", "wheel_centering", "live_input", "rev_lights", "ffb_lut"]
+
+# ffb_lut: AnyGear can measure the wheel's force feedback response (constant force in slot 1, as
+# hid-lg4ff sends it) and make a correction LUT for racing games. Steering must be readable.
 
 # The rev lights over the wheel's centre, lit for testing only (games drive them while racing).
 rev_lights = 5

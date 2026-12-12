@@ -82,10 +82,31 @@ struct SetParams {
 }
 
 #[derive(Deserialize)]
+pub struct FfbStepParams {
+    #[serde(flatten)]
+    pub device: DeviceRef,
+    /// The force to push with, from -1 to 1; the sign is the direction.
+    pub level: f32,
+}
+
+#[derive(Deserialize)]
+struct LutParams {
+    steps: Vec<crate::ffb::Step>,
+}
+
+#[derive(Deserialize)]
 struct LightsParams {
     #[serde(flatten)]
     device: DeviceRef,
     count: u8,
+}
+
+/// One part of measuring a wheel's force feedback.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum FfbAction {
+    Begin,
+    Step(f32),
+    End,
 }
 
 /// What `profiles.apply` returns: the device as it is now, and its profiles.
@@ -330,6 +351,20 @@ impl Service<'_> {
             .map_err(|e| (DEVICE_ERROR, e))
     }
 
+    /// Force feedback measuring, for a LUT: `begin`, `step` and `end` (see `ffb`). No device
+    /// lock: a step takes most of a second and only the wheel itself is involved.
+    pub fn ffb_of(&self, found: &PhysicalDevice, action: FfbAction) -> Result<Value, Failure> {
+        let fail = |e| (DEVICE_ERROR, e);
+        match action {
+            FfbAction::Begin => self.controls.ffb_begin(found).map_err(fail)?,
+            FfbAction::Step(level) => {
+                return to_value(self.controls.ffb_step(found, level).map_err(fail)?)
+            }
+            FfbAction::End => self.controls.ffb_end(found).map_err(fail)?,
+        }
+        Ok(Value::Null)
+    }
+
     /// The device's settings and its definition, for a report.
     fn report_subject(
         &self,
@@ -460,6 +495,16 @@ impl Service<'_> {
                 self.lights_of(&self.find(p.device)?, p.count)?;
                 Ok(Value::Null)
             }
+            "device.ffb_begin" => self.ffb_of(&self.find(params(p, DEVICE)?)?, FfbAction::Begin),
+            "device.ffb_step" => {
+                let p: FfbStepParams = params(p, "vendor_id, product_id and level")?;
+                self.ffb_of(&self.find(p.device)?, FfbAction::Step(p.level))
+            }
+            "device.ffb_end" => self.ffb_of(&self.find(params(p, DEVICE)?)?, FfbAction::End),
+            "ffb.lut" => {
+                let p: LutParams = params(p, "steps")?;
+                to_value(crate::ffb::lut(&p.steps).map_err(|e| (INVALID_PARAMS, e))?)
+            }
             "device.report_plan" => self.report_plan(params(p, DEVICE)?),
             "device.report_check" => {
                 self.report_check(params(p, "vendor_id, product_id and value")?)
@@ -541,6 +586,38 @@ mod tests {
             assert_eq!(
                 s.call("profiles.list", device).unwrap()["profiles"],
                 serde_json::json!([])
+            );
+        });
+    }
+
+    #[test]
+    fn force_feedback_is_refused_without_it_and_the_lut_is_made_from_a_run() {
+        with(|s| {
+            let device = serde_json::json!({ "vendor_id": 0x046d, "product_id": 0xc547 });
+            for method in ["device.ffb_begin", "device.ffb_end"] {
+                assert_eq!(s.call(method, device.clone()).unwrap_err().0, DEVICE_ERROR);
+            }
+            let mut step = device.clone();
+            step["level"] = 0.5.into();
+            assert_eq!(s.call("device.ffb_step", step).unwrap_err().0, DEVICE_ERROR);
+            assert_eq!(
+                s.call("device.ffb_step", device).unwrap_err().0,
+                INVALID_PARAMS,
+                "no level"
+            );
+            let steps: Vec<Value> = (1..=10)
+                .map(|i| serde_json::json!({ "level": i as f32 / 10.0, "moved": i as f32 * 5.0 }))
+                .collect();
+            let lut = s
+                .call("ffb.lut", serde_json::json!({ "steps": steps }))
+                .unwrap();
+            assert_eq!(lut["points"].as_array().unwrap().len(), 101);
+            assert!(lut["text"].as_str().unwrap().starts_with("0.000|0.000\n"));
+            assert_eq!(
+                s.call("ffb.lut", serde_json::json!({ "steps": [] }))
+                    .unwrap_err()
+                    .0,
+                INVALID_PARAMS
             );
         });
     }
