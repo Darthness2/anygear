@@ -87,6 +87,8 @@ export interface GameLut {
 /** A LUT AnyGear made, kept on this computer so it can be seen and used again. */
 export interface SavedLut {
   id: string;
+  /** A name the person gave it. */
+  name?: string;
   /** The wheel's name. */
   wheel: string;
   /** When it was made (ISO 8601). */
@@ -119,6 +121,7 @@ export function readSaved(raw: string | null): SavedLut[] {
       .map(
         (l): SavedLut => ({
           id: l.id,
+          ...(typeof l.name === "string" && l.name.trim() ? { name: l.name.trim().slice(0, 60) } : {}),
           wheel: String(l.wheel ?? ""),
           made: l.made,
           mode: l.mode === "precise" ? "precise" : "quick",

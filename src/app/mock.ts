@@ -102,7 +102,7 @@ function g29Controls(): DeviceControls {
       capabilities: [
         { kind: "wheel_range", degrees: wheel.degrees, min: 40, max: 900 },
         { kind: "wheel_centering", percent: wheel.centering },
-        { kind: "live_input", pedals: ["Gas", "Brake", "Clutch"] },
+        { kind: "live_input", pedals: ["Clutch", "Brake", "Gas"] },
         { kind: "rev_lights", leds: 5 },
         { kind: "ffb_lut" },
       ],
@@ -707,6 +707,25 @@ export async function mockGames(method: "list" | "install" | "use" | "remove", g
   };
   const all = [ac, beam];
   return game && method !== "list" ? all.filter((g) => g.game === game) : all;
+}
+
+/** Renames or deletes a mock game's LUT file, refusing what the desktop app refuses. */
+export async function mockGameFile(method: "rename" | "delete", game: GameStatus["game"], file: string, to?: string): Promise<void> {
+  await new Promise((r) => setTimeout(r, 100));
+  const files = mockFiles[game];
+  if (!(file in files)) throw new Error(`${file} isn't one of the game's LUT files.`);
+  if (method === "delete") {
+    if (game === "assetto_corsa" && mockActive.assetto_corsa === file) throw new Error("Assetto Corsa uses this LUT. Switch it to another one, or remove it, first.");
+    delete files[file];
+    if (mockActive[game] === file) mockActive[game] = null;
+    return;
+  }
+  if (game !== "assetto_corsa") throw new Error("BeamNG.drive only reads a file called wheel.lut, so it can't be renamed.");
+  const name = /\.lut$/i.test(to ?? "") ? to! : `${to}.lut`;
+  if (name in files) throw new Error(`There's already a file called ${name}.`);
+  files[name] = files[file];
+  delete files[file];
+  if (mockActive.assetto_corsa === file) mockActive.assetto_corsa = name;
 }
 
 /** The LUT files in the mock games' folders. */
