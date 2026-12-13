@@ -268,10 +268,6 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
             </p>
           )}
           <p className="card-note">Kept under Your LUTs, so you can come back to it, compare it and switch.</p>
-          <p className="card-hint ffb-warn" role="status">
-            Before you drive, turn the wheel off and on again (unplug it and plug it back in). The test drives the wheel
-            directly, and until the wheel starts fresh its force feedback in games can feel wrong.
-          </p>
           {canInstall ? <GamesPanel games={games} lut={phase.lut} fileName={fileName} /> : <ManualSave lut={phase.lut} fileName={fileName} />}
           <div className="ffb-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setPhase({ step: "idle" })}>
