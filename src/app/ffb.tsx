@@ -268,6 +268,10 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
             </p>
           )}
           <p className="card-note">Kept under Your LUTs, so you can come back to it, compare it and switch.</p>
+          <p className="card-hint ffb-warn" role="status">
+            Before you drive, turn the wheel off and on again (unplug it and plug it back in). The test drives the wheel
+            directly, and games may not use the LUT properly until the wheel starts fresh.
+          </p>
           {canInstall ? <GamesPanel games={games} lut={phase.lut} fileName={fileName} /> : <ManualSave lut={phase.lut} fileName={fileName} />}
           <div className="ffb-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setPhase({ step: "idle" })}>
@@ -293,6 +297,10 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
                 straight away; without it the centre feels dead until you turn further.
               </li>
               <li>Compare: remove the LUT, drive the same corner, and put it back.</li>
+              <li>
+                If it feels as if the LUT isn’t there, unplug the wheel and plug it back in with the game closed, then start
+                the game again.
+              </li>
               <li>
                 BeamNG.drive shows the curve under your wheel’s force feedback settings once response correction is on (some
                 versions show the graph blank even though the curve is used).
