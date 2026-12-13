@@ -3770,3 +3770,106 @@ a.titlebar-brand {
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+/* Your LUTs (ffb.tsx) */
+.ffb-luts {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) 1fr;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.ffb-other {
+  stroke: var(--fg-faint);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+
+.ffb-axes {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+
+.ffb-luts-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 320px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ffb-lut {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ffb-lut:hover {
+  border-color: var(--line-strong);
+}
+
+.ffb-lut[aria-selected="true"] {
+  border-color: var(--fg);
+  background: var(--bg);
+}
+
+.ffb-lut:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.ffb-lut-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ffb-lut-detail {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.ffb-lut-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ffb-lut-tags:empty {
+  display: none;
+}
+
+.ffb-tag-on {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+
+.ffb-tag-warn {
+  border-style: dashed;
+}
+
+.ffb-lut-actions {
+  margin-top: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .ffb-luts {
+    grid-template-columns: 1fr;
+  }
+}

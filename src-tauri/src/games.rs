@@ -377,6 +377,108 @@ pub fn remove_beamng(p: &Places) -> Result<GameStatus, String> {
     Ok(beamng(p))
 }
 
+/// A LUT file in a game's settings folder, to show and compare.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct GameLut {
+    /// `assetto_corsa` or `beamng`.
+    pub game: &'static str,
+    pub file: String,
+    /// The file's lines, when it is small enough to be a LUT (64 KB).
+    pub text: Option<String>,
+    /// The game uses this one.
+    pub active: bool,
+    /// AnyGear made it.
+    pub ours: bool,
+    /// A copy AnyGear kept of what it replaced; Remove puts it back.
+    pub backup: bool,
+}
+
+fn game_lut(game: &'static str, path: &Path, active: bool) -> Option<GameLut> {
+    let file = path.file_name()?.to_string_lossy().to_string();
+    let text = fs::metadata(path)
+        .ok()
+        .filter(|m| m.is_file() && m.len() <= 64 * 1024)
+        .and_then(|_| fs::read_to_string(path).ok());
+    Some(GameLut {
+        game,
+        backup: file.ends_with(BACKUP),
+        ours: text
+            .as_deref()
+            .is_some_and(|t| t.starts_with("0.000|0.000")),
+        text,
+        active,
+        file,
+    })
+}
+
+fn files_in(dir: &Path, keep: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_file())
+                .filter(|p| {
+                    p.file_name()
+                        .is_some_and(|n| keep(&n.to_string_lossy().to_lowercase()))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files
+}
+
+/// Every LUT already in the games' folders: Assetto Corsa's `cfg\*.lut` (any tool's) and
+/// BeamNG's `wheel.*`, with the copies AnyGear kept.
+pub fn luts(p: &Places) -> Vec<GameLut> {
+    let mut out = Vec::new();
+    if let Some(dir) = ac_folder(p) {
+        let active = assetto_corsa(p).active;
+        for path in files_in(&dir, |n| {
+            n.ends_with(".lut") || n.ends_with(&format!(".lut{BACKUP}"))
+        }) {
+            let is_active = active.as_deref().is_some_and(|a| {
+                path.file_name()
+                    .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(a))
+            });
+            out.extend(game_lut("assetto_corsa", &path, is_active));
+        }
+    }
+    if let Some(user) = beamng_folder(p) {
+        let dir = inputmaps(&user);
+        for path in files_in(&dir, |n| n.starts_with("wheel.")) {
+            let is_active = path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(BEAMNG_FILE));
+            out.extend(game_lut("beamng", &path, is_active));
+        }
+    }
+    out
+}
+
+/// Points Assetto Corsa at a LUT already in its folder (one another tool made, say), without
+/// changing the file. Remove puts the settings back.
+pub fn use_assetto_corsa(p: &Places, file: &str) -> Result<GameStatus, String> {
+    let dir = ac_folder(p).ok_or("Assetto Corsa's settings folder wasn't found.")?;
+    let plain = !file.contains(['/', '\\']) && file.to_lowercase().ends_with(".lut");
+    if !plain || !dir.join(file).is_file() {
+        return Err(format!("{file} isn't in Assetto Corsa's settings folder."));
+    }
+    let ini = dir.join(AC_INI);
+    let fail = |e: std::io::Error| format!("Couldn't write to Assetto Corsa's settings: {e}");
+    back_up(&ini).map_err(fail)?;
+    let mut ini_text = fs::read_to_string(&ini).unwrap_or_default();
+    if ini_get(&ini_text, "HEADER", "VERSION").is_none() {
+        ini_text = ini_set(&ini_text, "HEADER", "VERSION", "1");
+    }
+    ini_text = ini_set(&ini_text, "HEADER", "TYPE", "LUT");
+    ini_text = ini_set(&ini_text, "HEADER", "ENABLED", "1");
+    ini_text = ini_set(&ini_text, "LUT", "CURVE", file);
+    fs::write(&ini, ini_text).map_err(fail)?;
+    Ok(assetto_corsa(p))
+}
+
 /// Every game, as found now.
 pub fn all(p: &Places) -> Vec<GameStatus> {
     vec![assetto_corsa(p), beamng(p)]
@@ -503,6 +605,49 @@ mod tests {
         assert!(removed.active.is_none() && !removed.can_remove);
         assert!(maps.join("wheel.csv").exists());
         assert!(!maps.join("wheel.lut").exists());
+    }
+
+    #[test]
+    fn luts_already_in_the_games_are_listed_and_one_can_be_picked() {
+        let root = temp("luts");
+        let p = places(&root);
+        assert!(luts(&p).is_empty());
+        let cfg = root.join("Documents/Assetto Corsa/cfg");
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join("lutgen.lut"), "0|0\n0.5|0.8\n1|1\n").unwrap();
+        fs::write(cfg.join("controls.ini"), "[X]\n").unwrap();
+        install_assetto_corsa(&p, LUT, "g29.lut").unwrap();
+        let maps = root.join("Local/BeamNG/BeamNG.drive/current/settings/inputmaps");
+        fs::create_dir_all(&maps).unwrap();
+        fs::write(maps.join("wheel.csv"), "force, startX\n").unwrap();
+        install_beamng(&p, LUT).unwrap();
+
+        let all = luts(&p);
+        let files: Vec<(&str, &str, bool, bool, bool)> = all
+            .iter()
+            .map(|l| (l.game, l.file.as_str(), l.active, l.ours, l.backup))
+            .collect();
+        assert_eq!(
+            files,
+            vec![
+                ("assetto_corsa", "g29.lut", true, true, false),
+                ("assetto_corsa", "lutgen.lut", false, false, false),
+                ("beamng", "wheel.csv.anygear-backup", false, false, true),
+                ("beamng", "wheel.lut", true, true, false),
+            ]
+        );
+        assert_eq!(all[1].text.as_deref(), Some("0|0\n0.5|0.8\n1|1\n"));
+
+        let picked = use_assetto_corsa(&p, "lutgen.lut").unwrap();
+        assert_eq!(picked.active.as_deref(), Some("lutgen.lut"));
+        assert!(!picked.ours);
+        assert!(use_assetto_corsa(&p, "missing.lut").is_err());
+        assert!(use_assetto_corsa(&p, "../controls.ini").is_err());
+        assert!(use_assetto_corsa(&p, "controls.ini").is_err());
+        // Remove still puts the game's settings back as they were before AnyGear.
+        let removed = remove_assetto_corsa(&p, "g29.lut").unwrap();
+        assert!(removed.active.is_none());
+        assert!(cfg.join("lutgen.lut").exists());
     }
 
     #[test]

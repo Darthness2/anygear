@@ -241,7 +241,16 @@ async fn games_list() -> Result<Vec<games::GameStatus>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Puts a LUT in a game's settings (`install`) or puts back what was there (`remove`).
+/// The LUT files already in the games' settings folders.
+#[tauri::command]
+async fn games_luts() -> Result<Vec<games::GameLut>, String> {
+    tauri::async_runtime::spawn_blocking(|| games::luts(&games::Places::here()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
+/// folder (`use`, with the file's own name) or puts back what was there (`remove`).
 #[tauri::command]
 async fn games_call(
     method: String,
@@ -254,7 +263,11 @@ async fn games_call(
             return Err("That isn't a LUT.".into());
         }
     }
-    let file = lut_file_name(&file);
+    let file = if method == "use" {
+        file
+    } else {
+        lut_file_name(&file)
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let p = games::Places::here();
         match (method.as_str(), game.as_str()) {
@@ -262,6 +275,7 @@ async fn games_call(
                 games::install_assetto_corsa(&p, text.as_deref().unwrap_or(""), &file)
             }
             ("install", "beamng") => games::install_beamng(&p, text.as_deref().unwrap_or("")),
+            ("use", "assetto_corsa") => games::use_assetto_corsa(&p, &file),
             ("remove", "assetto_corsa") => games::remove_assetto_corsa(&p, &file),
             ("remove", "beamng") => games::remove_beamng(&p),
             _ => Err("Unknown game action.".into()),
@@ -614,6 +628,7 @@ pub fn run() {
             ffb_call,
             lut_save,
             games_list,
+            games_luts,
             games_call,
             open_link,
             tray::set_close_to_tray,

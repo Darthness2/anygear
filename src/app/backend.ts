@@ -2,8 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
-import type { FfbLut, FfbStep, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -101,9 +101,18 @@ export async function gamesList(): Promise<GameStatus[]> {
   return invoke<GameStatus[]>("games_list");
 }
 
-/** Puts the LUT in a game's settings, or puts back what was there. Desktop app only. */
-export async function gamesCall(method: "install" | "remove", game: GameStatus["game"], file: string, text?: string): Promise<GameStatus> {
-  if (useMock) return (await mockGames(method, game))[0];
+/** The LUT files already in the games' settings folders. Desktop app only. */
+export async function gameLuts(): Promise<GameLut[]> {
+  if (useMock) return mockGameLuts();
+  return invoke<GameLut[]>("games_luts");
+}
+
+/**
+ * Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
+ * folder (`use`) or puts back what was there (`remove`). Desktop app only.
+ */
+export async function gamesCall(method: "install" | "use" | "remove", game: GameStatus["game"], file: string, text?: string): Promise<GameStatus> {
+  if (useMock) return (await mockGames(method, game, file, text))[0];
   return invoke<GameStatus>("games_call", { method, game, file, text });
 }
 

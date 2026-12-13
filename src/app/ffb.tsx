@@ -1,7 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { errorText, ffbBegin, ffbEnd, ffbStep, gamesCall, gamesList, inTauri, makeLut, saveLut, useMock } from "./backend.ts";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { errorText, ffbBegin, ffbEnd, ffbStep, gameLuts, gamesCall, gamesList, inTauri, makeLut, saveLut, useMock } from "./backend.ts";
 import { Card } from "./cards.tsx";
-import { type FfbLut, type FfbStep, type GameStatus, MODES, type Mode, curvePath, levels, lutFileName } from "./ffbRun.ts";
+import {
+  type FfbLut,
+  type FfbStep,
+  type GameLut,
+  type GameStatus,
+  MODES,
+  type Mode,
+  type SavedLut,
+  addSaved,
+  curvePath,
+  levels,
+  lift,
+  lutFileName,
+  parseLut,
+  readSaved,
+  sameLut,
+} from "./ffbRun.ts";
 import type { Device } from "./types.ts";
 
 type Phase =
@@ -13,6 +29,81 @@ type Phase =
 const SIZE = 200;
 /** The desktop app (or its development mock) can find the games and write their settings. */
 const canInstall = inTauri || useMock;
+const STORE = "anygear.luts";
+
+/** The LUTs AnyGear made, kept in this app (or browser) between visits. */
+function useSaved(): [SavedLut[], (change: (list: SavedLut[]) => SavedLut[]) => void] {
+  const [list, setList] = useState<SavedLut[]>(() => {
+    try {
+      return readSaved(localStorage.getItem(STORE));
+    } catch {
+      return [];
+    }
+  });
+  const update = useCallback((change: (list: SavedLut[]) => SavedLut[]) => {
+    setList((old) => {
+      const next = change(old);
+      try {
+        localStorage.setItem(STORE, JSON.stringify(next));
+      } catch {
+        // Storage full or blocked: the list still works until the app closes.
+      }
+      return next;
+    });
+  }, []);
+  return [list, update];
+}
+
+interface Games {
+  list: GameStatus[] | null;
+  luts: GameLut[];
+  busy: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  act: (method: "install" | "use" | "remove", game: GameStatus["game"], file: string, text?: string) => Promise<void>;
+}
+
+/** The games on this computer and the LUTs in their folders (desktop app only). */
+function useGames(): Games {
+  const [list, setList] = useState<GameStatus[] | null>(null);
+  const [luts, setLuts] = useState<GameLut[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    if (!canInstall) return;
+    try {
+      const [games, files] = await Promise.all([gamesList(), gameLuts()]);
+      setList(games);
+      setLuts(files);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+  useEffect(() => void refresh(), [refresh]);
+  const act = useCallback(
+    async (method: "install" | "use" | "remove", game: GameStatus["game"], file: string, text?: string) => {
+      setBusy(true);
+      try {
+        await gamesCall(method, game, file, text);
+        await refresh();
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refresh],
+  );
+  return { list, luts, busy, error, refresh, act };
+}
+
+/** The text of the LUT each game uses now, when AnyGear can read it. */
+function activeTexts(games: Games): Partial<Record<GameStatus["game"], string>> {
+  const out: Partial<Record<GameStatus["game"], string>> = {};
+  for (const l of games.luts) if (l.active && l.text) out[l.game] = l.text;
+  return out;
+}
 
 /**
  * Measures the wheel's force feedback and makes a correction file (LUT) that Assetto Corsa and
@@ -22,6 +113,9 @@ const canInstall = inTauri || useMock;
 export function FfbLutCard({ device, name }: { device: Device; name: string }) {
   const [phase, setPhase] = useState<Phase>({ step: "idle" });
   const [mode, setMode] = useState<Mode>("quick");
+  const [saved, updateSaved] = useSaved();
+  const [selected, setSelected] = useState<string | null>(null);
+  const games = useGames();
   const stop = useRef(false);
   const running = useRef(false);
 
@@ -64,7 +158,13 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
       return;
     }
     try {
-      setPhase({ step: "done", lut: await makeLut(device, steps) });
+      const lut = await makeLut(device, steps);
+      const id = new Date().toISOString();
+      updateSaved((list) =>
+        addSaved(list, { id, wheel: name, made: id, mode, dead_zone: lut.dead_zone, clipped: lut.clipped, noisy: lut.noisy, text: lut.text }),
+      );
+      setSelected(`saved:${id}`);
+      setPhase({ step: "done", lut });
     } catch (e) {
       setPhase({ step: "failed", message: errorText(e) });
     }
@@ -73,6 +173,7 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
   const fileName = lutFileName(name);
 
   return (
+    <>
     <Card title="Force feedback LUT" wide>
       <p className="card-note">
         Gear-driven wheels barely react to light forces and grow unevenly above that, so small details get lost. AnyGear
@@ -166,7 +267,8 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
               then measure again.
             </p>
           )}
-          {canInstall ? <GamesPanel lut={phase.lut} fileName={fileName} /> : <ManualSave lut={phase.lut} fileName={fileName} />}
+          <p className="card-note">Kept under Your LUTs, so you can come back to it, compare it and switch.</p>
+          {canInstall ? <GamesPanel games={games} lut={phase.lut} fileName={fileName} /> : <ManualSave lut={phase.lut} fileName={fileName} />}
           <div className="ffb-actions">
             <button type="button" className="btn btn-ghost" onClick={() => setPhase({ step: "idle" })}>
               Measure again
@@ -200,88 +302,70 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
         </>
       )}
     </Card>
+    <LutsCard
+      saved={saved}
+      updateSaved={updateSaved}
+      games={games}
+      selected={selected}
+      setSelected={setSelected}
+      wheel={name}
+      fileName={fileName}
+    />
+    </>
   );
 }
 
-/** Desktop app: finds the games, puts the LUT in each, says whether it will take effect. */
-function GamesPanel({ lut, fileName }: { lut: FfbLut; fileName: string }) {
-  const [games, setGames] = useState<GameStatus[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** Desktop app: finds the games, puts the new LUT in each, says whether it will take effect. */
+function GamesPanel({ games, lut, fileName }: { games: Games; lut: FfbLut; fileName: string }) {
   const [saved, setSaved] = useState(false);
-
-  const refresh = useCallback(async () => {
-    try {
-      setGames(await gamesList());
-      setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    }
-  }, []);
-  useEffect(() => void refresh(), [refresh]);
-
-  const act = async (method: "install" | "remove", game: GameStatus["game"]) => {
-    setBusy(game);
-    try {
-      const updated = await gamesCall(method, game, fileName, method === "install" ? lut.text : undefined);
-      setGames((all) => all?.map((g) => (g.game === game ? updated : g)) ?? [updated]);
-      setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(null);
-    }
-  };
-
+  const [error, setError] = useState<string | null>(null);
+  const texts = activeTexts(games);
   return (
     <div className="ffb-games">
       <div className="ffb-games-head">
         <h4>Use it in your games</h4>
-        <button type="button" className="btn btn-ghost btn-small" disabled={!!busy} onClick={() => void refresh()}>
+        <button type="button" className="btn btn-ghost btn-small" disabled={games.busy} onClick={() => void games.refresh()}>
           Check again
         </button>
       </div>
-      {games === null && !error && <p className="card-note">Looking for your games…</p>}
-      {games?.map((g) => (
-        <div key={g.game} className="ffb-game" data-found={g.found || undefined}>
-          <div className="ffb-game-main">
-            <p className="ffb-game-name">
-              <span className="status-dot" data-state={g.active && g.ours ? "ok" : g.found ? "idle" : "off"} aria-hidden="true" />
-              {g.name}
-            </p>
-            <p className="ffb-game-state">
-              {!g.found
-                ? "Not found on this computer."
-                : g.active
-                  ? g.ours
-                    ? `Uses AnyGear’s LUT (${g.active}).`
-                    : `Uses another LUT (${g.active}).`
-                  : "Not using a LUT."}
-            </p>
-            {g.notes.map((n) => (
-              <p key={n} className="card-note ffb-game-note">
-                {n}
+      {games.list === null && !games.error && <p className="card-note">Looking for your games…</p>}
+      {games.list?.map((g) => {
+        const thisOne = !!texts[g.game] && sameLut(texts[g.game]!, lut.text);
+        return (
+          <div key={g.game} className="ffb-game" data-found={g.found || undefined}>
+            <div className="ffb-game-main">
+              <p className="ffb-game-name">
+                <span className="status-dot" data-state={thisOne ? "ok" : g.found ? "idle" : "off"} aria-hidden="true" />
+                {g.name}
               </p>
-            ))}
-            {g.folder && <p className="mono ffb-game-folder">{g.folder}</p>}
-          </div>
-          {g.found && (
-            <div className="ffb-game-actions">
-              <button type="button" className="btn btn-primary btn-small" disabled={!!busy} onClick={() => void act("install", g.game)}>
-                {busy === g.game ? "Working…" : g.active && g.ours ? "Update" : "Use this LUT"}
-              </button>
-              {g.can_remove && (
-                <button type="button" className="btn btn-ghost btn-small" disabled={!!busy} onClick={() => void act("remove", g.game)}>
-                  Remove
-                </button>
-              )}
+              <p className="ffb-game-state">{gameState(g, thisOne)}</p>
+              {g.notes.map((n) => (
+                <p key={n} className="card-note ffb-game-note">
+                  {n}
+                </p>
+              ))}
+              {g.folder && <p className="mono ffb-game-folder">{g.folder}</p>}
             </div>
-          )}
-        </div>
-      ))}
-      {error && (
+            {g.found && (
+              <div className="ffb-game-actions">
+                {!thisOne && (
+                  <button type="button" className="btn btn-primary btn-small" disabled={games.busy} onClick={() => void games.act("install", g.game, fileName, lut.text)}>
+                    {games.busy ? "Working…" : "Use this LUT"}
+                  </button>
+                )}
+                {g.can_remove && (
+                  <button type="button" className="btn btn-ghost btn-small" disabled={games.busy} onClick={() => void games.act("remove", g.game, fileName)}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {(error ?? games.error) && (
         <p className="card-hint" role="alert">
-          {error}
+          {error ?? games.error}
         </p>
       )}
       <p className="card-note">
@@ -296,6 +380,219 @@ function GamesPanel({ lut, fileName }: { lut: FfbLut; fileName: string }) {
         {saved && " (saved)"}
       </p>
     </div>
+  );
+}
+
+function gameState(g: GameStatus, thisOne: boolean): string {
+  if (!g.found) return "Not found on this computer.";
+  if (!g.active) return "Not using a LUT.";
+  if (thisOne) return `Uses this LUT (${g.active}).`;
+  return g.ours ? `Uses an older AnyGear LUT (${g.active}).` : `Uses another LUT (${g.active}).`;
+}
+
+const GAME_NAMES: Record<GameStatus["game"], string> = { assetto_corsa: "Assetto Corsa", beamng: "BeamNG.drive" };
+
+interface Row {
+  key: string;
+  title: string;
+  detail: string;
+  points: [number, number][] | null;
+  /** Games that use this curve now. */
+  inUse: GameStatus["game"][];
+  warn?: string;
+  saved?: SavedLut;
+  file?: GameLut;
+}
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/**
+ * Every LUT there is to see: the ones AnyGear made (kept between visits), and in the desktop
+ * app the ones already in Assetto Corsa's and BeamNG's folders, from any tool. Pick one to see
+ * its curve over the others and put it in a game.
+ */
+function LutsCard({
+  saved,
+  updateSaved,
+  games,
+  selected,
+  setSelected,
+  wheel,
+  fileName,
+}: {
+  saved: SavedLut[];
+  updateSaved: (change: (list: SavedLut[]) => SavedLut[]) => void;
+  games: Games;
+  selected: string | null;
+  setSelected: (key: string | null) => void;
+  wheel: string;
+  fileName: string;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const texts = activeTexts(games);
+
+  const rows = useMemo(() => {
+    const using = (text: string) => (Object.keys(texts) as GameStatus["game"][]).filter((g) => sameLut(texts[g]!, text));
+    const out: Row[] = saved.map((l) => ({
+      key: `saved:${l.id}`,
+      title: `${MODES[l.mode].label} test, ${when(l.made)}`,
+      detail: [l.wheel && l.wheel !== wheel ? l.wheel : null, `Made by AnyGear. Dead zone ${Math.round(l.dead_zone * 100)}%`].filter(Boolean).join(" · "),
+      points: parseLut(l.text),
+      inUse: using(l.text),
+      warn: l.noisy ? "Disturbed while measuring" : l.clipped ? "Hit the end of the wheel's turn" : undefined,
+      saved: l,
+    }));
+    for (const f of games.luts) {
+      // A file AnyGear put in a game that is also kept above shows once, as the kept one.
+      if (f.ours && !f.backup && f.text && saved.some((l) => sameLut(l.text, f.text!))) continue;
+      const from = f.backup ? "The original AnyGear replaced; Remove puts it back" : f.ours ? "Made by AnyGear" : "From another tool";
+      out.push({
+        key: `game:${f.game}:${f.file}`,
+        title: f.file,
+        detail: `${GAME_NAMES[f.game]} · ${from}`,
+        points: f.text ? parseLut(f.text) : null,
+        inUse: f.active ? [f.game] : [],
+        file: f,
+      });
+    }
+    return out;
+  }, [saved, games.luts, texts, wheel]);
+
+  const pick = rows.find((r) => r.key === selected) ?? rows[0] ?? null;
+
+  const save = (text: string, name: string) => void saveLut(text, name).catch((e) => setError(errorText(e)));
+
+  return (
+    <Card title="Your LUTs" wide>
+      {rows.length === 0 ? (
+        <p className="card-note">
+          {canInstall
+            ? "No LUTs yet: none in Assetto Corsa or BeamNG.drive, and none made here. Run the test above and yours appears here."
+            : "No LUTs yet. Run the test above: every LUT you make is kept in this browser, so you can come back to it and compare."}
+        </p>
+      ) : (
+        <div className="ffb-luts">
+          <div className="ffb-luts-chart">
+            <svg className="ffb-chart" viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={pick ? `${pick.title}, over the other LUTs` : "LUT curves"}>
+              <path className="ffb-grid" d={`M0 ${SIZE / 2}H${SIZE}M${SIZE / 2} 0V${SIZE}`} />
+              <path className="ffb-linear" d={`M0 ${SIZE}L${SIZE} 0`} />
+              {rows
+                .filter((r) => r !== pick && r.points)
+                .map((r) => (
+                  <path key={r.key} className="ffb-other" d={curvePath(r.points!, SIZE)} />
+                ))}
+              {pick?.points && <path className="ffb-correction" d={curvePath(pick.points, SIZE)} />}
+            </svg>
+            <p className="ffb-axes">
+              <span>Game asks for →</span>
+              <span>↑ Sent to the wheel</span>
+            </p>
+            {pick?.points && (
+              <p className="card-note">
+                At 10% the game’s force becomes <span className="mono">{Math.round(lift(pick.points) * 100)}%</span>. The more a
+                curve bulges up and left, the more it lifts light forces.
+              </p>
+            )}
+          </div>
+          <div className="ffb-luts-list">
+            <ul role="listbox" aria-label="LUTs">
+              {rows.map((r) => (
+                <li key={r.key}>
+                  <button type="button" role="option" aria-selected={r === pick} className="ffb-lut" onClick={() => setSelected(r.key)}>
+                    <span className="ffb-lut-title">{r.title}</span>
+                    <span className="ffb-lut-detail">{r.detail}</span>
+                    <span className="ffb-lut-tags">
+                      {r.inUse.map((g) => (
+                        <span key={g} className="badge-mini ffb-tag-on">
+                          In {GAME_NAMES[g]}
+                        </span>
+                      ))}
+                      {r.warn && <span className="badge-mini ffb-tag-warn">{r.warn}</span>}
+                      {!r.points && <span className="badge-mini">Can’t read the curve</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {pick && (
+              <div className="ffb-actions ffb-lut-actions">
+                {pick.saved &&
+                  (canInstall
+                    ? games.list
+                        ?.filter((g) => g.found && !pick.inUse.includes(g.game))
+                        .map((g) => (
+                          <button
+                            key={g.game}
+                            type="button"
+                            className="btn btn-primary btn-small"
+                            disabled={games.busy}
+                            onClick={() => void games.act("install", g.game, fileName, pick.saved!.text)}
+                          >
+                            Use in {g.name}
+                          </button>
+                        ))
+                    : [
+                        <button key="ac" type="button" className="btn btn-primary btn-small" onClick={() => save(pick.saved!.text, fileName)}>
+                          Save for Assetto Corsa
+                        </button>,
+                        <button key="bng" type="button" className="btn btn-secondary btn-small" onClick={() => save(pick.saved!.text, "wheel.lut")}>
+                          Save for BeamNG.drive
+                        </button>,
+                      ])}
+                {pick.file?.game === "assetto_corsa" && !pick.file.active && !pick.file.backup && pick.points && (
+                  <button type="button" className="btn btn-primary btn-small" disabled={games.busy} onClick={() => void games.act("use", "assetto_corsa", pick.file!.file)}>
+                    Use in Assetto Corsa
+                  </button>
+                )}
+                {pick.inUse.map((g) => {
+                  const status = games.list?.find((s) => s.game === g);
+                  return status?.can_remove ? (
+                    <button key={g} type="button" className="btn btn-ghost btn-small" disabled={games.busy} onClick={() => void games.act("remove", g, fileName)}>
+                      Remove from {GAME_NAMES[g]}
+                    </button>
+                  ) : null;
+                })}
+                {canInstall && pick.saved && (
+                  <button type="button" className="btn btn-ghost btn-small" onClick={() => save(pick.saved!.text, fileName)}>
+                    Save file
+                  </button>
+                )}
+                {pick.saved && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={() => {
+                      updateSaved((list) => list.filter((l) => l.id !== pick.saved!.id));
+                      setSelected(null);
+                    }}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            )}
+            {pick?.file && !pick.file.ours && !pick.file.backup && (
+              <p className="card-note">
+                {pick.file.game === "beamng"
+                  ? "BeamNG.drive’s own curve file. Using one of yours moves it aside, and Remove puts it back."
+                  : "Assetto Corsa only changes which file it reads; this file stays as it is."}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {(error ?? games.error) && (
+        <p className="card-hint" role="alert">
+          {error ?? games.error}
+        </p>
+      )}
+      {canInstall && rows.length > 0 && (
+        <p className="card-note">A game picks up a change the next time it starts (BeamNG.drive also on Ctrl+L).</p>
+      )}
+    </Card>
   );
 }
 
