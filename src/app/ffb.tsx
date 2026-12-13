@@ -294,6 +294,10 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
               </li>
               <li>Compare: remove the LUT, drive the same corner, and put it back.</li>
               <li>
+                If the wheel feels wrong in the game after a test, close the game, turn the wheel off and on (or unplug it),
+                then start the game again.
+              </li>
+              <li>
                 BeamNG.drive shows the curve under your wheel’s force feedback settings once response correction is on (some
                 versions show the graph blank even though the curve is used).
               </li>

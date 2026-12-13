@@ -69,6 +69,16 @@ pub fn stop_force_report() -> [u8; 8] {
     report([0x13, 0, 0, 0, 0, 0, 0])
 }
 
+/// Slot 1 playing a constant force of zero, the state the wheel's drivers leave it in: they
+/// start slot 1 once when the wheel connects and from then on only update its force (op `0xc`),
+/// never start it again. Stopping it (`stop_force_report`) and leaving it stopped makes a game's
+/// steering forces vanish until the wheel is turned off and on, so measuring ends with this.
+/// Layout as new-lg4ff's slot setup (checked 2026-12-13): `11 00 <force> 00 00 00 00`, with
+/// 0x80 for no force.
+pub fn idle_force_report() -> [u8; 8] {
+    report([0x11, 0x00, 0x80, 0, 0, 0, 0])
+}
+
 pub fn set_lights<T: Transport>(t: &T, count: u8) -> io::Result<()> {
     t.write(&lights_report(count))
 }
@@ -145,6 +155,7 @@ mod tests {
         );
         assert_eq!(constant_force_report(0.0), stop_force_report());
         assert_eq!(stop_force_report(), [0, 0x13, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(idle_force_report(), [0, 0x11, 0x00, 0x80, 0, 0, 0, 0]);
     }
 
     #[test]
