@@ -16,6 +16,7 @@ import { DeviceTest } from "./DeviceTest.tsx";
 import { evidenceDetail } from "./evidence.ts";
 import { reportBug, reportDevice } from "./report.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
+import { FfbLutCard } from "./ffb.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -380,6 +381,7 @@ export function DevicePage({
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
           {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
           {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} />}
+          {section === "ffb" && caps.some((c) => c.kind === "ffb_lut") && <FfbLutCard device={device} name={controls?.name ?? deviceName(device)} />}
           {section === "settings" && (options || (polling && controls?.kind === "keyboard")) && (
             <KeyboardSettingsPanel options={options} polling={polling} busy={busy} apply={apply} />
           )}

@@ -1,3 +1,4 @@
+import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
 import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
 import type {
   AudioDevice,
@@ -103,6 +104,7 @@ function g29Controls(): DeviceControls {
         { kind: "wheel_centering", percent: wheel.centering },
         { kind: "live_input", pedals: ["Gas", "Brake", "Clutch"] },
         { kind: "rev_lights", leds: 5 },
+        { kind: "ffb_lut" },
       ],
     },
   };
@@ -629,4 +631,90 @@ export function mockInputs(d: Device): LiveInputs | null {
     button_count: 25,
     hat: Math.sin(t * 0.7) > 0.8 ? Math.floor(t * 2) % 8 : null,
   };
+}
+
+/** A simulated gear wheel for the force feedback test: nothing below 12%, then an uneven rise. */
+export async function mockFfbStep(level: number): Promise<FfbStep> {
+  await new Promise((r) => setTimeout(r, 120));
+  const l = Math.abs(level);
+  const moved = l <= 0.12 ? 0 : 90 * ((l - 0.12) / 0.88) ** 1.6 + (Math.random() - 0.5) * 0.6;
+  return { level, moved: Math.max(0, moved) };
+}
+
+/** The LUT, worked out the way the service does it (`ffb::lut`), roughly: enough for development. */
+export function mockLut(steps: FfbStep[]): FfbLut {
+  const curve: [number, number][] = [[0, 0] as [number, number], ...steps.map((s) => [Math.abs(s.level), s.moved] as [number, number])].sort((a, b) => a[0] - b[0]);
+  let high = 0;
+  for (const c of curve) c[1] = high = Math.max(high, c[1]);
+  for (const c of curve) c[1] = c[1] / high < 0.01 ? 0 : c[1] / high;
+  const dead = [...curve].reverse().find((c) => c[1] === 0)?.[0] ?? 0;
+  const points = Array.from({ length: 101 }, (_, i): [number, number] => {
+    const want = i / 100;
+    if (i === 0) return [0, 0];
+    const at = Math.max(1, curve.findIndex((c) => c[1] >= want - 1e-6));
+    const [l0, r0] = curve[at - 1];
+    const [l1, r1] = curve[at];
+    return [want, r1 - r0 <= 1e-6 ? l1 : l0 + ((want - r0) / (r1 - r0)) * (l1 - l0)];
+  });
+  return { clipped: false, noisy: false, response: curve, points, dead_zone: dead, text: points.map(([x, y]) => `${x.toFixed(3)}|${y.toFixed(3)}`).join("\n") + "\n" };
+}
+
+/** What is in the mock games: Assetto Corsa starts with another tool's LUT, not in use. */
+const MOCK_OTHER = "lutgen-g29.lut";
+const mockOtherText = Array.from({ length: 21 }, (_, i) => `${i * 5}|${(100 * (i / 20) ** 0.6).toFixed(1)}`).join("\n") + "\n";
+const mockFiles: Record<GameStatus["game"], Record<string, string>> = { assetto_corsa: { [MOCK_OTHER]: mockOtherText }, beamng: {} };
+const mockActive: Record<GameStatus["game"], string | null> = { assetto_corsa: null, beamng: null };
+const isOurs = (text: string | undefined) => !!text?.startsWith("0.000|0.000");
+
+/** Assetto Corsa and BeamNG as if both were installed, with whatever was put in this session. */
+export async function mockGames(method: "list" | "install" | "use" | "remove", game?: GameStatus["game"], file?: string, text?: string): Promise<GameStatus[]> {
+  await new Promise((r) => setTimeout(r, 150));
+  if (game === "assetto_corsa" && file) {
+    if (method === "install" && text) [mockFiles.assetto_corsa[file], mockActive.assetto_corsa] = [text, file];
+    if (method === "use" && mockFiles.assetto_corsa[file]) mockActive.assetto_corsa = file;
+    if (method === "remove") {
+      if (isOurs(mockFiles.assetto_corsa[file])) delete mockFiles.assetto_corsa[file];
+      mockActive.assetto_corsa = null;
+    }
+  }
+  if (game === "beamng") {
+    if (method === "install" && text) [mockFiles.beamng["wheel.lut"], mockActive.beamng] = [text, "wheel.lut"];
+    if (method === "remove") [mockFiles.beamng, mockActive.beamng] = [{}, null];
+  }
+  const acOn = mockActive.assetto_corsa;
+  const ac: GameStatus = {
+    game: "assetto_corsa",
+    name: "Assetto Corsa",
+    found: true,
+    folder: "C:\\Users\\you\\Documents\\Assetto Corsa\\cfg",
+    active: acOn,
+    ours: isOurs(acOn ? mockFiles.assetto_corsa[acOn] : undefined),
+    notes: acOn ? ["Takes effect the next time Assetto Corsa starts."] : ["Assetto Corsa isn't using a LUT now."],
+    can_remove: !!acOn,
+  };
+  const beamOn = mockActive.beamng;
+  const beam: GameStatus = {
+    game: "beamng",
+    name: "BeamNG.drive",
+    found: true,
+    folder: "C:\\Users\\you\\AppData\\Local\\BeamNG\\BeamNG.drive\\current\\settings\\inputmaps",
+    active: beamOn,
+    ours: !!beamOn,
+    notes: beamOn
+      ? ['BeamNG uses it only with "Use response correction curve" turned on: Options, Controls, your wheel, force feedback settings. Then press Ctrl+L in the game or restart it.']
+      : [],
+    can_remove: !!beamOn,
+  };
+  const all = [ac, beam];
+  return game && method !== "list" ? all.filter((g) => g.game === game) : all;
+}
+
+/** The LUT files in the mock games' folders. */
+export async function mockGameLuts(): Promise<GameLut[]> {
+  await new Promise((r) => setTimeout(r, 100));
+  return (Object.keys(mockFiles) as GameStatus["game"][]).flatMap((game) =>
+    Object.entries(mockFiles[game])
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([file, text]) => ({ game, file, text, active: mockActive[game] === file, ours: isOurs(text), backup: false })),
+  );
 }

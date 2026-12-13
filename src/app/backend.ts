@@ -2,7 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -64,6 +65,67 @@ export async function deviceLights(d: Device, count: number): Promise<void> {
   if (useMock) return;
   if (onWeb) return void (await web("device.lights", { ...ref(d), count }));
   await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
+}
+
+/** Gets a wheel ready to measure its force feedback: no force, its widest range. */
+export async function ffbBegin(d: Device): Promise<void> {
+  if (useMock) return;
+  if (onWeb) return void (await web("device.ffb_begin", ref(d)));
+  await invoke("ffb_call", { method: "begin", vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** Measures one force level (-1 to 1): the wheel is pushed and turns by itself. */
+export async function ffbStep(d: Device, level: number): Promise<FfbStep> {
+  if (useMock) return mockFfbStep(level);
+  if (onWeb) return web<FfbStep>("device.ffb_step", { ...ref(d), level });
+  return invoke<FfbStep>("ffb_call", { method: "step", vendorId: d.vendor_id, productId: d.product_id, level });
+}
+
+/** Stops any force and gives the wheel its range and centring back. */
+export async function ffbEnd(d: Device): Promise<void> {
+  if (useMock) return;
+  if (onWeb) return void (await web("device.ffb_end", ref(d)));
+  await invoke("ffb_call", { method: "end", vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** Turns a run into the correction LUT. Nothing touches the wheel. */
+export async function makeLut(d: Device, steps: FfbStep[]): Promise<FfbLut> {
+  if (useMock) return mockLut(steps);
+  if (onWeb) return web<FfbLut>("ffb.lut", { steps });
+  return invoke<FfbLut>("ffb_call", { method: "lut", vendorId: d.vendor_id, productId: d.product_id, steps });
+}
+
+/** The racing games found on this computer and whether each uses a LUT. Desktop app only. */
+export async function gamesList(): Promise<GameStatus[]> {
+  if (useMock) return mockGames("list");
+  return invoke<GameStatus[]>("games_list");
+}
+
+/** The LUT files already in the games' settings folders. Desktop app only. */
+export async function gameLuts(): Promise<GameLut[]> {
+  if (useMock) return mockGameLuts();
+  return invoke<GameLut[]>("games_luts");
+}
+
+/**
+ * Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
+ * folder (`use`) or puts back what was there (`remove`). Desktop app only.
+ */
+export async function gamesCall(method: "install" | "use" | "remove", game: GameStatus["game"], file: string, text?: string): Promise<GameStatus> {
+  if (useMock) return (await mockGames(method, game, file, text))[0];
+  return invoke<GameStatus>("games_call", { method, game, file, text });
+}
+
+/** Saves a LUT to a file the person picks (a download on the website); false when they cancel. */
+export async function saveLut(text: string, fileName: string): Promise<boolean> {
+  if (inTauri) return invoke<boolean>("lut_save", { text, name: fileName.replace(/\.lut$/, "") });
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
 
 export async function deviceSet(d: Device, value: CapabilityValue): Promise<DeviceControls> {

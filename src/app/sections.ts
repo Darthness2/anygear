@@ -1,7 +1,7 @@
 /**
  * A device's page is split into sections, each a tab: a keyboard has Key travel, Keymap,
  * Lighting, Advanced keys and Settings; a mouse Sensitivity, Buttons and Settings; a wheel Steering, Pedals and
- * Buttons (and lights). Which ones a
+ * Buttons (and lights), and Force feedback where it can be measured. Which ones a
  * device gets follows from the capabilities it reports. Pure, so it can be tested.
  */
 
@@ -15,6 +15,7 @@ export type SectionId =
   | "steering"
   | "pedals"
   | "wheel_buttons"
+  | "ffb"
   | "settings";
 
 export interface Section {
@@ -33,6 +34,8 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "pedals", title: "Pedals", kinds: ["live_input"] },
   // A wheel's buttons are only shown live; its rev lights are tested on the same tab.
   { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },
+  // Measuring the wheel's force feedback to make a correction file (LUT) for racing games.
+  { id: "ffb", title: "Force feedback", kinds: ["ffb_lut"] },
   { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },
 ];
 

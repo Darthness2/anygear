@@ -220,6 +220,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::RevLights { leds } => {
                         format!("Rev lights       {leds}, lit by games (AnyGear can test them)")
                     }
+                    CapabilityState::FfbLut => {
+                        "Force feedback   can be measured to make a LUT (in the app)".to_string()
+                    }
                     CapabilityState::DpiStages {
                         stages,
                         default,

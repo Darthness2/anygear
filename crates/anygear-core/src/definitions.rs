@@ -270,6 +270,7 @@ pub const CAPABILITIES: &[&str] = &[
     "mouse_buttons",
     "rev_lights",
     "layout_options",
+    "ffb_lut",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -440,7 +441,19 @@ impl Definition {
             CapabilityState::DpiStages { .. } => "dpi_stages",
             CapabilityState::MouseButtons { .. } => "mouse_buttons",
             CapabilityState::RevLights { .. } => "rev_lights",
+            CapabilityState::FfbLut => "ffb_lut",
         })
+    }
+
+    /// Whether the wheel's force feedback may be measured for a LUT: it needs a range to turn
+    /// over and steering to read back.
+    pub fn allows_ffb(&self) -> bool {
+        self.allows_name("ffb_lut")
+            && self.wheel_range.is_some()
+            && self
+                .live_input
+                .as_ref()
+                .is_some_and(|l| l.steering.is_some())
     }
 
     /// Whether the wheel's first `count` rev lights may be lit (0 turns them off).
@@ -680,6 +693,18 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
         && !def.rev_lights.is_some_and(|n| (1..=8).contains(&n))
     {
         return Err(format!("{name}: rev_lights needs a count from 1 to 8"));
+    }
+    if def.capabilities.iter().any(|c| c == "ffb_lut")
+        && (def.family != "logitech-wheel"
+            || def.wheel_range.is_none()
+            || !def
+                .live_input
+                .as_ref()
+                .is_some_and(|l| l.steering.is_some()))
+    {
+        return Err(format!(
+            "{name}: ffb_lut needs the logitech-wheel family, a [wheel_range] and live_input steering"
+        ));
     }
     if def.capabilities.iter().any(|c| c == "dpi_stages") && def.dpi.is_none() {
         return Err(format!("{name}: dpi_stages needs a [dpi] range"));
@@ -1274,6 +1299,7 @@ mod tests {
         assert_eq!(def.rev_lights, Some(5));
         assert!(def.allows_lights(0) && def.allows_lights(5));
         assert!(!def.allows_lights(6), "it has five");
+        assert!(def.allows_ffb(), "the G29's force feedback can be measured");
         let mouse = for_wireless(0x046d, 0x4093).unwrap();
         assert!(!mouse.allows_lights(0), "no rev lights");
     }
@@ -1406,6 +1432,8 @@ mod tests {
         assert!(parse("x", &format!("{lights}{m}")).is_err(), "no count");
         assert!(parse("x", &format!("{lights}rev_lights=9\n{m}")).is_err());
         assert!(parse("x", &format!("{lights}rev_lights=5\n{m}")).is_ok());
+        let ffb = base.replace("['dpi']", "['ffb_lut']");
+        assert!(parse("x", &format!("{ffb}{m}")).is_err(), "not a wheel");
         let bad_family = base.replace("logitech-hidpp20", "anything");
         assert!(parse(
             "x",

@@ -1,5 +1,6 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
+mod games;
 mod tray;
 
 use anygear_core::audio::{AudioDevice, AudioFormat, AudioLevel, AudioValue};
@@ -203,6 +204,157 @@ async fn report_call(
         _ => return Err("Unknown report action.".into()),
     };
     client().await?.call(method, params).await.map_err(message)
+}
+
+/// Measuring a wheel's force feedback (`begin`, `step` with a `level`, `end`) and making the
+/// LUT from the run (`lut` with the `steps`).
+#[tauri::command]
+async fn ffb_call(
+    method: String,
+    vendor_id: u16,
+    product_id: u16,
+    level: Option<f32>,
+    steps: Option<Value>,
+) -> Result<Value, String> {
+    let mut params = json!({ "vendor_id": vendor_id, "product_id": product_id });
+    let method = match method.as_str() {
+        "begin" => "device.ffb_begin",
+        "step" => {
+            params["level"] = level.ok_or("Expected a level.")?.into();
+            "device.ffb_step"
+        }
+        "end" => "device.ffb_end",
+        "lut" => {
+            params = json!({ "steps": steps.ok_or("Expected the steps.")? });
+            "ffb.lut"
+        }
+        _ => return Err("Unknown force feedback action.".into()),
+    };
+    client().await?.call(method, params).await.map_err(message)
+}
+
+/// The racing games AnyGear can put a LUT in, and whether each will use one.
+#[tauri::command]
+async fn games_list() -> Result<Vec<games::GameStatus>, String> {
+    tauri::async_runtime::spawn_blocking(|| games::all(&games::Places::here()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// The LUT files already in the games' settings folders.
+#[tauri::command]
+async fn games_luts() -> Result<Vec<games::GameLut>, String> {
+    tauri::async_runtime::spawn_blocking(|| games::luts(&games::Places::here()))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
+/// folder (`use`, with the file's own name) or puts back what was there (`remove`).
+#[tauri::command]
+async fn games_call(
+    method: String,
+    game: String,
+    text: Option<String>,
+    file: String,
+) -> Result<games::GameStatus, String> {
+    if let Some(text) = &text {
+        if !is_lut(text) {
+            return Err("That isn't a LUT.".into());
+        }
+    }
+    let file = if method == "use" {
+        file
+    } else {
+        lut_file_name(&file)
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = games::Places::here();
+        match (method.as_str(), game.as_str()) {
+            ("install", "assetto_corsa") => {
+                games::install_assetto_corsa(&p, text.as_deref().unwrap_or(""), &file)
+            }
+            ("install", "beamng") => games::install_beamng(&p, text.as_deref().unwrap_or("")),
+            ("use", "assetto_corsa") => games::use_assetto_corsa(&p, &file),
+            ("remove", "assetto_corsa") => games::remove_assetto_corsa(&p, &file),
+            ("remove", "beamng") => games::remove_beamng(&p),
+            _ => Err("Unknown game action.".into()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Lines of `number|number`, at most 16 KB, starting at 0|0: what AnyGear makes.
+fn is_lut(text: &str) -> bool {
+    text.len() <= 16 * 1024
+        && text.starts_with("0.000|0.000")
+        && text.lines().all(|l| {
+            l.split_once('|')
+                .is_some_and(|(a, b)| a.parse::<f32>().is_ok() && b.parse::<f32>().is_ok())
+        })
+}
+
+/// A safe `.lut` file name: letters, digits, dashes and underscores only.
+fn lut_file_name(name: &str) -> String {
+    let stem: String = name
+        .trim_end_matches(".lut")
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let stem = stem.trim_matches('-');
+    format!("{}.lut", if stem.is_empty() { "wheel" } else { stem })
+}
+
+/// Saves a force feedback LUT to a file the person picks; false when they cancel. Only lines of
+/// `number|number` are written.
+#[tauri::command]
+async fn lut_save(app: tauri::AppHandle, text: String, name: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let is_lut = text.len() <= 16 * 1024
+        && text.lines().all(|l| {
+            l.split_once('|')
+                .is_some_and(|(a, b)| a.parse::<f32>().is_ok() && b.parse::<f32>().is_ok())
+        });
+    if !is_lut {
+        return Err("That isn't a LUT.".into());
+    }
+    let safe: String = name
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || " -_()".contains(c) {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let default = format!("{}.lut", safe.trim());
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = app
+            .dialog()
+            .file()
+            .set_title("Save force feedback LUT")
+            .set_file_name(&default)
+            .add_filter("Force feedback LUT", &["lut"])
+            .blocking_save_file()
+        else {
+            return Ok(false);
+        };
+        let path = path
+            .into_path()
+            .map_err(|e| format!("That location can't be used: {e}"))?;
+        std::fs::write(&path, text).map_err(|e| format!("Couldn't save the LUT: {e}"))?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Saves a device report to a file the person picks; false when they cancel. Only a JSON
@@ -412,9 +564,22 @@ async fn tokio_sleep(d: std::time::Duration) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(d)).await;
 }
 
+/// Start at sign-in launches the app with `--minimized`: it stays in the tray.
+fn opened_at_sign_in(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--minimized")
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Must come first. Opening AnyGear while it already runs (Start menu, desktop icon,
+        // Finder) would otherwise start a second app with its own tray icon and window; instead
+        // the new copy hands over to the running one, which shows its window, and exits.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if !opened_at_sign_in(&args) {
+                tray::show_main(app);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -437,7 +602,7 @@ pub fn run() {
             tray::install(app.handle())?;
             // Started at sign-in: stay in the tray. Otherwise show the window (it starts hidden
             // so it never flashes before the app has drawn).
-            if !std::env::args().any(|a| a == "--minimized") {
+            if !opened_at_sign_in(&std::env::args().collect::<Vec<_>>()) {
                 tray::show_main(app.handle());
             }
             Ok(())
@@ -460,6 +625,11 @@ pub fn run() {
             profile_import,
             report_call,
             report_save,
+            ffb_call,
+            lut_save,
+            games_list,
+            games_luts,
+            games_call,
             open_link,
             tray::set_close_to_tray,
             tray::update_tray_outputs
@@ -470,7 +640,14 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::openable;
+    use super::{openable, opened_at_sign_in};
+
+    #[test]
+    fn sign_in_launch_stays_in_the_tray() {
+        let args = |a: &[&str]| a.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(opened_at_sign_in(&args(&["anygear", "--minimized"])));
+        assert!(!opened_at_sign_in(&args(&["anygear"])));
+    }
 
     #[test]
     fn opens_only_anygears_own_pages() {

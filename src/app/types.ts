@@ -210,6 +210,7 @@ export type CapabilityState =
   | { kind: "live_input"; pedals: string[] }
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
+  | { kind: "ffb_lut" }
   | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[]; layout_options?: number }
   /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
   | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }

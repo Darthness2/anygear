@@ -1,0 +1,21 @@
+AnyGear 0.8.1 makes the first try smoother and lets you help test your device.
+
+New
+- Test this device: click a device's Untested or Experimental badge and AnyGear runs safe checks one at a time, asks what you saw, and puts every change back. The report is shown exactly as it would be sent, and nothing leaves your computer until you choose Send report, Send on GitHub, Copy or Save.
+- Send a device report without a GitHub account.
+- Logitech G29: a Force feedback tab makes a force feedback LUT file for Assetto Corsa and BeamNG.drive. Press Start, the wheel turns by itself for about 45 seconds, then save one .lut file both games load. New and so far only tried on a simulated wheel: keep your hands clear while it runs, and tell us how it went.
+- A short welcome screen the first time you open AnyGear.
+- anygear.app/devices shows the best-known devices first, with what has been seen working.
+
+Fixed
+- Linux: the .deb and .rpm now install the device rules, so AnyGear can open your devices without root. If access is still refused, AnyGear says what to do.
+- macOS: the app is now signed ad hoc, so Apple silicon Macs offer Open anyway instead of saying the app is damaged.
+- A device's page no longer re-reads the device and its profiles every 2 seconds.
+- Add a device shows an error instead of doing nothing.
+- Test this device no longer jumps back to the start while a check is running.
+
+Good to know
+- 3 devices are verified on real hardware; about 2,300 more are supported from public facts and need testers. AnyGear reads their limits from the device, checks every change, and saves how each device was before its first change as the Original profile.
+- Razer mice may only work in the desktop app, not in the browser. Bluetooth connections aren't supported yet.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
