@@ -1,4 +1,4 @@
-import type { FfbLut, FfbStep, GameStatus } from "./ffbRun.ts";
+import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
 import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
 import type {
   AudioDevice,
@@ -659,35 +659,62 @@ export function mockLut(steps: FfbStep[]): FfbLut {
   return { clipped: false, noisy: false, response: curve, points, dead_zone: dead, text: points.map(([x, y]) => `${x.toFixed(3)}|${y.toFixed(3)}`).join("\n") + "\n" };
 }
 
-const mockInstalled = new Set<string>();
+/** What is in the mock games: Assetto Corsa starts with another tool's LUT, not in use. */
+const MOCK_OTHER = "lutgen-g29.lut";
+const mockOtherText = Array.from({ length: 21 }, (_, i) => `${i * 5}|${(100 * (i / 20) ** 0.6).toFixed(1)}`).join("\n") + "\n";
+const mockFiles: Record<GameStatus["game"], Record<string, string>> = { assetto_corsa: { [MOCK_OTHER]: mockOtherText }, beamng: {} };
+const mockActive: Record<GameStatus["game"], string | null> = { assetto_corsa: null, beamng: null };
+const isOurs = (text: string | undefined) => !!text?.startsWith("0.000|0.000");
 
 /** Assetto Corsa and BeamNG as if both were installed, with whatever was put in this session. */
-export async function mockGames(method: "list" | "install" | "remove", game?: GameStatus["game"]): Promise<GameStatus[]> {
+export async function mockGames(method: "list" | "install" | "use" | "remove", game?: GameStatus["game"], file?: string, text?: string): Promise<GameStatus[]> {
   await new Promise((r) => setTimeout(r, 150));
-  if (game && method === "install") mockInstalled.add(game);
-  if (game && method === "remove") mockInstalled.delete(game);
+  if (game === "assetto_corsa" && file) {
+    if (method === "install" && text) [mockFiles.assetto_corsa[file], mockActive.assetto_corsa] = [text, file];
+    if (method === "use" && mockFiles.assetto_corsa[file]) mockActive.assetto_corsa = file;
+    if (method === "remove") {
+      if (isOurs(mockFiles.assetto_corsa[file])) delete mockFiles.assetto_corsa[file];
+      mockActive.assetto_corsa = null;
+    }
+  }
+  if (game === "beamng") {
+    if (method === "install" && text) [mockFiles.beamng["wheel.lut"], mockActive.beamng] = [text, "wheel.lut"];
+    if (method === "remove") [mockFiles.beamng, mockActive.beamng] = [{}, null];
+  }
+  const acOn = mockActive.assetto_corsa;
   const ac: GameStatus = {
     game: "assetto_corsa",
     name: "Assetto Corsa",
     found: true,
     folder: "C:\\Users\\you\\Documents\\Assetto Corsa\\cfg",
-    active: mockInstalled.has("assetto_corsa") ? "logitech-g29-driving-force.lut" : null,
-    ours: mockInstalled.has("assetto_corsa"),
-    notes: mockInstalled.has("assetto_corsa") ? ["Takes effect the next time Assetto Corsa starts."] : ["Assetto Corsa isn't using a LUT now."],
-    can_remove: mockInstalled.has("assetto_corsa"),
+    active: acOn,
+    ours: isOurs(acOn ? mockFiles.assetto_corsa[acOn] : undefined),
+    notes: acOn ? ["Takes effect the next time Assetto Corsa starts."] : ["Assetto Corsa isn't using a LUT now."],
+    can_remove: !!acOn,
   };
+  const beamOn = mockActive.beamng;
   const beam: GameStatus = {
     game: "beamng",
     name: "BeamNG.drive",
     found: true,
     folder: "C:\\Users\\you\\AppData\\Local\\BeamNG\\BeamNG.drive\\current\\settings\\inputmaps",
-    active: mockInstalled.has("beamng") ? "wheel.lut" : null,
-    ours: mockInstalled.has("beamng"),
-    notes: mockInstalled.has("beamng")
+    active: beamOn,
+    ours: !!beamOn,
+    notes: beamOn
       ? ['BeamNG uses it only with "Use response correction curve" turned on: Options, Controls, your wheel, force feedback settings. Then press Ctrl+L in the game or restart it.']
       : [],
-    can_remove: mockInstalled.has("beamng"),
+    can_remove: !!beamOn,
   };
   const all = [ac, beam];
   return game && method !== "list" ? all.filter((g) => g.game === game) : all;
+}
+
+/** The LUT files in the mock games' folders. */
+export async function mockGameLuts(): Promise<GameLut[]> {
+  await new Promise((r) => setTimeout(r, 100));
+  return (Object.keys(mockFiles) as GameStatus["game"][]).flatMap((game) =>
+    Object.entries(mockFiles[game])
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([file, text]) => ({ game, file, text, active: mockActive[game] === file, ours: isOurs(text), backup: false })),
+  );
 }
