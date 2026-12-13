@@ -2,6 +2,8 @@
 
 One free, open-source app to set up the keyboards, mice and racing wheels you plug in, whatever
 the brand. AnyGear runs on Windows, macOS and Linux, and in Chrome or Edge with nothing to install.
+It can also measure a racing wheel and make a [force feedback LUT](#force-feedback-luts-for-assetto-corsa-and-beamngdrive)
+for Assetto Corsa and BeamNG.drive.
 
 - **Download:** [anygear.app/download](https://anygear.app/download)
 - **Use it in your browser:** [anygear.app/app](https://anygear.app/app)
@@ -17,7 +19,7 @@ the brand. AnyGear runs on Windows, macOS and Linux, and in Chrome or Edge with 
 | Razer mice | DPI, polling rate, battery |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
-| Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights |
+| Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 
 **3 devices are verified on real hardware; about 2,300 need testers.** The verified ones are the
@@ -26,6 +28,23 @@ Untested: AnyGear reads their limits from the device itself and checks every cha
 has tried them yet. If you have one, click its Untested badge in the app and run Test this device:
 Send report sends the result to the maintainer with no account needed, or you can
 [post it on GitHub](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
+
+## Force feedback LUTs for Assetto Corsa and BeamNG.drive
+
+Wheels answer weak forces unevenly, so small details in a game get lost. AnyGear measures your
+wheel and writes a LUT, the correction curve both games read, so the force you feel matches the
+force the game asks for.
+
+1. Open the wheel's Force feedback tab and keep your hands off the wheel.
+2. The wheel turns itself while AnyGear measures every push: about 45 seconds (Quick) or 2 minutes
+   (Precise).
+3. The desktop app puts the LUT in Assetto Corsa and BeamNG.drive for you, keeping a backup with
+   an undo. In the browser you download the file and the page says where it goes.
+
+Every LUT you make is kept, so you can compare curves and switch between them. **For now this is
+the Logitech G29 only**, the wheel it was tested on; other wheels need testers.
+
+## Profiles
 
 Profiles save a whole setup per device, and can be exported and imported. Before its first change
 to a device, AnyGear saves how it was as the "Original" profile.
