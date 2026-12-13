@@ -62,7 +62,8 @@ pub trait Controls: Send + Sync {
     fn ffb_step(&self, _device: &PhysicalDevice, _level: f32) -> Result<ffb::Step, String> {
         Err(NO_FFB.into())
     }
-    /// Stops any force and puts the range and centring back to what AnyGear last set.
+    /// Stops any force, puts the range and centring back to what AnyGear last set, and leaves
+    /// the force slot as the wheel's drivers expect it.
     fn ffb_end(&self, _device: &PhysicalDevice) -> Result<(), String> {
         Err(NO_FFB.into())
     }
@@ -607,8 +608,11 @@ impl Controls for HidControls {
             .get("wheel_centering")
             .map_or(0, |v| (*v).min(100) as u8);
         stopped.map_err(|e| format!("The wheel didn't stop: {e}"))?;
+        // Last, slot 1 goes back to playing a zero force as the drivers left it; stopped, a
+        // game's forces would vanish until the wheel was turned off and on.
         logitech_wheel::set_range(&t, range)
             .and_then(|_| logitech_wheel::set_centering(&t, centering))
+            .and_then(|_| t.write(&logitech_wheel::idle_force_report()))
             .map_err(|e| format!("The wheel didn't take its settings back: {e}"))
     }
 

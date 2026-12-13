@@ -249,6 +249,122 @@
   line-height: 1.65;
 }
 
+/* Force feedback LUT feature: text beside a drawn curve */
+
+.lut {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: var(--space-8);
+  align-items: center;
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.lut h2 {
+  margin-top: var(--space-4);
+  font-size: var(--text-xl);
+}
+
+.lut-text > p {
+  margin-top: var(--space-4);
+  max-width: 62ch;
+  color: var(--fg-muted);
+}
+
+.lut-steps {
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.lut-steps li {
+  display: grid;
+  grid-template-columns: 2.5rem 1fr;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-sm);
+}
+
+.lut-steps .step {
+  color: var(--fg-faint);
+}
+
+.lut-text > .lut-note {
+  font-size: var(--text-sm);
+  color: var(--fg-faint);
+}
+
+.lut .actions {
+  margin-top: var(--space-5);
+}
+
+.lut-figure {
+  margin: 0;
+  padding: var(--space-5);
+}
+
+.lut-figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  fill: none;
+}
+
+.lut-grid {
+  stroke: var(--line);
+  stroke-width: 0.5;
+}
+
+.lut-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.lut-straight {
+  stroke: var(--fg-faint);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.lut-curve {
+  stroke: var(--fg);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.lut-figure figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.lut-key {
+  display: inline-block;
+  width: 14px;
+  margin-right: var(--space-1);
+  vertical-align: middle;
+  border-top: 2px solid var(--fg);
+}
+
+.lut-key-straight {
+  border-top: 1px dashed var(--fg-faint);
+}
+
+.lut-figure-note {
+  width: 100%;
+  color: var(--fg-faint);
+}
+
+@media (max-width: 760px) {
+  .lut {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Roadmap */
 
 .road {
