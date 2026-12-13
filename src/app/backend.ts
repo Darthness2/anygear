@@ -3,7 +3,7 @@ import { onWeb, webBackend } from "./platform.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -114,6 +114,18 @@ export async function gameLuts(): Promise<GameLut[]> {
 export async function gamesCall(method: "install" | "use" | "remove", game: GameStatus["game"], file: string, text?: string): Promise<GameStatus> {
   if (useMock) return (await mockGames(method, game, file, text))[0];
   return invoke<GameStatus>("games_call", { method, game, file, text });
+}
+
+/** Renames or deletes a LUT file in a game's folder. Desktop app only. */
+export async function gamesFile(method: "rename" | "delete", game: GameStatus["game"], file: string, to?: string): Promise<void> {
+  if (useMock) return mockGameFile(method, game, file, to);
+  await invoke("games_file", { method, game, file, to });
+}
+
+/** Shows a game's LUT file in the file manager. Desktop app only. */
+export async function gamesReveal(game: GameStatus["game"], file: string): Promise<void> {
+  if (useMock) return;
+  await invoke("games_reveal", { game, file });
 }
 
 /** Saves a LUT to a file the person picks (a download on the website); false when they cancel. */

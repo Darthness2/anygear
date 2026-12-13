@@ -1,0 +1,9 @@
+AnyGear 0.8.5 lets you manage your force feedback LUTs and shows a G29's pedals in the order they sit.
+
+New
+- Your LUTs: rename any LUT, delete it (AnyGear asks you to confirm), and open the folder it's in. Assetto Corsa's files can be renamed even while the game uses them. BeamNG.drive only reads a file called wheel.lut, so its files keep their names.
+
+Changed
+- The Pedals tab of a Logitech G29 shows clutch, brake and gas from left to right, as they sit under your feet.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

@@ -249,6 +249,56 @@ async fn games_luts() -> Result<Vec<games::GameLut>, String> {
         .map_err(|e| e.to_string())
 }
 
+/// Renames (`rename`, with `to`) or deletes (`delete`) a LUT file in a game's folder.
+#[tauri::command]
+async fn games_file(
+    method: String,
+    game: String,
+    file: String,
+    to: Option<String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = games::Places::here();
+        match method.as_str() {
+            "delete" => games::delete_lut(&p, &game, &file),
+            "rename" => games::rename_lut(&p, &game, &file, to.as_deref().unwrap_or("")),
+            _ => Err("Unknown action.".into()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Shows a game's LUT file in the file manager, selected where the system can.
+#[tauri::command]
+async fn games_reveal(game: String, file: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = games::lut_path(&games::Places::here(), &game, &file)?;
+        reveal(&path).map_err(|e| format!("Couldn't open the folder: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn reveal(path: &std::path::Path) -> std::io::Result<()> {
+    use std::process::Command;
+    #[cfg(target_os = "windows")]
+    {
+        // Explorer wants `/select,"C:\path"` exactly, which normal argument quoting breaks.
+        use std::os::windows::process::CommandExt;
+        Command::new("explorer")
+            .raw_arg(format!("/select,\"{}\"", path.display()))
+            .spawn()?;
+    }
+    #[cfg(target_os = "macos")]
+    Command::new("open").arg("-R").arg(path).spawn()?;
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(path))
+        .spawn()?;
+    Ok(())
+}
+
 /// Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
 /// folder (`use`, with the file's own name) or puts back what was there (`remove`).
 #[tauri::command]
@@ -629,6 +679,8 @@ pub fn run() {
             lut_save,
             games_list,
             games_luts,
+            games_file,
+            games_reveal,
             games_call,
             open_link,
             tray::set_close_to_tray,
