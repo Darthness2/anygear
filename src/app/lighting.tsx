@@ -11,7 +11,19 @@ import { keyStyle, type Board } from "./viaLayout.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
 
-const ZONE_NAMES: Record<string, string> = { keys: "Keys", logo: "Logo", side: "Side light", underglow: "Underglow", backlight: "Backlight" };
+const ZONE_NAMES: Record<string, string> = {
+  keys: "Keys",
+  logo: "Logo",
+  side: "Side light",
+  underglow: "Underglow",
+  backlight: "Backlight",
+  scroll: "Scroll wheel",
+  left: "Left side",
+  right: "Right side",
+};
+
+/** A mouse's zones, drawn on a mouse seen from above. */
+const MOUSE_ZONES = ["backlight", "left", "right", "scroll", "logo"];
 
 /** How a zone looks right now, for the preview. */
 type Look =
@@ -112,6 +124,37 @@ function LightPreview({
       />
     );
   };
+
+  // A mouse: no keys, so its zones are drawn on its body.
+  if (keys.length === 0 && !board) {
+    return (
+      <div className="lp lp-mouse" role="img" aria-label="Lighting preview">
+        <div className="lpm">
+          {MOUSE_ZONES.map((id) => {
+            const z = zone(id);
+            const l = looks.get(id);
+            if (!z || !l) return null;
+            return (
+              <span
+                key={id}
+                className={`lp-strip lpm-${id}`}
+                data-selected={selected === id || undefined}
+                data-look={l.look.kind}
+                data-motion={l.motion}
+                style={
+                  {
+                    "--c": l.look.kind === "solid" ? css(l.look.color) : undefined,
+                    "--glow": glow(z),
+                    "--cycle": `${cycle(z)}s`,
+                  } as React.CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lp" data-painting={paint ? "" : undefined}>

@@ -1,4 +1,4 @@
-//! Razer mice: DPI, polling rate and battery.
+//! Razer mice: DPI, polling rate, battery and lighting.
 //!
 //! Razer's own software talks to a mouse with 90-byte feature reports (SET_REPORT, then
 //! GET_REPORT for the answer), laid out as OpenRazer documents them (GPL-2.0-or-later; protocol
@@ -25,17 +25,22 @@
 //! | 00 C0 / 00 40 | polling rate on newer mice, in the second byte: 1 = 8000 Hz, 2 = 4000, 4 = 2000, 8 = 1000, 0x10 = 500, 0x20 = 250, 0x40 = 125; set once with 0 and once with 1 first, as Razer's software does |
 //! | 07 80 | battery level, 0 to 255 in the second argument byte |
 //! | 07 84 | charging, 1 in the second argument byte |
+//! | 0F 02 | a zone's lighting effect: store (1), zone, effect (0 off, 1 static, 2 breathing, 3 spectrum), then for static and breathing 1 (breathing: also in the fourth byte) and the colour at the sixth to eighth bytes |
+//! | 0F 84 / 0F 04 | a zone's brightness: store, zone, 0 to 255 |
+//!
+//! Zones: 0x01 scroll wheel, 0x04 logo, 0x05 backlight, 0x10 right side, 0x11 left side.
 //!
 //! Which commands each model answers, and its transaction ID, come from OpenRazer's data
-//! (`definitions/razer/mice.tsv`). Every change is read back. Nothing here touches lighting,
-//! macros, the mouse's mode or its firmware.
+//! (`definitions/razer/mice.tsv`). DPI and polling rate are read back. A mouse can't say which
+//! lighting effect it shows, so AnyGear remembers what it set. Nothing here touches macros, the
+//! mouse's mode or its firmware.
 
 use std::cell::Cell;
 use std::fmt;
 use std::io;
 use std::time::Duration;
 
-use crate::capability::CapabilityState;
+use crate::capability::{CapabilityState, LightEffect, LightZone};
 use crate::clock::{self, Instant};
 use crate::transport::Transport;
 
@@ -87,6 +92,163 @@ pub struct Spec {
     pub dpi_max: Option<u16>,
     pub polling: Option<(PollCommand, Vec<u16>)>,
     pub battery: bool,
+    pub lighting: Option<Lighting>,
+}
+
+/// Lighting effects, by the number Razer gives them.
+pub const EFFECT_OFF: u8 = 0;
+pub const EFFECT_STATIC: u8 = 1;
+pub const EFFECT_BREATHING: u8 = 2;
+pub const EFFECT_SPECTRUM: u8 = 3;
+
+/// Brightness as AnyGear shows it: 0 to 100.
+pub const BRIGHTNESS_MAX: u8 = 100;
+
+/// Razer's green, shown until a colour is set.
+const DEFAULT_COLOR: [u8; 3] = [0x44, 0xd6, 0x2c];
+
+/// A mouse's lighting: its zones, the transaction ID its lighting commands take, and which
+/// effects besides a static colour it has. Without an off effect, off is brightness 0.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lighting {
+    pub transaction_id: u8,
+    pub zones: Vec<String>,
+    pub off: bool,
+    pub breathing: bool,
+    pub spectrum: bool,
+}
+
+/// A zone's number in Razer's commands.
+pub fn led_id(zone: &str) -> Option<u8> {
+    Some(match zone {
+        "scroll" => 0x01,
+        "logo" => 0x04,
+        "backlight" => 0x05,
+        "right" => 0x10,
+        "left" => 0x11,
+        _ => return None,
+    })
+}
+
+impl Lighting {
+    pub fn effects(&self) -> Vec<LightEffect> {
+        let effect = |id: u8, name: &str, color: bool| LightEffect {
+            id,
+            name: name.into(),
+            color,
+            speed: false,
+            colorful: false,
+            per_key: false,
+        };
+        let mut out = vec![
+            effect(EFFECT_OFF, "Off", false),
+            effect(EFFECT_STATIC, "Static", true),
+        ];
+        if self.breathing {
+            out.push(effect(EFFECT_BREATHING, "Breathing", true));
+        }
+        if self.spectrum {
+            out.push(effect(EFFECT_SPECTRUM, "Spectrum", false));
+        }
+        out
+    }
+
+    pub fn effect_ok(&self, effect: u8) -> bool {
+        self.effects().iter().any(|e| e.id == effect)
+    }
+
+    /// The effect shown before AnyGear has set one: Razer's own default where the mouse has it.
+    fn default_effect(&self) -> u8 {
+        if self.spectrum {
+            EFFECT_SPECTRUM
+        } else {
+            EFFECT_STATIC
+        }
+    }
+
+    /// One zone as AnyGear last set it (`remembered`, see [`remember`]), with the brightness the
+    /// mouse reports.
+    pub fn zone_state(
+        &self,
+        zone: &str,
+        brightness: Option<u8>,
+        remembered: &std::collections::BTreeMap<String, u16>,
+    ) -> LightZone {
+        let get = |what: &str| remembered.get(&format!("light_{zone}_{what}")).copied();
+        let effect = get("effect")
+            .map(|e| e as u8)
+            .filter(|e| self.effect_ok(*e))
+            .unwrap_or_else(|| self.default_effect());
+        let color = match (get("rg"), get("b")) {
+            (Some(rg), Some(b)) => [(rg >> 8) as u8, rg as u8, b as u8],
+            _ => DEFAULT_COLOR,
+        };
+        // Off without an off command is brightness 0: show the brightness it had before.
+        let brightness = match brightness {
+            Some(b) if effect != EFFECT_OFF || self.off => b,
+            _ => get("brightness").map_or(BRIGHTNESS_MAX, |b| (b as u8).min(BRIGHTNESS_MAX)),
+        };
+        LightZone {
+            id: zone.into(),
+            effect,
+            effects: self.effects(),
+            brightness,
+            brightness_max: BRIGHTNESS_MAX,
+            speed: 0,
+            speed_max: 0,
+            color,
+            colorful: false,
+        }
+    }
+}
+
+/// What to remember after setting a zone: the mouse can't be asked which effect it shows.
+pub fn remember(zone: &str, effect: u8, brightness: u8, color: [u8; 3]) -> Vec<(String, u16)> {
+    vec![
+        (format!("light_{zone}_effect"), u16::from(effect)),
+        (format!("light_{zone}_brightness"), u16::from(brightness)),
+        (
+            format!("light_{zone}_rg"),
+            u16::from(color[0]) << 8 | u16::from(color[1]),
+        ),
+        (format!("light_{zone}_b"), u16::from(color[2])),
+    ]
+}
+
+/// 0-100 to Razer's 0-255, and back.
+fn to_razer(brightness: u8) -> u8 {
+    ((u16::from(brightness.min(BRIGHTNESS_MAX)) * 255 + 50) / 100) as u8
+}
+fn from_razer(level: u8) -> u8 {
+    ((u16::from(level) * 100 + 127) / 255) as u8
+}
+
+/// The `0x1f:logo,scroll:off,breath,spectrum` column.
+fn parse_lighting(field: &str) -> Option<Lighting> {
+    let mut parts = field.split(':');
+    let transaction_id = u8::from_str_radix(parts.next()?.strip_prefix("0x")?, 16).ok()?;
+    let zones: Vec<String> = parts
+        .next()?
+        .split(',')
+        .map(|z| z.trim().to_string())
+        .collect();
+    if !TRANSACTION_IDS.contains(&transaction_id)
+        || zones.is_empty()
+        || !zones.iter().all(|z| led_id(z).is_some())
+    {
+        return None;
+    }
+    let effects: Vec<&str> = parts
+        .next()
+        .map(|e| e.split(',').collect())
+        .unwrap_or_default();
+    Some(Lighting {
+        transaction_id,
+        zones,
+        off: effects.contains(&"off"),
+        breathing: effects.contains(&"breath"),
+        spectrum: effects.contains(&"spectrum"),
+    })
 }
 
 impl Spec {
@@ -97,7 +259,8 @@ impl Spec {
 }
 
 /// One line of `definitions/razer/mice.tsv`: product ID, name, highest DPI, polling command and
-/// rates (`1:125,500,1000`), transaction ID and `battery`. `None` for a line that doesn't
+/// rates (`1:125,500,1000`), transaction ID, `battery` and lighting
+/// (`0x1f:logo,scroll:off,breath,spectrum`). `None` for a line that doesn't
 /// describe a mouse AnyGear could change.
 pub fn parse_line(line: &str) -> Option<(u16, String, Spec)> {
     if line.starts_with('#') || line.trim().is_empty() {
@@ -139,6 +302,11 @@ pub fn parse_line(line: &str) -> Option<(u16, String, Spec)> {
         return None;
     }
     let battery = fields.next().is_some_and(|b| b.trim() == "battery");
+    let lighting = fields
+        .next()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .and_then(parse_lighting);
     if name.is_empty() || (dpi_max.is_none() && polling.is_none()) {
         return None;
     }
@@ -150,6 +318,7 @@ pub fn parse_line(line: &str) -> Option<(u16, String, Spec)> {
             dpi_max,
             polling,
             battery,
+            lighting,
         },
     ))
 }
@@ -383,6 +552,66 @@ impl<T: Transport> Razer<T> {
         let a = self.exchange(0x07, 0x84, 0x02, &[])?;
         Ok(a[1] == 1)
     }
+
+    /// A lighting command: with the transaction ID OpenRazer gives lighting on this model,
+    /// which can differ from the mouse's own, then as any other command.
+    fn light_exchange(
+        &self,
+        tid: u8,
+        id: u8,
+        size: u8,
+        args: &[u8],
+    ) -> Result<[u8; ARGS_LEN], RazerError> {
+        match self.once(tid, 0x0f, id, size, args, ANSWER_WAIT) {
+            Err(RazerError::NoReply) if tid != self.tid.get() => {
+                self.exchange(0x0f, id, size, args)
+            }
+            other => other,
+        }
+    }
+
+    /// A zone's brightness, 0 to 100.
+    pub fn brightness(&self, light: &Lighting, zone: &str) -> Result<u8, RazerError> {
+        let led = led_id(zone).ok_or(RazerError::Unsupported)?;
+        let a = self.light_exchange(light.transaction_id, 0x84, 0x03, &[KEEP, led])?;
+        Ok(from_razer(a[2]))
+    }
+
+    /// Sets a zone's effect, colour and brightness (0 to 100).
+    pub fn set_light(
+        &self,
+        light: &Lighting,
+        zone: &str,
+        effect: u8,
+        brightness: u8,
+        color: [u8; 3],
+    ) -> Result<(), RazerError> {
+        let led = led_id(zone)
+            .filter(|_| light.zones.iter().any(|z| z == zone) && light.effect_ok(effect))
+            .ok_or(RazerError::Unsupported)?;
+        let tid = light.transaction_id;
+        let [r, g, b] = color;
+        if effect == EFFECT_OFF && !light.off {
+            self.light_exchange(tid, 0x04, 0x03, &[KEEP, led, 0])?;
+            return Ok(());
+        }
+        match effect {
+            EFFECT_OFF | EFFECT_SPECTRUM => {
+                self.light_exchange(tid, 0x02, 0x06, &[KEEP, led, effect, 0, 0, 0])?
+            }
+            EFFECT_STATIC => {
+                self.light_exchange(tid, 0x02, 0x09, &[KEEP, led, effect, 0, 0, 1, r, g, b])?
+            }
+            EFFECT_BREATHING => {
+                self.light_exchange(tid, 0x02, 0x09, &[KEEP, led, effect, 1, 0, 1, r, g, b])?
+            }
+            _ => return Err(RazerError::Unsupported),
+        };
+        if effect != EFFECT_OFF {
+            self.light_exchange(tid, 0x04, 0x03, &[KEEP, led, to_razer(brightness)])?;
+        }
+        Ok(())
+    }
 }
 
 /// The DPI values offered: every 50 from 100 to the highest, plus the one in use.
@@ -403,6 +632,7 @@ pub fn dpi_choices(max: u16, current: u16) -> Vec<u16> {
 pub fn read_all<T: Transport>(
     mouse: &Razer<T>,
     spec: &Spec,
+    remembered: &std::collections::BTreeMap<String, u16>,
 ) -> Result<Vec<CapabilityState>, RazerError> {
     let mut caps = Vec::new();
     let mut last = None;
@@ -433,6 +663,17 @@ pub fn read_all<T: Transport>(
                 changeable: true,
             }),
             Err(e) => last = Some(e),
+        }
+    }
+    if let Some(light) = &spec.lighting {
+        // A zone whose brightness can't be read is still shown, as AnyGear last set it.
+        let zones: Vec<LightZone> = light
+            .zones
+            .iter()
+            .map(|z| light.zone_state(z, mouse.brightness(light, z).ok(), remembered))
+            .collect();
+        if !caps.is_empty() {
+            caps.push(CapabilityState::Lighting { zones });
         }
     }
     if caps.is_empty() {
@@ -502,7 +743,7 @@ mod tests {
             ),
         ]);
         let mouse = Razer::new(mock, 0x3f);
-        let caps = read_all(&mouse, &spec()).unwrap();
+        let caps = read_all(&mouse, &spec(), &Default::default()).unwrap();
         assert_eq!(
             caps[0],
             CapabilityState::Battery {
@@ -651,7 +892,7 @@ mod tests {
                 vec![answer(DONE, 0x3f, 0x00, 0x85, 0x01, &[0x01])],
             ),
         ]);
-        let caps = read_all(&Razer::new(mock, 0x3f), &spec()).unwrap();
+        let caps = read_all(&Razer::new(mock, 0x3f), &spec(), &Default::default()).unwrap();
         assert_eq!(caps.len(), 2);
         assert!(matches!(caps[0], CapabilityState::Dpi { value: 800, .. }));
     }
@@ -670,6 +911,138 @@ mod tests {
         assert!(parse_line("0001\tX\t\t1:2000\t0x1f\t").is_none());
         assert!(parse_line("0001\tX\t16000\t\t0x12\t").is_none());
         assert!(parse_line("0001\tX\t\t\t0x1f\tbattery").is_none());
+        // Lighting: zones and effects, or nothing for a zone AnyGear doesn't know.
+        let light = |l: &str| {
+            parse_line(&format!("0001\tX\t16000\t\t0x1f\t\t{l}"))
+                .unwrap()
+                .2
+                .lighting
+        };
+        assert_eq!(
+            light("0x3f:logo,scroll:off,spectrum"),
+            Some(Lighting {
+                transaction_id: 0x3f,
+                zones: vec!["logo".into(), "scroll".into()],
+                off: true,
+                breathing: false,
+                spectrum: true,
+            })
+        );
+        assert_eq!(light("0x1f:logo").map(|l| l.effects().len()), Some(2));
+        assert_eq!(light("0x1f:wheel"), None);
+        assert_eq!(light(""), None);
+    }
+
+    fn lit_spec(effects: &str) -> Spec {
+        parse_line(&format!(
+            "0099\tRazer Basilisk V3\t26000\t\t0xff\t\t0x1f:logo,scroll:{effects}"
+        ))
+        .unwrap()
+        .2
+    }
+
+    #[test]
+    fn sets_a_zone_with_the_lighting_transaction_id() {
+        let spec = lit_spec("off,breath,spectrum");
+        let light = spec.lighting.clone().unwrap();
+        let ok = |id: u8, size: u8, args: &[u8]| {
+            (
+                sent(0x1f, 0x0f, id, size, args),
+                vec![answer(DONE, 0x1f, 0x0f, id, size, args)],
+            )
+        };
+        let mock = MockTransport::new(vec![
+            ok(0x02, 0x09, &[1, 0x04, 1, 0, 0, 1, 255, 0, 10]),
+            ok(0x04, 0x03, &[1, 0x04, 128]),
+            ok(0x02, 0x09, &[1, 0x01, 2, 1, 0, 1, 0, 0, 255]),
+            ok(0x04, 0x03, &[1, 0x01, 255]),
+            ok(0x02, 0x06, &[1, 0x01, 3, 0, 0, 0]),
+            ok(0x04, 0x03, &[1, 0x01, 0]),
+            ok(0x02, 0x06, &[1, 0x04, 0, 0, 0, 0]),
+        ]);
+        let mouse = Razer::new(mock, 0xff);
+        mouse
+            .set_light(&light, "logo", EFFECT_STATIC, 50, [255, 0, 10])
+            .unwrap();
+        mouse
+            .set_light(&light, "scroll", EFFECT_BREATHING, 100, [0, 0, 255])
+            .unwrap();
+        mouse
+            .set_light(&light, "scroll", EFFECT_SPECTRUM, 0, [0, 0, 0])
+            .unwrap();
+        mouse
+            .set_light(&light, "logo", EFFECT_OFF, 50, [0, 0, 0])
+            .unwrap();
+        assert!(mouse.t.finished());
+        // A zone or effect the mouse doesn't have is refused before anything is sent.
+        assert!(mouse
+            .set_light(&light, "left", EFFECT_STATIC, 50, [0; 3])
+            .is_err());
+        let plain = lit_spec("").lighting.unwrap();
+        assert!(mouse
+            .set_light(&plain, "logo", EFFECT_BREATHING, 50, [0; 3])
+            .is_err());
+    }
+
+    #[test]
+    fn off_without_an_off_effect_is_brightness_zero() {
+        let light = lit_spec("spectrum").lighting.unwrap();
+        let mock = MockTransport::new(vec![(
+            sent(0x1f, 0x0f, 0x04, 0x03, &[1, 0x04, 0]),
+            vec![answer(DONE, 0x1f, 0x0f, 0x04, 0x03, &[1, 0x04, 0])],
+        )]);
+        let mouse = Razer::new(mock, 0xff);
+        mouse
+            .set_light(&light, "logo", EFFECT_OFF, 70, [0; 3])
+            .unwrap();
+        assert!(mouse.t.finished());
+        // Shown as off, with the brightness it had, which comes back when it's turned on.
+        let remembered = remember("logo", EFFECT_OFF, 70, [1, 2, 3])
+            .into_iter()
+            .collect();
+        let zone = light.zone_state("logo", Some(0), &remembered);
+        assert_eq!(
+            (zone.effect, zone.brightness, zone.color),
+            (EFFECT_OFF, 70, [1, 2, 3])
+        );
+        // Never set: Razer's default.
+        let zone = light.zone_state("scroll", Some(40), &Default::default());
+        assert_eq!((zone.effect, zone.brightness), (EFFECT_SPECTRUM, 40));
+    }
+
+    #[test]
+    fn reads_each_zones_brightness() {
+        let spec = lit_spec("off");
+        let mock = MockTransport::new(vec![
+            (
+                sent(0xff, 0x04, 0x85, 0x07, &[0]),
+                vec![answer(
+                    DONE,
+                    0xff,
+                    0x04,
+                    0x85,
+                    0x07,
+                    &[0, 0x03, 0x20, 0x03, 0x20],
+                )],
+            ),
+            (
+                sent(0x1f, 0x0f, 0x84, 0x03, &[1, 0x04]),
+                vec![answer(DONE, 0x1f, 0x0f, 0x84, 0x03, &[1, 0x04, 255])],
+            ),
+            (
+                sent(0x1f, 0x0f, 0x84, 0x03, &[1, 0x01]),
+                vec![answer(DONE, 0x1f, 0x0f, 0x84, 0x03, &[1, 0x01, 64])],
+            ),
+        ]);
+        let caps = read_all(&Razer::new(mock, 0xff), &spec, &Default::default()).unwrap();
+        let CapabilityState::Lighting { zones } = &caps[1] else {
+            panic!("no lighting");
+        };
+        assert_eq!(
+            zones.iter().map(|z| z.brightness).collect::<Vec<_>>(),
+            vec![100, 25]
+        );
+        assert_eq!(zones[0].effect, EFFECT_STATIC);
     }
 
     #[test]

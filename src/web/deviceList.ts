@@ -140,11 +140,12 @@ export function fromVia(tsv: string): ListedDevice[] {
 /** definitions/razer/mice.tsv: Razer mice, from OpenRazer's facts. */
 export function fromRazer(tsv: string): ListedDevice[] {
   return rows(tsv).map((line) => {
-    const [pid, name, dpi, poll, , battery] = line.split("\t");
+    const [pid, name, dpi, poll, , battery, lighting] = line.split("\t");
     const caps = new Set<string>();
     if (dpi?.trim()) caps.add("dpi");
     if (poll?.trim()) caps.add("polling_rate");
     if (battery?.trim()) caps.add("battery");
+    if (lighting?.trim()) caps.add("lighting");
     return { ...NO_EVIDENCE, id: `razer-${pid}`, name, kind: "mouse", common: true, ids: [`1532:${pid}`], receiver: false, can: plain(caps), source: "razer" };
   });
 }

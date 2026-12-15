@@ -3473,6 +3473,72 @@ a.titlebar-brand {
   gap: var(--space-2);
 }
 
+/* A mouse from above: its body, with each lighting zone where it sits on the mouse. */
+.lp-mouse {
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+}
+
+.lpm {
+  position: relative;
+  width: 112px;
+  height: 176px;
+  border: 1px solid var(--line-strong);
+  border-radius: 56px 56px 50px 50px;
+  background: linear-gradient(180deg, var(--bg-hover), var(--bg-raised));
+}
+
+/* The split between the two buttons, down to the scroll wheel. */
+.lpm::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 68px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.lpm .lp-strip {
+  position: absolute;
+}
+
+.lpm-scroll {
+  top: 22px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 30px;
+}
+
+.lpm-logo {
+  bottom: 36px;
+  left: calc(50% - 14px);
+  width: 28px;
+  height: 28px;
+}
+
+.lpm-left,
+.lpm-right {
+  top: 64px;
+  width: 5px;
+  height: 72px;
+}
+
+.lpm-left {
+  left: -3px;
+}
+
+.lpm-right {
+  right: -3px;
+}
+
+/* Underglow round the edge. */
+.lpm-backlight {
+  inset: -5px;
+  z-index: -1;
+  border-radius: 60px 60px 54px 54px;
+}
+
 /* Underglow: light along the bottom edge, under the board. */
 .lp-underglow {
   left: var(--space-5);

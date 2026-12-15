@@ -596,6 +596,10 @@ impl Definition {
                     && self.light_zones.iter().flatten().any(|z| z == zone)
                     && *brightness <= 100
                     && self.via.as_ref().is_none_or(|v| v.effect_ok(zone, *effect))
+                    && self
+                        .razer
+                        .as_ref()
+                        .is_none_or(|r| r.lighting.as_ref().is_some_and(|l| l.effect_ok(*effect)))
             }
             CapabilityValue::LayoutOptions(value) => {
                 self.allows_name("layout_options")
@@ -897,8 +901,8 @@ fn via_keyboard(line: &str) -> Option<Definition> {
     })
 }
 
-/// A Razer mouse from its line in `definitions/razer/mice.tsv`: its DPI, polling rate and
-/// battery, as far as OpenRazer's data says it has them. Never tried by AnyGear.
+/// A Razer mouse from its line in `definitions/razer/mice.tsv`: its DPI, polling rate, battery
+/// and lighting, as far as OpenRazer's data says it has them. Never tried by AnyGear.
 fn razer_mouse(line: &str) -> Option<Definition> {
     let (product_id, name, spec) = crate::razer::parse_line(line)?;
     let mut capabilities = Vec::new();
@@ -911,6 +915,10 @@ fn razer_mouse(line: &str) -> Option<Definition> {
     if spec.polling.is_some() {
         capabilities.push("polling_rate".into());
     }
+    if spec.lighting.is_some() {
+        capabilities.push("lighting".into());
+    }
+    let light_zones = spec.lighting.as_ref().map(|l| l.zones.clone());
     Some(Definition {
         id: format!("razer-{product_id:04x}"),
         name,
@@ -934,7 +942,7 @@ fn razer_mouse(line: &str) -> Option<Definition> {
         dead_zone: None,
         key_pair_slots: None,
         tap_term: None,
-        light_zones: None,
+        light_zones,
         layers: None,
         buttons: None,
         rev_lights: None,
