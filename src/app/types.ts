@@ -110,6 +110,28 @@ export interface ProfileList {
   active: string | null;
   /** Changed since the active profile was saved or applied. */
   changed: boolean;
+  /** Apps that switch the device to a profile when they come to the front (desktop app). */
+  apps?: AppLink[];
+  /** The profile for apps without a link; null leaves the device as it is. */
+  fallback?: string | null;
+}
+
+/** Mirrors `anygear_core::profiles::AppLink`. */
+export interface AppLink {
+  /** The program's name, lower case: "game.exe", "safari". */
+  app: string;
+  profile: string;
+}
+
+/** What the service's `apps.recent` returns. */
+export interface RecentApps {
+  /** False when the service can't see which app is in front. */
+  watching: boolean;
+  /** Why not, in words for people. */
+  reason: string | null;
+  current: string | null;
+  /** Most recent first. */
+  recent: string[];
 }
 
 export interface Profile {

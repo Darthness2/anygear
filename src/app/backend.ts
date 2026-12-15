@@ -3,7 +3,7 @@ import { onWeb, webBackend } from "./platform.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -14,6 +14,7 @@ import type {
   LiveInputs,
   Profile,
   ProfileList,
+  RecentApps,
   ServiceStatus,
 } from "./types.ts";
 
@@ -196,6 +197,26 @@ export async function profiles(d: Device, method: ProfileAction, name?: string, 
   if (useMock) return mockProfiles(d, method, name, to) as ProfileList;
   if (onWeb) return web<ProfileList>(`profiles.${method}`, { ...ref(d), name, to });
   return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, to });
+}
+
+/** Per-app profiles work only in the desktop app: a web page can't see which app is in front. */
+export const perAppProfiles = inTauri || useMock;
+
+type AppAction = "link_app" | "unlink_app" | "set_fallback";
+
+/**
+ * Links `app` to profile `name`, unlinks `app`, or sets the profile for apps without a link
+ * (`name`; empty for none).
+ */
+export async function profileApps(d: Device, method: AppAction, name: string, app = ""): Promise<ProfileList> {
+  if (useMock) return mockProfiles(d, method, name, "", app) as ProfileList;
+  return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, app });
+}
+
+/** The app in front and the apps seen lately, to pick one to link. */
+export async function recentApps(): Promise<RecentApps> {
+  if (useMock) return mockRecentApps();
+  return invoke<RecentApps>("apps_recent");
 }
 
 /** Applies a saved profile: only what differs is changed. */

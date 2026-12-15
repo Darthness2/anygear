@@ -1,5 +1,6 @@
 //! The AnyGear background service: the only process that touches devices.
 
+pub mod apps;
 pub mod handlers;
 
 use std::io;
@@ -67,6 +68,33 @@ impl Server {
             });
         }
     }
+}
+
+/// Watches which app is in front, on a thread of its own, and switches device profiles when it
+/// changes. Runs until the process ends.
+pub fn watch_apps(ctx: Arc<Context>) {
+    std::thread::spawn(move || {
+        let mut foreground = apps::Foreground::default();
+        loop {
+            match foreground.read() {
+                Ok(app) => {
+                    ctx.watching(Ok(()));
+                    if let Some(app) = app {
+                        for s in ctx.app_in_front(&app) {
+                            if let Some(e) = &s.error {
+                                eprintln!(
+                                    "anygeard: couldn't switch {} to {}: {e}",
+                                    s.device, s.profile
+                                );
+                            }
+                        }
+                    }
+                }
+                Err(reason) => ctx.watching(Err(reason)),
+            }
+            std::thread::sleep(apps::EVERY);
+        }
+    });
 }
 
 /// Claims the endpoint and serves it. Returns only if the endpoint cannot be claimed.

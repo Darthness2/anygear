@@ -50,6 +50,45 @@ pub struct ProfileList {
     pub active: Option<String>,
     /// Something was changed since the active profile was saved or applied.
     pub changed: bool,
+    /// Apps that switch the device to a profile when they come to the front.
+    #[serde(default)]
+    pub apps: Vec<AppLink>,
+    /// The profile to go back to when an app without a link comes to the front; `None` keeps
+    /// whatever is on the device.
+    #[serde(default)]
+    pub fallback: Option<String>,
+}
+
+/// One app and the profile it switches a device to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppLink {
+    /// The app's program name, as `clean_app` gives it ("game.exe", "Safari").
+    pub app: String,
+    pub profile: String,
+}
+
+/// More links than anyone needs on one device.
+pub const MAX_APP_LINKS: usize = 100;
+const MAX_APP: usize = 100;
+
+/// An app name as links keep it: the program's file name only, trimmed, compared without
+/// case. `None` when it can't be used.
+pub fn clean_app(app: &str) -> Option<String> {
+    let name = app.trim();
+    let name = name.rsplit(['/', '\\']).next().unwrap_or(name).trim();
+    let ok =
+        !name.is_empty() && name.chars().count() <= MAX_APP && !name.chars().any(char::is_control);
+    ok.then(|| name.to_lowercase())
+}
+
+/// The profile a device should switch to when `app` comes to the front: its link, else the
+/// fallback; `None` leaves the device as it is.
+pub fn pick<'a>(apps: &'a [AppLink], fallback: Option<&'a str>, app: &str) -> Option<&'a str> {
+    let app = clean_app(app)?;
+    apps.iter()
+        .find(|l| l.app == app)
+        .map(|l| l.profile.as_str())
+        .or(fallback)
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -60,6 +99,11 @@ struct DeviceFile {
     changed: bool,
     #[serde(default)]
     profiles: Vec<Profile>,
+    /// App name (as `clean_app` gives it) to profile name.
+    #[serde(default)]
+    apps: BTreeMap<String, String>,
+    #[serde(default)]
+    fallback: Option<String>,
 }
 
 /// Where profiles live: next to `settings.json`.
@@ -209,7 +253,84 @@ impl Profiles {
             profiles,
             active: file.active,
             changed: file.changed,
+            apps: file
+                .apps
+                .into_iter()
+                .map(|(app, profile)| AppLink { app, profile })
+                .collect(),
+            fallback: file.fallback,
         }
+    }
+
+    /// Whether `name` is one of the device's profiles, the original included.
+    fn exists(&self, device: &str, file: &DeviceFile, name: &str) -> bool {
+        if name == ORIGINAL {
+            self.original(device).is_some()
+        } else {
+            file.profiles.iter().any(|p| p.name == name)
+        }
+    }
+
+    /// Makes `app` switch the device to `profile` when it comes to the front.
+    pub fn link_app(&self, device: &str, app: &str, profile: &str) -> io::Result<()> {
+        let _hold = self.hold();
+        let app = clean_app(app).ok_or_else(|| invalid("That app name can't be used."))?;
+        let mut file = self.load_for_change(device)?;
+        if !self.exists(device, &file, profile) {
+            return Err(invalid("That profile doesn't exist."));
+        }
+        if !file.apps.contains_key(&app) && file.apps.len() >= MAX_APP_LINKS {
+            return Err(invalid(
+                "This device already switches for 100 apps. Remove one first.",
+            ));
+        }
+        file.apps.insert(app, profile.to_string());
+        self.store(device, &file)
+    }
+
+    pub fn unlink_app(&self, device: &str, app: &str) -> io::Result<()> {
+        let _hold = self.hold();
+        let app = clean_app(app).unwrap_or_default();
+        let mut file = self.load_for_change(device)?;
+        if file.apps.remove(&app).is_none() {
+            return Err(invalid("That app isn't linked to a profile."));
+        }
+        self.store(device, &file)
+    }
+
+    /// The profile for apps without a link; `None` (or an empty name) leaves the device as it is.
+    pub fn set_fallback(&self, device: &str, profile: Option<&str>) -> io::Result<()> {
+        let _hold = self.hold();
+        let mut file = self.load_for_change(device)?;
+        let profile = profile.filter(|p| !p.is_empty());
+        if let Some(name) = profile {
+            if !self.exists(device, &file, name) {
+                return Err(invalid("That profile doesn't exist."));
+            }
+        }
+        file.fallback = profile.map(str::to_string);
+        self.store(device, &file)
+    }
+
+    /// The devices ("vvvv:pppp") that switch profiles for some app, or have a fallback.
+    pub fn switching_devices(&self) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(&self.dir) else {
+            return Vec::new();
+        };
+        let mut devices: Vec<String> = entries
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter_map(|name| {
+                let base = name.strip_suffix(".json")?;
+                // "046d-c539.json", not ".original.json" or ".damaged.json".
+                (base.len() == 9 && base.as_bytes()[4] == b'-').then(|| base.replace('-', ":"))
+            })
+            .filter(|device| {
+                let file = self.load(device);
+                !file.apps.is_empty() || file.fallback.is_some()
+            })
+            .collect();
+        devices.sort();
+        devices
     }
 
     pub fn get(&self, device: &str, name: &str) -> Option<Profile> {
@@ -281,6 +402,14 @@ impl Profiles {
             .find(|p| p.name == from)
             .ok_or_else(|| invalid("That profile doesn't exist."))?;
         profile.name = to.clone();
+        for linked in file.apps.values_mut() {
+            if linked == from {
+                linked.clone_from(&to);
+            }
+        }
+        if file.fallback.as_deref() == Some(from) {
+            file.fallback = Some(to.clone());
+        }
         if file.active.as_deref() == Some(from) {
             file.active = Some(to);
         }
@@ -297,6 +426,11 @@ impl Profiles {
         }
         if file.active.as_deref() == Some(name) {
             file.active = None;
+        }
+        // An app linked to a deleted profile no longer switches anything.
+        file.apps.retain(|_, linked| linked != name);
+        if file.fallback.as_deref() == Some(name) {
+            file.fallback = None;
         }
         self.store(device, &file)
     }
@@ -934,6 +1068,53 @@ mod tests {
         let refused = p.save(profile("original"), true).unwrap_err().to_string();
         assert!(refused.starts_with("Original is kept"), "{refused}");
         assert!(p.save(profile("   "), true).is_err());
+    }
+
+    #[test]
+    fn apps_switch_to_their_profile_and_follow_renames_and_deletes() {
+        let p = temp("apps");
+        let d = "373b:1220";
+        p.save(profile("Gaming"), true).unwrap();
+        p.save(profile("Typing"), true).unwrap();
+        assert!(p.link_app(d, "game.exe", "Nope").is_err());
+        p.link_app(d, r"C:\Games\Game.EXE", "Gaming").unwrap();
+        p.set_fallback(d, Some("Typing")).unwrap();
+        let list = p.list(d);
+        assert_eq!(
+            list.apps,
+            [AppLink {
+                app: "game.exe".into(),
+                profile: "Gaming".into()
+            }]
+        );
+        assert_eq!(
+            pick(&list.apps, list.fallback.as_deref(), "/x/GAME.exe"),
+            Some("Gaming")
+        );
+        assert_eq!(
+            pick(&list.apps, list.fallback.as_deref(), "notepad.exe"),
+            Some("Typing")
+        );
+        assert_eq!(pick(&list.apps, None, "notepad.exe"), None);
+        assert_eq!(p.switching_devices(), [d]);
+
+        p.rename(d, "Gaming", "Racing").unwrap();
+        let list = p.list(d);
+        assert_eq!(list.apps[0].profile, "Racing");
+        p.delete(d, "Typing").unwrap();
+        assert_eq!(p.list(d).fallback, None);
+        p.delete(d, "Racing").unwrap();
+        assert!(p.list(d).apps.is_empty());
+        assert!(p.switching_devices().is_empty());
+        assert!(p.unlink_app(d, "game.exe").is_err());
+    }
+
+    #[test]
+    fn app_names_keep_only_the_program_name() {
+        assert_eq!(clean_app("  /usr/bin/Firefox ").as_deref(), Some("firefox"));
+        assert_eq!(clean_app(r"C:\x\Game.exe").as_deref(), Some("game.exe"));
+        assert_eq!(clean_app("   "), None);
+        assert_eq!(clean_app("a\u{7}b"), None);
     }
 
     #[test]

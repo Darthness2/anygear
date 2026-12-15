@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
-import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
+import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
@@ -165,6 +165,18 @@ export function DevicePage({
           show({ tone: "ok", text: "Profile imported. Pick it in the list to apply it." });
           break;
         }
+        case "link":
+          setProfileList(await profileApps(device, "link_app", a.name, a.app));
+          show({ tone: "ok", text: `${a.name} switches on when ${a.app.trim()} is in front` });
+          break;
+        case "unlink":
+          setProfileList(await profileApps(device, "unlink_app", "", a.app));
+          show({ tone: "ok", text: `${a.app} no longer switches profiles` });
+          break;
+        case "fallback":
+          setProfileList(await profileApps(device, "set_fallback", a.name));
+          show({ tone: "ok", text: a.name ? `Other apps switch to ${a.name}` : "Other apps keep the current profile" });
+          break;
       }
       return true;
     } catch (error) {
@@ -282,7 +294,7 @@ export function DevicePage({
           )}
           {/* Last, so its menu opens leftward inside the page. */}
           {profileList && controls && controls.state.status === "ready" && !testing && (
-            <ProfileMenu list={profileList} busy={busy} onAction={onProfile} />
+            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} onAction={onProfile} />
           )}
         </div>
       </header>
