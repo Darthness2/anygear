@@ -11,7 +11,11 @@ pub const BATTERY_STATUS: u16 = 0x1000;
 pub const BATTERY_VOLTAGE: u16 = 0x1001;
 pub const UNIFIED_BATTERY: u16 = 0x1004;
 pub const ADJUSTABLE_DPI: u16 = 0x2201;
+/// Newer mice (Superlight 2, G Pro 2): separate X and Y, and a lift-off distance.
+pub const EXTENDED_DPI: u16 = 0x2202;
 pub const REPORT_RATE: u16 = 0x8060;
+/// Newer mice: rates above 1000 Hz, up to 8000 Hz.
+pub const EXTENDED_REPORT_RATE: u16 = 0x8061;
 pub const ONBOARD_PROFILES: u16 = 0x8100;
 
 const ONBOARD_MODE: u8 = 1;
@@ -121,6 +125,15 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
             choices,
             changeable: host,
         });
+    } else if dev.has(EXTENDED_DPI)? {
+        let choices = ext_dpi_choices(dev)?;
+        let (value, _, _) = ext_dpi(dev)?;
+        dpi_list.clone_from(&choices);
+        out.push(CapabilityState::Dpi {
+            value,
+            choices,
+            changeable: host,
+        });
     }
     if dev.has(REPORT_RATE)? {
         let choices = polling_choices(dev)?;
@@ -130,6 +143,15 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
             choices,
             // With onboard memory on, the rate is changed in the saved profile.
             changeable: host || profile.is_some(),
+        });
+    } else if dev.has(EXTENDED_REPORT_RATE)? {
+        let choices = ext_polling_choices(dev)?;
+        let hz = ext_polling_rate(dev)?;
+        out.push(CapabilityState::PollingRate {
+            hz,
+            choices,
+            // How these mice keep rates above 1000 Hz in onboard memory isn't known yet.
+            changeable: host,
         });
     }
     if let Some(enabled) = onboard {
@@ -235,6 +257,60 @@ fn polling_rate<T: Transport>(dev: &mut Hidpp<T>) -> Result<u16, HidppError> {
     Ok(1000 / u16::from(ms))
 }
 
+/// Extended DPI (0x2202), as Solaar uses it (GPL, facts only). Function 2 lists the DPI
+/// choices for sensor 0, X axis, a page at a time; each answer starts by echoing those three.
+fn ext_dpi_choices<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<u16>, HidppError> {
+    let mut bytes = Vec::new();
+    for page in 0..16u8 {
+        let r = dev.call(EXTENDED_DPI, 2, &[0, 0, page])?;
+        bytes.extend_from_slice(&r[3..]);
+        if bytes.as_chunks::<2>().0.contains(&[0, 0]) {
+            break;
+        }
+    }
+    Ok(decode_dpi_list(&bytes))
+}
+
+/// Function 5: sensor 0's DPI now: X, Y (0 when the mouse has no separate Y) and lift-off
+/// distance, kept as read so a change of DPI leaves them as they were.
+fn ext_dpi<T: Transport>(dev: &mut Hidpp<T>) -> Result<(u16, u16, u8), HidppError> {
+    let r = dev.call(EXTENDED_DPI, 5, &[0])?;
+    let word = |at: usize| u16::from_be_bytes([r[at], r[at + 1]]);
+    let x = if word(1) == 0 { word(3) } else { word(1) };
+    let y = if word(5) == 0 { word(7) } else { word(5) };
+    Ok((x, y, r[9]))
+}
+
+/// Function 6: X, Y and lift-off distance for sensor 0. Y follows X when the mouse has one.
+fn set_ext_dpi<T: Transport>(dev: &mut Hidpp<T>, dpi: u16) -> Result<(), HidppError> {
+    let (_, y, lod) = ext_dpi(dev)?;
+    let [hi, lo] = dpi.to_be_bytes();
+    let [yhi, ylo] = if y == 0 { [0, 0] } else { [hi, lo] };
+    dev.call(EXTENDED_DPI, 6, &[0, hi, lo, yhi, ylo, lod])?;
+    Ok(())
+}
+
+/// Extended report rate (0x8061): rate number i means 125 × 2^i Hz (125 Hz to 8000 Hz).
+fn ext_rate_hz(i: u8) -> Option<u16> {
+    (i <= 6).then(|| 125u16 << i)
+}
+
+/// Function 1: which rates the mouse offers, a bit each, in a big-endian 16-bit mask.
+fn ext_polling_choices<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<u16>, HidppError> {
+    let r = dev.call(EXTENDED_REPORT_RATE, 1, &[])?;
+    let flags = u16::from_be_bytes([r[0], r[1]]);
+    Ok((0..=6u8)
+        .filter(|i| flags >> i & 1 == 1)
+        .filter_map(ext_rate_hz)
+        .collect())
+}
+
+/// Function 2: the rate now, by number.
+fn ext_polling_rate<T: Transport>(dev: &mut Hidpp<T>) -> Result<u16, HidppError> {
+    let i = dev.call(EXTENDED_REPORT_RATE, 2, &[])?[0];
+    ext_rate_hz(i).ok_or(HidppError::Rejected(0))
+}
+
 fn onboard_enabled<T: Transport>(dev: &mut Hidpp<T>) -> Result<bool, HidppError> {
     Ok(dev.call(ONBOARD_PROFILES, 2, &[])?[0] == ONBOARD_MODE)
 }
@@ -262,6 +338,29 @@ fn change_profile<T: Transport>(
 pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result<(), HidppError> {
     let onboard = dev.has(ONBOARD_PROFILES)? && onboard_enabled(dev)?;
     match value {
+        CapabilityValue::Dpi(dpi) if !dev.has(ADJUSTABLE_DPI)? && dev.has(EXTENDED_DPI)? => {
+            if onboard {
+                return Err(HidppError::OnboardMemoryOn);
+            }
+            if !ext_dpi_choices(dev)?.contains(&dpi) {
+                return Err(HidppError::InvalidValue);
+            }
+            set_ext_dpi(dev, dpi)?;
+        }
+        CapabilityValue::PollingRate(hz)
+            if !dev.has(REPORT_RATE)? && dev.has(EXTENDED_REPORT_RATE)? =>
+        {
+            if onboard {
+                return Err(HidppError::OnboardMemoryOn);
+            }
+            if !ext_polling_choices(dev)?.contains(&hz) {
+                return Err(HidppError::InvalidValue);
+            }
+            let i = (0..=6u8)
+                .find(|&i| ext_rate_hz(i) == Some(hz))
+                .ok_or(HidppError::InvalidValue)?;
+            dev.call(EXTENDED_REPORT_RATE, 3, &[i])?;
+        }
         CapabilityValue::Dpi(dpi) => {
             if !dev.has(ADJUSTABLE_DPI)? {
                 return Err(HidppError::Unsupported);
@@ -454,6 +553,111 @@ mod tests {
         assert!(dev.transport().finished());
     }
 
+    /// A Superlight 2-like mouse: unified battery, extended DPI 100..32000 step 50 (X and Y,
+    /// lift-off distance), extended rates 125..8000 Hz, no onboard memory.
+    fn superlight_2_dpi_rate() -> Vec<crate::transport::Exchange> {
+        vec![
+            root(1, ADJUSTABLE_DPI, 0),
+            root(1, EXTENDED_DPI, 9),
+            (
+                req(1, 9, 2, &[0, 0, 0]),
+                vec![rep(
+                    1,
+                    9,
+                    2,
+                    &[0, 0, 0, 0x00, 0x64, 0xe0, 0x32, 0x7d, 0x00, 0, 0],
+                )],
+            ),
+        ]
+    }
+
+    fn ext_dpi_now(x: u16) -> crate::transport::Exchange {
+        let [hi, lo] = x.to_be_bytes();
+        (
+            req(1, 9, 5, &[0]),
+            vec![rep(1, 9, 5, &[0, hi, lo, 0, 0, hi, lo, 0, 0, 2])],
+        )
+    }
+
+    #[test]
+    fn reads_and_sets_a_superlight_2() {
+        let mut script = vec![root(1, UNIFIED_BATTERY, 0), root(1, BATTERY_VOLTAGE, 0)];
+        script.push(root(1, BATTERY_STATUS, 0));
+        script.push(root(1, ONBOARD_PROFILES, 0));
+        script.extend(superlight_2_dpi_rate());
+        script.push(ext_dpi_now(1600));
+        script.extend([
+            root(1, REPORT_RATE, 0),
+            root(1, EXTENDED_REPORT_RATE, 10),
+            // 125, 250, 500, 1000, 2000, 4000 and 8000 Hz.
+            (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[0x00, 0x7f])]),
+            (req(1, 10, 2, &[]), vec![rep(1, 10, 2, &[3])]),
+        ]);
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        let caps = read_all(&mut dev).unwrap();
+        let CapabilityState::Dpi {
+            value,
+            choices,
+            changeable,
+        } = &caps[0]
+        else {
+            panic!("{caps:?}")
+        };
+        assert_eq!(*value, 1600);
+        assert_eq!((choices[0], *choices.last().unwrap()), (100, 32000));
+        assert!(*changeable);
+        assert_eq!(
+            caps[1],
+            CapabilityState::PollingRate {
+                hz: 1000,
+                choices: vec![125, 250, 500, 1000, 2000, 4000, 8000],
+                changeable: true
+            }
+        );
+        assert!(dev.transport().finished());
+
+        // DPI to 800: Y follows X, the lift-off distance stays as read.
+        let mut script = vec![root(1, ONBOARD_PROFILES, 0)];
+        script.extend(superlight_2_dpi_rate());
+        script.push(ext_dpi_now(1600));
+        script.push((
+            req(1, 9, 6, &[0, 0x03, 0x20, 0x03, 0x20, 2]),
+            vec![rep(1, 9, 6, &[])],
+        ));
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(&mut dev, CapabilityValue::Dpi(800)).unwrap();
+        assert!(dev.transport().finished());
+
+        // 8000 Hz is rate number 6.
+        let script = vec![
+            root(1, ONBOARD_PROFILES, 0),
+            root(1, REPORT_RATE, 0),
+            root(1, EXTENDED_REPORT_RATE, 10),
+            (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[0x00, 0x7f])]),
+            (req(1, 10, 3, &[6]), vec![rep(1, 10, 3, &[])]),
+        ];
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        apply(&mut dev, CapabilityValue::PollingRate(8000)).unwrap();
+        assert!(dev.transport().finished());
+    }
+
+    #[test]
+    fn refuses_an_extended_rate_the_mouse_lacks() {
+        let script = vec![
+            root(1, ONBOARD_PROFILES, 0),
+            root(1, REPORT_RATE, 0),
+            root(1, EXTENDED_REPORT_RATE, 10),
+            // Up to 1000 Hz only.
+            (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[0x00, 0x0f])]),
+        ];
+        let mut dev = Hidpp::new(MockTransport::new(script), 1);
+        assert_eq!(
+            apply(&mut dev, CapabilityValue::PollingRate(8000)).unwrap_err(),
+            HidppError::InvalidValue
+        );
+        assert!(dev.transport().finished());
+    }
+
     /// Where the real Superlight has onboard profiles.
     const OB: u8 = 7;
 
@@ -641,7 +845,12 @@ mod tests {
         script.extend(mode(true));
         script.extend([describe(), current(1)]);
         script.extend(sector_reads(1, &bytes));
-        script.extend([root(1, ADJUSTABLE_DPI, 0), root(1, REPORT_RATE, 0)]);
+        script.extend([
+            root(1, ADJUSTABLE_DPI, 0),
+            root(1, EXTENDED_DPI, 0),
+            root(1, REPORT_RATE, 0),
+            root(1, EXTENDED_REPORT_RATE, 0),
+        ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
         let caps = read_all(&mut dev).unwrap();
         assert_eq!(caps, vec![CapabilityState::OnboardMemory { enabled: true }]);

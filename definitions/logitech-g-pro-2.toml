@@ -1,0 +1,22 @@
+# Logitech G Pro 2 Lightspeed, plugged in by cable.
+# Untested: nobody has tried AnyGear with this model yet. Its cable ID 0xc09a comes from an
+# issue report in mevdschee/logirgb (facts only). Its wireless ID isn't known yet, so through
+# its receiver (0xc543) it isn't recognised; a device report from one would add it. Like the
+# Superlight 2 it is expected to use HID++ 0x2202 and 0x8061; the driver asks the mouse which
+# features it has, so whichever it has is used. Its onboard memory uses profile format 7, which
+# AnyGear doesn't read, so DPI steps and buttons aren't offered.
+id = "logitech-g-pro-2"
+name = "Logitech G Pro 2 Lightspeed"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc09a
+
+[dpi]
+min = 100
+max = 44000
