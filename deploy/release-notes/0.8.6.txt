@@ -1,0 +1,12 @@
+AnyGear 0.8.6 adds the Logitech G Pro X Superlight 2 and G Pro 2, switches profiles when you change apps, and leaves devices it can't set up alone.
+
+New
+- Logitech G Pro X Superlight 2 (by cable or through its receiver) and G Pro 2 Lightspeed (by cable for now): battery, DPI, polling rate up to 8000 Hz and onboard memory. Both are Untested: if you have one, Test this device tells us how it went. To change DPI and polling rate, turn onboard memory off first.
+- Per-app profiles: link a profile to a game or app, and AnyGear switches to it when that app comes to the front (desktop app; not on Wayland).
+
+Fixed
+- The website no longer keeps asking a mouse it doesn't support or can't reach for its settings. A Logitech mouse could switch itself off and on while the page was open.
+- A device AnyGear doesn't support now says so, with a button to ask for it.
+- On the website, a Razer mouse says plainly to use the desktop app: browsers keep web pages away from most Razer mice's settings.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
