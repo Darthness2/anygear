@@ -184,8 +184,10 @@ mod tests {
         assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc547 })));
         assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc548 })));
         assert!(!has(json!({ "vendorId": 0x046d, "usagePage": 0xff00 })));
-        // A Superlight 2 by cable has no definition, so it isn't offered.
-        assert!(!has(json!({ "vendorId": 0x046d, "productId": 0xc09b })));
+        // A Logitech product ID with no definition isn't offered just for having HID++.
+        assert!(!has(json!({ "vendorId": 0x046d, "productId": 0xc0ff })));
+        // The Superlight 2 by cable has a definition, so it is.
+        assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc09b })));
         // A VIA keyboard (Keychron Q1).
         assert!(has(json!({ "vendorId": 0x3434, "productId": 0x0100 })));
         // A Razer mouse.
