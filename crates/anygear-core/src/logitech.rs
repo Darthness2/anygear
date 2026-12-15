@@ -1,4 +1,5 @@
-//! The Logitech HID++ 2.0 family: battery, DPI, polling rate and onboard memory, plus the
+//! The Logitech HID++ 2.0 family: battery, DPI, polling rate, onboard memory and lighting
+//! (`logitech_lights`), plus the
 //! profile saved in onboard memory (DPI steps, polling rate and buttons, `logitech_onboard`).
 //! Command layouts follow Solaar's implementation (see the milestone 1 plan).
 
@@ -161,6 +162,9 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
                 })
                 .collect(),
         });
+    }
+    if let Some(zones) = crate::logitech_lights::read(dev)? {
+        out.push(CapabilityState::Lighting { zones });
     }
     Ok(out)
 }
@@ -337,13 +341,20 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
         | CapabilityValue::TapHold { .. }
         | CapabilityValue::Dks { .. }
         | CapabilityValue::PlainKey { .. }
-        | CapabilityValue::Lighting { .. }
         | CapabilityValue::KeyColors(_)
         | CapabilityValue::KeyboardOptions(_)
         | CapabilityValue::KeyMap { .. }
         | CapabilityValue::LayoutOptions(_) => {
             return Err(HidppError::Unsupported);
         }
+        CapabilityValue::Lighting {
+            zone,
+            effect,
+            brightness,
+            speed,
+            color,
+            ..
+        } => crate::logitech_lights::set(dev, &zone, effect, brightness, speed, color)?,
         CapabilityValue::OnboardMemory(enabled) => {
             if !dev.has(ONBOARD_PROFILES)? {
                 return Err(HidppError::Unsupported);
@@ -413,6 +424,7 @@ mod tests {
             root(1, REPORT_RATE, 10),
             (req(1, 10, 0, &[]), vec![rep(1, 10, 0, &[0b1000_1011])]),
             (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[1])]),
+            root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]
     }
 
@@ -581,6 +593,7 @@ mod tests {
             root(1, REPORT_RATE, 9),
             (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
             (req(1, 9, 1, &[]), vec![rep(1, 9, 1, &[1])]),
+            root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
         let caps = read_all(&mut dev).unwrap();
@@ -641,7 +654,11 @@ mod tests {
         script.extend(mode(true));
         script.extend([describe(), current(1)]);
         script.extend(sector_reads(1, &bytes));
-        script.extend([root(1, ADJUSTABLE_DPI, 0), root(1, REPORT_RATE, 0)]);
+        script.extend([
+            root(1, ADJUSTABLE_DPI, 0),
+            root(1, REPORT_RATE, 0),
+            root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
+        ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
         let caps = read_all(&mut dev).unwrap();
         assert_eq!(caps, vec![CapabilityState::OnboardMemory { enabled: true }]);

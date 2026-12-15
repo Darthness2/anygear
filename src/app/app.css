@@ -3532,8 +3532,17 @@ a.titlebar-brand {
   right: -3px;
 }
 
-/* Underglow round the edge. */
-.lpm-backlight {
+/* A Logitech mouse's main light: the strip across the back. */
+.lpm-primary {
+  bottom: 14px;
+  left: 18px;
+  right: 18px;
+  height: 5px;
+}
+
+/* Underglow round the edge, or every light at once. */
+.lpm-backlight,
+.lpm-combined {
   inset: -5px;
   z-index: -1;
   border-radius: 60px 60px 54px 54px;

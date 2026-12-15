@@ -593,7 +593,11 @@ impl Definition {
                 ..
             } => {
                 self.allows_name("lighting")
-                    && self.light_zones.iter().flatten().any(|z| z == zone)
+                    // Logitech mice list no zones: the driver checks the mouse's own.
+                    && self
+                        .light_zones
+                        .as_ref()
+                        .map_or(self.family == "logitech-hidpp20", |zs| zs.iter().any(|z| z == zone))
                     && *brightness <= 100
                     && self.via.as_ref().is_none_or(|v| v.effect_ok(zone, *effect))
                     && self

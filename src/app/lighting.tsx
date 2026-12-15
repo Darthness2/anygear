@@ -20,10 +20,13 @@ const ZONE_NAMES: Record<string, string> = {
   scroll: "Scroll wheel",
   left: "Left side",
   right: "Right side",
+  primary: "Main light",
+  combined: "All lights",
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`primary${n}`, `Light ${n}`])),
 };
 
 /** A mouse's zones, drawn on a mouse seen from above. */
-const MOUSE_ZONES = ["backlight", "left", "right", "scroll", "logo"];
+const MOUSE_ZONES = ["backlight", "combined", "primary", "left", "right", "scroll", "logo"];
 
 /** How a zone looks right now, for the preview. */
 type Look =
