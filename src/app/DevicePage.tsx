@@ -14,7 +14,8 @@ import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { DeviceTest } from "./DeviceTest.tsx";
 import { evidenceDetail } from "./evidence.ts";
-import { reportBug, reportDevice } from "./report.ts";
+import { openExternal, reportBug, reportDevice } from "./report.ts";
+import { deviceRequestUrl } from "../web/links.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { FfbLutCard } from "./ffb.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
@@ -327,12 +328,25 @@ export function DevicePage({
       )}
 
       {load.state === "ready" && controls === null && (
-        <div className="notice panel">
-          <h2>No settings for this device yet</h2>
+        <div className="notice panel" role="status">
+          <h2>{deviceName(device)} isn’t supported yet</h2>
           <p>
-            AnyGear can see it but doesn’t know how to change its settings. Support is added one
-            device family at a time.
+            AnyGear can see it but can’t change its settings, so it leaves it alone: nothing is sent
+            to it.{" "}
+            {/receiver/i.test(deviceName(device))
+              ? "If a mouse or keyboard is paired to this receiver, that one isn’t supported yet. "
+              : ""}
+            Ask for it and we’ll add it; support is added one device family at a time.
           </p>
+          <div className="notice-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => openExternal(deviceRequestUrl({ name: deviceName(device), id: formatId(device) }))}
+            >
+              Ask for this device
+            </button>
+          </div>
         </div>
       )}
 

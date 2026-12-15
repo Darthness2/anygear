@@ -224,7 +224,7 @@ export function App() {
       const item: SidebarItem = {
         key: deviceKey(d),
         name,
-        sub: c === null ? `${kind}, no settings yet` : sleeping ? `${kind}, sleeping` : kind,
+        sub: c === null ? `${kind}, not supported yet` : sleeping ? `${kind}, sleeping` : kind,
         icon: hidIcon(d, c),
         meta: hidMeta(c),
         quiet: c === null,
