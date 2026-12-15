@@ -919,6 +919,9 @@ fn razer_mouse(line: &str) -> Option<Definition> {
     if spec.polling.is_some() {
         capabilities.push("polling_rate".into());
     }
+    if spec.stages.is_some() {
+        capabilities.push("dpi_stages".into());
+    }
     if spec.lighting.is_some() {
         capabilities.push("lighting".into());
     }

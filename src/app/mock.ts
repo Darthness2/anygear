@@ -501,6 +501,7 @@ function deathadderControls(): DeviceControls {
 /** A Razer mouse with lighting: a logo and a scroll wheel. */
 const basilisk = {
   dpi: 1600,
+  stages: { stages: [800, 1600, 3200], default: 1, shift: 1 },
   lights: {
     logo: { effect: 3, brightness: 100, speed: 0, color: [68, 214, 44] as Rgb, colorful: false },
     scroll: { effect: 1, brightness: 60, speed: 0, color: [255, 40, 40] as Rgb, colorful: false },
@@ -529,6 +530,7 @@ function basiliskControls(): DeviceControls {
       capabilities: [
         { kind: "battery", percent: 54, charging: true },
         { kind: "dpi", value: basilisk.dpi, choices, changeable: true },
+        { kind: "dpi_stages", ...basilisk.stages, min: 100, max: 30000, step: 50 },
         {
           kind: "lighting",
           zones: ["logo", "scroll"].map((id) => ({
@@ -573,6 +575,10 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   if (d.product_id === 0x1220) return rs7Set(value);
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) {
     if (value.kind === "dpi") basilisk.dpi = value.value;
+    if (value.kind === "dpi_stages") {
+      basilisk.stages = { ...value.value, shift: value.value.default };
+      basilisk.dpi = value.value.stages[value.value.default];
+    }
     if (value.kind === "lighting") {
       const { zone, ...rest } = value.value;
       basilisk.lights[zone] = { ...rest, color: [...rest.color] as Rgb };

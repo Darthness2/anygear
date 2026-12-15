@@ -25,6 +25,7 @@
 //! | 00 C0 / 00 40 | polling rate on newer mice, in the second byte: 1 = 8000 Hz, 2 = 4000, 4 = 2000, 8 = 1000, 0x10 = 500, 0x20 = 250, 0x40 = 125; set once with 0 and once with 1 first, as Razer's software does |
 //! | 07 80 | battery level, 0 to 255 in the second argument byte |
 //! | 07 84 | charging, 1 in the second argument byte |
+//! | 04 86 / 04 06 | DPI steps: store, the step in use (from 1), how many (up to 5), then 7 bytes per step: its number from 0, X and Y big-endian, two zero bytes |
 //! | 0F 02 | a zone's lighting effect: store (1), zone, effect (0 off, 1 static, 2 breathing, 3 spectrum), then for static and breathing 1 (breathing: also in the fourth byte) and the colour at the sixth to eighth bytes |
 //! | 0F 84 / 0F 04 | a zone's brightness: store, zone, 0 to 255 |
 //!
@@ -93,7 +94,12 @@ pub struct Spec {
     pub polling: Option<(PollCommand, Vec<u16>)>,
     pub battery: bool,
     pub lighting: Option<Lighting>,
+    /// The transaction ID the DPI steps command takes, where the mouse has steps.
+    pub stages: Option<u8>,
 }
+
+/// Razer mice keep up to five DPI steps.
+pub const MAX_STAGES: usize = 5;
 
 /// Lighting effects, by the number Razer gives them.
 pub const EFFECT_OFF: u8 = 0;
@@ -307,6 +313,11 @@ pub fn parse_line(line: &str) -> Option<(u16, String, Spec)> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .and_then(parse_lighting);
+    let stages = fields
+        .next()
+        .and_then(|f| f.trim().strip_prefix("stages:0x"))
+        .and_then(|t| u8::from_str_radix(t, 16).ok())
+        .filter(|t| TRANSACTION_IDS.contains(t));
     if name.is_empty() || (dpi_max.is_none() && polling.is_none()) {
         return None;
     }
@@ -319,6 +330,7 @@ pub fn parse_line(line: &str) -> Option<(u16, String, Spec)> {
             polling,
             battery,
             lighting,
+            stages: stages.filter(|_| dpi_max.is_some()),
         },
     ))
 }
@@ -553,6 +565,54 @@ impl<T: Transport> Razer<T> {
         Ok(a[1] == 1)
     }
 
+    /// A command with the transaction ID OpenRazer gives it on this model, then as any other.
+    fn exchange_as(
+        &self,
+        tid: u8,
+        class: u8,
+        id: u8,
+        size: u8,
+        args: &[u8],
+    ) -> Result<[u8; ARGS_LEN], RazerError> {
+        match self.once(tid, class, id, size, args, ANSWER_WAIT) {
+            Err(RazerError::NoReply) if tid != self.tid.get() => {
+                self.exchange(class, id, size, args)
+            }
+            other => other,
+        }
+    }
+
+    /// The DPI steps (X of each) and which one is in use, counted from 0.
+    pub fn stages(&self, tid: u8) -> Result<(Vec<u16>, u8), RazerError> {
+        let a = self.exchange_as(tid, 0x04, 0x86, 0x26, &[KEEP])?;
+        let count = usize::from(a[2]).min(MAX_STAGES);
+        let stages: Vec<u16> = (0..count)
+            .map(|i| u16::from_be_bytes([a[4 + i * 7], a[5 + i * 7]]))
+            .collect();
+        if stages.is_empty() {
+            return Err(RazerError::Unsupported);
+        }
+        let active = a[1].saturating_sub(1).min(count as u8 - 1);
+        Ok((stages, active))
+    }
+
+    /// Sets the DPI steps and the one in use (from 0), and reads them back.
+    pub fn set_stages(&self, tid: u8, stages: &[u16], active: u8) -> Result<(), RazerError> {
+        if stages.is_empty() || stages.len() > MAX_STAGES || usize::from(active) >= stages.len() {
+            return Err(RazerError::Unsupported);
+        }
+        let mut args = vec![KEEP, active + 1, stages.len() as u8];
+        for (i, dpi) in stages.iter().enumerate() {
+            let [hi, lo] = dpi.to_be_bytes();
+            args.extend_from_slice(&[i as u8, hi, lo, hi, lo, 0, 0]);
+        }
+        self.exchange_as(tid, 0x04, 0x06, 0x26, &args)?;
+        if self.stages(tid)? != (stages.to_vec(), active) {
+            return Err(RazerError::NotKept);
+        }
+        Ok(())
+    }
+
     /// A lighting command: with the transaction ID OpenRazer gives lighting on this model,
     /// which can differ from the mouse's own, then as any other command.
     fn light_exchange(
@@ -562,12 +622,7 @@ impl<T: Transport> Razer<T> {
         size: u8,
         args: &[u8],
     ) -> Result<[u8; ARGS_LEN], RazerError> {
-        match self.once(tid, 0x0f, id, size, args, ANSWER_WAIT) {
-            Err(RazerError::NoReply) if tid != self.tid.get() => {
-                self.exchange(0x0f, id, size, args)
-            }
-            other => other,
-        }
+        self.exchange_as(tid, 0x0f, id, size, args)
     }
 
     /// A zone's brightness, 0 to 100.
@@ -663,6 +718,19 @@ pub fn read_all<T: Transport>(
                 changeable: true,
             }),
             Err(e) => last = Some(e),
+        }
+    }
+    if let (Some(tid), Some(max)) = (spec.stages, spec.dpi_max) {
+        if let Ok((stages, active)) = mouse.stages(tid) {
+            caps.push(CapabilityState::DpiStages {
+                stages,
+                default: active,
+                // Razer mice have no shift step.
+                shift: active,
+                min: DPI_MIN,
+                max,
+                step: DPI_STEP,
+            });
         }
     }
     if let Some(light) = &spec.lighting {
@@ -1043,6 +1111,35 @@ mod tests {
             vec![100, 25]
         );
         assert_eq!(zones[0].effect, EFFECT_STATIC);
+    }
+
+    #[test]
+    fn sets_dpi_steps_and_reads_them_back() {
+        let spec = parse_line("0099\tX\t26000\t\t0xff\t\t\tstages:0x1f")
+            .unwrap()
+            .2;
+        assert_eq!(spec.stages, Some(0x1f));
+        let mut set = vec![1, 2, 2];
+        set.extend_from_slice(&[
+            0, 0x03, 0x20, 0x03, 0x20, 0, 0, 1, 0x06, 0x40, 0x06, 0x40, 0, 0,
+        ]);
+        let mut read = set.clone();
+        read[0] = 1;
+        let mock = MockTransport::new(vec![
+            (
+                sent(0x1f, 0x04, 0x06, 0x26, &set),
+                vec![answer(DONE, 0x1f, 0x04, 0x06, 0x26, &set)],
+            ),
+            (
+                sent(0x1f, 0x04, 0x86, 0x26, &[1]),
+                vec![answer(DONE, 0x1f, 0x04, 0x86, 0x26, &read)],
+            ),
+        ]);
+        let mouse = Razer::new(mock, 0xff);
+        mouse.set_stages(0x1f, &[800, 1600], 1).unwrap();
+        assert!(mouse.t.finished());
+        assert!(mouse.set_stages(0x1f, &[800; 6], 0).is_err());
+        assert!(mouse.set_stages(0x1f, &[800], 1).is_err());
     }
 
     #[test]

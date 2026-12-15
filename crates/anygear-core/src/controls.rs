@@ -448,6 +448,12 @@ fn apply_razer(
             return Ok(razer::remember(&zone, effect, brightness, color));
         }
         CapabilityValue::Dpi(dpi) => mouse.set_dpi(dpi),
+        CapabilityValue::DpiStages {
+            stages, default, ..
+        } => match spec.stages {
+            Some(tid) => mouse.set_stages(tid, &stages, default),
+            None => return Err(NOT_ALLOWED.into()),
+        },
         CapabilityValue::PollingRate(hz) => match &spec.polling {
             Some((command, _)) => mouse.set_polling_rate(*command, hz),
             None => return Err(NOT_ALLOWED.into()),

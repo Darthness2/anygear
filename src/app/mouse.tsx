@@ -50,13 +50,17 @@ export function DpiStagesCard({
   cap,
   current,
   onboard,
+  shift = true,
   busy,
   apply,
 }: {
   cap: Cap<"dpi_stages">;
   /** The DPI the mouse is at now, to mark its step. */
   current: number | null;
+  /** Logitech: the steps live in onboard memory and only count while it's on. */
   onboard: boolean;
+  /** Whether the mouse has a shift step (Razer mice don't). */
+  shift?: boolean;
   busy: boolean;
   apply: Apply;
 }) {
@@ -100,21 +104,22 @@ export function DpiStagesCard({
   return (
     <Card title="DPI steps" wide>
       <p className="card-note">
-        The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is
-        held. Give one of your buttons a DPI action on the Buttons tab.
+        {shift
+          ? "The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is held. Give one of your buttons a DPI action on the Buttons tab."
+          : "The mouse moves through these with its DPI button. Start is the step it uses now."}
       </p>
       {!onboard && <OffNote what="steps" busy={busy} apply={apply} />}
 
       <div className="ds-table" role="group" aria-label="DPI steps">
-        <div className="ds-row ds-head" aria-hidden="true">
+        <div className="ds-row ds-head" data-no-shift={!shift || undefined} aria-hidden="true">
           <span>Step</span>
           <span>DPI</span>
           <span>Start</span>
-          <span>Shift</span>
+          {shift && <span>Shift</span>}
           <span />
         </div>
         {draft.stages.map((dpi, i) => (
-          <div className="ds-row" key={i} data-now={i === nowAt || undefined}>
+          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined}>
             <span className="ds-index mono">{i + 1}</span>
             <span className="ds-value">
               <input
@@ -142,15 +147,17 @@ export function DpiStagesCard({
               disabled={busy}
               onChange={() => setDraft((d) => ({ ...d, default: i }))}
             />
-            <input
-              type="radio"
-              name="ds-shift"
-              className="ds-radio"
-              aria-label={`Shift to step ${i + 1}`}
-              checked={draft.shift === i}
-              disabled={busy}
-              onChange={() => setDraft((d) => ({ ...d, shift: i }))}
-            />
+            {shift && (
+              <input
+                type="radio"
+                name="ds-shift"
+                className="ds-radio"
+                aria-label={`Shift to step ${i + 1}`}
+                checked={draft.shift === i}
+                disabled={busy}
+                onChange={() => setDraft((d) => ({ ...d, shift: i }))}
+              />
+            )}
             <button
               type="button"
               className="btn btn-ghost btn-small icon-only"
