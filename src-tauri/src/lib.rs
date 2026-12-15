@@ -155,9 +155,20 @@ async fn profiles_call(
     product_id: u16,
     name: Option<String>,
     to: Option<String>,
+    app: Option<String>,
 ) -> Result<Value, String> {
     // "export" here only reads a profile back (the app shows what the original was).
-    const METHODS: [&str; 6] = ["list", "save", "apply", "rename", "delete", "export"];
+    const METHODS: [&str; 9] = [
+        "list",
+        "save",
+        "apply",
+        "rename",
+        "delete",
+        "export",
+        "link_app",
+        "unlink_app",
+        "set_fallback",
+    ];
     if !METHODS.contains(&method.as_str()) {
         return Err("Unknown profile action.".into());
     }
@@ -170,8 +181,19 @@ async fn profiles_call(
                 "product_id": product_id,
                 "name": name.unwrap_or_default(),
                 "to": to.unwrap_or_default(),
+                "app": app.unwrap_or_default(),
             }),
         )
+        .await
+        .map_err(message)
+}
+
+/// The app in front and the apps seen lately, for linking apps to profiles.
+#[tauri::command]
+async fn apps_recent() -> Result<Value, String> {
+    client()
+        .await?
+        .call("apps.recent", Value::Null)
         .await
         .map_err(message)
 }
@@ -671,6 +693,7 @@ pub fn run() {
             device_inputs,
             device_lights,
             profiles_call,
+            apps_recent,
             profile_export,
             profile_import,
             report_call,

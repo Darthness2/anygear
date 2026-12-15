@@ -7,7 +7,7 @@ use anygear_core::profiles::Profiles;
 use anygear_core::remembering::Remembering;
 use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
-use anygear_daemon::{serve, Context, ServeError};
+use anygear_daemon::{serve, watch_apps, Context, ServeError};
 use anygear_ipc::Endpoint;
 
 #[tokio::main]
@@ -40,6 +40,7 @@ async fn main() -> ExitCode {
         Some(Arc::new(|| std::process::exit(0))),
     )
     .with_profiles(Profiles::new(&profiles_dir));
+    watch_apps(Arc::clone(&ctx));
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {

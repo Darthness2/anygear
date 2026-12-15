@@ -466,3 +466,90 @@ async fn lights_are_refused_by_a_device_without_them() {
         "count is needed"
     );
 }
+
+#[tokio::test]
+async fn a_linked_app_switches_the_profile_when_it_comes_to_the_front() {
+    let mouse = superlight_controls(ControlsState::Ready {
+        capabilities: vec![CapabilityState::Dpi {
+            value: 800,
+            choices: vec![400, 800, 1600],
+            changeable: true,
+        }],
+    });
+    let controls = MockControls {
+        controls: Some(mouse.clone()),
+        set_result: Ok(mouse),
+    };
+    let ctx = Context::new(Arc::new(MockDiscovery(two_products())), Arc::new(controls));
+    let call = |method: &str, params: Value| {
+        let line =
+            json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).to_string();
+        let ctx = Arc::clone(&ctx);
+        async move {
+            let response =
+                serde_json::to_value(anygear_daemon::handle_line(&line, &ctx).await).unwrap();
+            assert!(response.get("error").is_none(), "{response}");
+            response["result"].clone()
+        }
+    };
+    let receiver = |extra: Value| {
+        let mut v = json!({"vendor_id": 0x046d, "product_id": 0xc547});
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+    call("profiles.save", receiver(json!({"name": "Gaming"}))).await;
+    call("profiles.save", receiver(json!({"name": "Desktop"}))).await;
+    let list = call(
+        "profiles.link_app",
+        receiver(json!({"name": "Gaming", "app": r"C:\Games\Game.exe"})),
+    )
+    .await;
+    assert_eq!(
+        list["apps"],
+        json!([{"app": "game.exe", "profile": "Gaming"}])
+    );
+    let list = call(
+        "profiles.set_fallback",
+        receiver(json!({"name": "Desktop"})),
+    )
+    .await;
+    assert_eq!(list["fallback"], "Desktop");
+    assert_eq!(list["active"], "Desktop");
+
+    let switched = ctx.app_in_front(r"D:\Games\GAME.EXE");
+    assert_eq!(switched.len(), 1, "{switched:?}");
+    assert_eq!(switched[0].profile, "Gaming");
+    assert_eq!(switched[0].error, None);
+    assert!(
+        ctx.app_in_front("game.exe").is_empty(),
+        "same app, nothing to do"
+    );
+    // Opening AnyGear itself keeps the game's profile, so it can be edited.
+    assert!(ctx.app_in_front("AnyGear.exe").is_empty());
+    let list = call("profiles.list", receiver(json!({}))).await;
+    assert_eq!(list["active"], "Gaming");
+
+    // Unsaved changes are never thrown away by a switch.
+    call(
+        METHOD_DEVICE_SET,
+        receiver(json!({"value": {"kind": "dpi", "value": 1600}})),
+    )
+    .await;
+    assert!(ctx.app_in_front("explorer.exe").is_empty());
+
+    call("profiles.save", receiver(json!({"name": "Gaming"}))).await;
+    let switched = ctx.app_in_front("firefox");
+    assert_eq!(switched[0].profile, "Desktop");
+
+    let apps = call("apps.recent", Value::Null).await;
+    assert_eq!(apps["current"], "firefox");
+    assert_eq!(
+        apps["recent"],
+        json!(["firefox", "explorer.exe", "game.exe"])
+    );
+
+    let list = call("profiles.unlink_app", receiver(json!({"app": "Game.exe"}))).await;
+    assert_eq!(list["apps"], json!([]));
+}

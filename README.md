@@ -49,6 +49,10 @@ the Logitech G29 only**, the wheel it was tested on; other wheels need testers.
 Profiles save a whole setup per device, and can be exported and imported. Before its first change
 to a device, AnyGear saves how it was as the "Original" profile.
 
+In the desktop app a profile can switch on by itself when a game or app comes to the front, even
+with the AnyGear window closed, and other apps can switch back to a profile of your choice. This
+works on Windows, macOS and Linux with X11 (Wayland doesn't let apps see which window is in front).
+
 ## Safe by design
 
 - It only changes a device it has a definition for. Unknown devices are only read.

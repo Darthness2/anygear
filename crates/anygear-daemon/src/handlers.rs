@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use anygear_core::audio::{Audio, AudioValue, MockAudio};
 use anygear_core::profiles::Profiles;
-use anygear_core::service::{DeviceRef, Failure, ProfileParams, Service};
+use anygear_core::service::{DeviceRef, Failure, ProfileParams, Service, Switched};
 use anygear_core::{CapabilityValue, Controls, Discovery, PhysicalDevice};
 use anygear_ipc::{
     Request, Response, ServiceStatus, DEVICE_ERROR, INTERNAL_ERROR, INVALID_PARAMS,
@@ -14,6 +14,8 @@ use anygear_ipc::{
 };
 use serde::Deserialize;
 use serde_json::Value;
+
+use crate::apps::AppState;
 
 /// What the service works with. Tests swap in mocks.
 pub struct Context {
@@ -27,6 +29,8 @@ pub struct Context {
     pub shutdown: Option<Arc<dyn Fn() + Send + Sync>>,
     /// Saved profiles. Tests use a fresh temporary directory.
     pub profiles: Profiles,
+    /// The app in front and the apps seen lately, for per-app profiles.
+    pub apps: Mutex<AppState>,
 }
 
 /// A profile directory of its own for each test context.
@@ -66,6 +70,7 @@ impl Context {
             device_lock: Mutex::new(()),
             shutdown,
             profiles: temp_profiles(),
+            apps: Mutex::new(AppState::default()),
         })
     }
 
@@ -78,6 +83,32 @@ impl Context {
 }
 
 impl Context {
+    /// `app` came to the front: remembers it and, if it's a different app, switches devices that
+    /// have a profile for it. Returns what was switched.
+    pub fn app_in_front(&self, app: &str) -> Vec<Switched> {
+        let changed = self.apps().front(app);
+        if !changed {
+            return Vec::new();
+        }
+        let current = self.apps().current.clone().unwrap_or_default();
+        let switched = self.service().switch_for_app(&current);
+        if !switched.is_empty() {
+            self.apps().switched.clone_from(&switched);
+        }
+        switched
+    }
+
+    /// Notes whether the app in front can be seen, and why not.
+    pub fn watching(&self, result: Result<(), String>) {
+        let mut apps = self.apps();
+        apps.watching = result.is_ok();
+        apps.reason = result.err();
+    }
+
+    fn apps(&self) -> std::sync::MutexGuard<'_, AppState> {
+        self.apps.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// The shared request logic, over this context's devices and profiles.
     fn service(&self) -> Service<'_> {
         Service {
@@ -213,6 +244,7 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             })
             .await
         }
+        "apps.recent" => reply(id, &*ctx.apps()),
         METHOD_AUDIO_LIST => {
             blocking(id, ctx, |ctx| {
                 ctx.audio.list().map_err(|e| (DEVICE_ERROR, e))
