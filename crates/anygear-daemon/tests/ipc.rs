@@ -553,3 +553,37 @@ async fn a_linked_app_switches_the_profile_when_it_comes_to_the_front() {
     let list = call("profiles.unlink_app", receiver(json!({"app": "Game.exe"}))).await;
     assert_eq!(list["apps"], json!([]));
 }
+
+#[tokio::test]
+async fn macros_are_saved_listed_and_bind_their_trigger_keys() {
+    let ctx = Context::new(
+        Arc::new(MockDiscovery(vec![])),
+        Arc::new(MockControls {
+            controls: None,
+            set_result: Err("unsupported".into()),
+        }),
+    );
+    let call = |method: &str, params: Value| {
+        let line =
+            json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).to_string();
+        let ctx = Arc::clone(&ctx);
+        async move { serde_json::to_value(anygear_daemon::handle_line(&line, &ctx).await).unwrap() }
+    };
+    let m = json!({"name": " Reload ", "trigger": 0x69, "steps": [
+        {"kind": "key_down", "key": 0x15}, {"kind": "wait", "ms": 30}, {"kind": "key_up", "key": 0x15}
+    ]});
+    let r = call("macros.save", json!({"macro": m})).await;
+    assert_eq!(r["result"]["macros"][0]["name"], "Reload", "{r}");
+    assert_eq!(r["result"]["macros"][0]["repeat"], "once");
+    assert_eq!(ctx.bound.load(std::sync::atomic::Ordering::Relaxed), 0b10);
+
+    let bad = json!({"name": "Bad", "steps": [{"kind": "key_down", "key": 0x68}]});
+    let r = call("macros.save", json!({"macro": bad})).await;
+    assert_eq!(r["error"]["code"], DEVICE_ERROR, "{r}");
+
+    let r = call("macros.list", Value::Null).await;
+    assert_eq!(r["result"]["macros"].as_array().unwrap().len(), 1);
+    let r = call("macros.delete", json!({"name": "Reload"})).await;
+    assert_eq!(r["result"]["macros"], json!([]));
+    assert_eq!(ctx.bound.load(std::sync::atomic::Ordering::Relaxed), 0);
+}

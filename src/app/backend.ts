@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
+import type { Macro, MacroList } from "./macros.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -211,6 +212,12 @@ type AppAction = "link_app" | "unlink_app" | "set_fallback";
 export async function profileApps(d: Device, method: AppAction, name: string, app = ""): Promise<ProfileList> {
   if (useMock) return mockProfiles(d, method, name, "", app) as ProfileList;
   return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, app });
+}
+
+/** Lists, saves (`macro`, replacing `replaces`), deletes (`name`) or stops macros. Desktop app only. */
+export async function macros(method: "list" | "save" | "delete" | "stop", params: { macro?: Macro; replaces?: string | null; name?: string } = {}): Promise<MacroList> {
+  if (useMock) return mockMacros(method, params);
+  return invoke<MacroList>("macros_call", { method, params });
 }
 
 /** The app in front and the apps seen lately, to pick one to link. */

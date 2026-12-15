@@ -1,5 +1,6 @@
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
 import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
+import { macroProblem, type Macro, type MacroList } from "./macros.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -316,6 +317,25 @@ function mockProfileList(d: Device): ProfileList {
     apps: [...s.apps.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([app, profile]) => ({ app, profile })),
     fallback: s.fallback,
   };
+}
+
+let mockMacroStore: Macro[] = [
+  { name: "Reload and swap", trigger: 0x68, repeat: "once", steps: [{ kind: "key_down", key: 0x15 }, { kind: "wait", ms: 40 }, { kind: "key_up", key: 0x15 }, { kind: "wait", ms: 900 }, { kind: "key_down", key: 0x1e }, { kind: "wait", ms: 30 }, { kind: "key_up", key: 0x1e }] },
+];
+
+/** Macros as the service keeps them. */
+export function mockMacros(method: string, p: { macro?: Macro; replaces?: string | null; name?: string }): MacroList {
+  if (method === "save" && p.macro) {
+    const problem = macroProblem(p.macro);
+    if (problem) throw problem;
+    const name = p.macro.name.trim();
+    const old = p.replaces ?? name;
+    if (old !== name && mockMacroStore.some((m) => m.name === name)) throw "Another macro already has that name.";
+    mockMacroStore = mockMacroStore.filter((m) => m.name !== old && m.name !== name).map((m) => (m.trigger === p.macro!.trigger ? { ...m, trigger: null } : m));
+    mockMacroStore.push({ ...p.macro, name });
+  }
+  if (method === "delete") mockMacroStore = mockMacroStore.filter((m) => m.name !== p.name);
+  return { macros: [...mockMacroStore].sort((a, b) => a.name.localeCompare(b.name)), problem: null };
 }
 
 /** Apps "seen" in front, like the service's `apps.recent`. */

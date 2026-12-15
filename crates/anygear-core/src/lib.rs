@@ -17,6 +17,7 @@ pub mod keycodes;
 pub mod logitech;
 pub mod logitech_onboard;
 pub mod logitech_wheel;
+pub mod macros;
 pub mod profiles;
 pub mod razer;
 pub mod remembering;

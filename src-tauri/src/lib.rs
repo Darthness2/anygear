@@ -188,6 +188,21 @@ async fn profiles_call(
         .map_err(message)
 }
 
+/// Macros: list, save, delete, or stop the one playing. Params pass through to the service,
+/// which checks every macro before keeping it.
+#[tauri::command]
+async fn macros_call(method: String, params: Value) -> Result<Value, String> {
+    const METHODS: [&str; 4] = ["list", "save", "delete", "stop"];
+    if !METHODS.contains(&method.as_str()) {
+        return Err("Unknown macro action.".into());
+    }
+    client()
+        .await?
+        .call(&format!("macros.{method}"), params)
+        .await
+        .map_err(message)
+}
+
 /// The app in front and the apps seen lately, for linking apps to profiles.
 #[tauri::command]
 async fn apps_recent() -> Result<Value, String> {
@@ -694,6 +709,7 @@ pub fn run() {
             device_lights,
             profiles_call,
             apps_recent,
+            macros_call,
             profile_export,
             profile_import,
             report_call,

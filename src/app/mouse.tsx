@@ -1,6 +1,8 @@
 import { Keyboard, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { macros as loadMacros, perAppProfiles } from "./backend.ts";
 import { Card, type Apply } from "./cards.tsx";
+import type { Macro } from "./macros.ts";
 import { MODS, codeFromEvent } from "./keycodes.ts";
 import { PLAIN_KEYS, keyName } from "./keys.ts";
 import {
@@ -214,28 +216,57 @@ function MouseMap({ names, selected, onPick }: { names: string[]; selected: numb
   );
 }
 
-type Group = "mouse" | "keyboard" | "media" | "dpi" | "off";
-const GROUPS: { id: Group; title: string }[] = [
+type Group = "mouse" | "keyboard" | "macro" | "media" | "dpi" | "off";
+const ALL_GROUPS: { id: Group; title: string }[] = [
   { id: "mouse", title: "Mouse" },
   { id: "keyboard", title: "Keyboard" },
+  { id: "macro", title: "Macro" },
   { id: "media", title: "Media" },
   { id: "dpi", title: "DPI" },
   { id: "off", title: "Off" },
 ];
+// Macros need the desktop app's service to play them.
+const GROUPS = ALL_GROUPS.filter((g) => g.id !== "macro" || perAppProfiles);
 
-const groupOf = (a: ButtonAction): Group => (a.kind === "key" ? "keyboard" : a.kind === "other" ? "mouse" : a.kind);
+/** The macro a button plays: a key action sending a macro's trigger key, with no modifiers. */
+const macroOf = (a: ButtonAction, macros: Macro[]): Macro | undefined =>
+  a.kind === "key" && a.modifiers === 0 ? macros.find((m) => m.trigger === a.key) : undefined;
+
+const groupOf = (a: ButtonAction, macros: Macro[]): Group =>
+  macroOf(a, macros) ? "macro" : a.kind === "key" ? "keyboard" : a.kind === "other" ? "mouse" : a.kind;
 
 /** What each mouse button does, saved in the mouse. */
 export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_buttons">; onboard: boolean; busy: boolean; apply: Apply }) {
   const [selected, setSelected] = useState(0);
   const button = cap.buttons[selected] ?? cap.buttons[0];
-  const [group, setGroup] = useState<Group>(groupOf(button.action));
+  const [macroList, setMacroList] = useState<Macro[]>([]);
+  const [group, setGroup] = useState<Group>(groupOf(button.action, []));
+  const named = (a: ButtonAction) => {
+    const m = macroOf(a, macroList);
+    return m ? `Macro: ${m.name}` : actionName(a);
+  };
+
+  useEffect(() => {
+    if (!perAppProfiles) return;
+    let live = true;
+    loadMacros("list")
+      .then((l) => {
+        if (!live) return;
+        setMacroList(l.macros);
+        setGroup((g) => (g === "keyboard" ? groupOf(button.action, l.macros) : g));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [capturing, setCapturing] = useState(false);
   const [mods, setMods] = useState(0x01);
   const [key, setKey] = useState(0x06);
 
   useEffect(() => {
-    setGroup(groupOf(cap.buttons[selected]?.action ?? { kind: "off" }));
+    setGroup(groupOf(cap.buttons[selected]?.action ?? { kind: "off" }, macroList));
     setCapturing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
@@ -243,7 +274,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
   const set = (action: ButtonAction) => {
     if (sameAction(action, button.action) || !actionAllowed(action) || !keepsLeftClick(cap.buttons, selected, action)) return;
     const undo = button.action.kind === "other" ? undefined : { kind: "mouse_button" as const, value: { button: selected, action: button.action } };
-    apply({ kind: "mouse_button", value: { button: selected, action } }, `${button.name} button: ${actionName(action)}`, undo);
+    apply({ kind: "mouse_button", value: { button: selected, action } }, `${button.name} button: ${named(action)}`, undo);
   };
   const lastLeft = !keepsLeftClick(cap.buttons, selected, { kind: "off" });
 
@@ -315,7 +346,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
             {cap.buttons.map((b, i) => (
               <button key={b.name} type="button" role="radio" className="mb-row" aria-checked={i === selected} onClick={() => setSelected(i)}>
                 <span className="mb-name">{b.name}</span>
-                <span className="mb-does">{actionName(b.action)}</span>
+                <span className="mb-does">{named(b.action)}</span>
               </button>
             ))}
           </div>
@@ -328,7 +359,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
           <div className="km-editor">
             <p className="km-now">
               <span className="quality-label">Does now</span>
-              <span className="km-now-value">{actionName(button.action)}</span>
+              <span className="km-now-value">{named(button.action)}</span>
             </p>
             {lastLeft && <p className="card-hint">This is the only left click, so it can’t be changed until another button clicks left.</p>}
 
@@ -390,7 +421,15 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
                 {group === "media" && MEDIA_KEYS.map((m) => choice({ kind: "media", usage: m.usage }, m.name))}
                 {group === "dpi" && DPI_ACTIONS.map((d) => choice({ kind: "dpi", action: d.action }, d.name))}
                 {group === "off" && choice({ kind: "off" }, "Nothing")}
+                {group === "macro" && macroList.filter((m) => m.trigger !== null).map((m) => choice({ kind: "key", modifiers: 0, key: m.trigger! }, m.name))}
               </div>
+            )}
+            {group === "macro" && (
+              <p className="card-hint">
+                {macroList.some((m) => m.trigger !== null)
+                  ? "The button sends the macro’s key (F13 to F24) and AnyGear plays the macro, so it needs AnyGear running on this computer."
+                  : "No macros yet. Make one on the Macros page in the sidebar, then pick it here."}
+              </p>
             )}
             {group === "dpi" && <p className="card-hint">The steps themselves are on the Sensitivity tab.</p>}
             {button.action.kind === "other" && (

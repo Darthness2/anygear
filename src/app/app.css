@@ -3873,3 +3873,161 @@ a.titlebar-brand {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Macros page ---------- */
+
+.macro-problem {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.macro-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  list-style: none;
+}
+
+.macro-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.macro-row:hover {
+  background: var(--bg-hover);
+}
+
+.macro-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.macro-meta {
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.macro-key {
+  min-width: 3.5rem;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.macro-editor .setting-row .input {
+  width: 16rem;
+}
+
+.macro-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.macro-steps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.macro-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.macro-timing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.macro-live {
+  color: var(--fg);
+}
+
+.macro-step-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.macro-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 32px;
+  font-size: var(--text-sm);
+}
+
+.macro-step + .macro-step {
+  border-top: 1px solid var(--line);
+}
+
+.macro-step > span:nth-child(2),
+.macro-wait {
+  flex: 1;
+}
+
+.macro-step-n {
+  width: 2rem;
+  color: var(--fg-faint);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.macro-wait {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+}
+
+.macro-wait .input {
+  width: 6rem;
+}
+
+.macro-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.macro-actions-gap {
+  flex: 1;
+}

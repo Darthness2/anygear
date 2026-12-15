@@ -53,6 +53,13 @@ In the desktop app a profile can switch on by itself when a game or app comes to
 with the AnyGear window closed, and other apps can switch back to a profile of your choice. This
 works on Windows, macOS and Linux with X11 (Wayland doesn't let apps see which window is in front).
 
+## Macros
+
+Record keys and clicks once on the Macros page of the desktop app, then play them from a mouse
+button or a key: give the button the macro's key (F13 to F24, keys no keyboard has) on its
+Buttons or Keymap tab. Macros play with the AnyGear window closed, and what you record stays on
+your computer. They work on Windows and on Linux with X11 for now; macOS comes later.
+
 ## Safe by design
 
 - It only changes a device it has a definition for. Unknown devices are only read.
