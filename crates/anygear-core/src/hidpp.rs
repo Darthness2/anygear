@@ -170,6 +170,23 @@ impl<T: Transport> Hidpp<T> {
 /// Lightspeed receivers do.
 pub const BOLT_RECEIVER: u16 = 0xc548;
 
+/// Logitech receivers' USB product IDs (Bolt, Unifying, Nano and Lightspeed), as Solaar lists
+/// them (GPL, facts only), plus 0xc543, the G Pro 2 Lightspeed's (from logirgb issue 1). Only these are asked what is paired to them: a mouse or keyboard
+/// plugged in by cable also has HID++ collections, but receiver register requests aren't meant
+/// for it, and one AnyGear has no definition for must be left alone.
+pub const RECEIVERS: [u16; 24] = [
+    0xc548, // Bolt
+    0xc52b, 0xc532, // Unifying
+    0xc518, 0xc51a, 0xc51b, 0xc521, 0xc525, 0xc526, 0xc52e, 0xc52f, 0xc531, 0xc534, 0xc535,
+    0xc537, // Nano
+    0xc539, 0xc53a, 0xc53d, 0xc53f, 0xc541, 0xc543, 0xc545, 0xc547, 0xc54d, // Lightspeed
+];
+
+/// Whether this Logitech product ID is a receiver.
+pub fn is_receiver(product_id: u16) -> bool {
+    RECEIVERS.contains(&product_id)
+}
+
 /// Reads the wireless product IDs paired to a Logitech receiver, by slot (1 to 6).
 /// Uses only HID++ 1.0 register reads, which never change the receiver.
 ///
@@ -216,6 +233,16 @@ pub fn receiver_paired_wpids<T: Transport>(
 pub(crate) mod tests {
     use super::*;
     use crate::transport::MockTransport;
+
+    #[test]
+    fn only_receivers_count_as_receivers() {
+        assert!(is_receiver(0xc547)); // Lightspeed
+        assert!(is_receiver(0xc54d)); // Lightspeed (Superlight 2's)
+        assert!(is_receiver(BOLT_RECEIVER));
+        assert!(!is_receiver(0xc09b)); // Superlight 2 by cable
+        assert!(!is_receiver(0xc094)); // Superlight by cable
+        assert!(!is_receiver(0xc24f)); // G29
+    }
 
     /// A long request to device 1 for (feature index, function) with params.
     pub fn req(index: u8, feature_index: u8, function: u8, params: &[u8]) -> Vec<u8> {
