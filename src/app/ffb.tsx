@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { errorText, ffbBegin, ffbEnd, ffbStep, gameLuts, gamesCall, gamesList, inTauri, makeLut, saveLut, useMock } from "./backend.ts";
+import { errorText, ffbBegin, ffbEnd, ffbStep, gameLuts, gamesCall, gamesFile, gamesList, gamesReveal, inTauri, makeLut, saveLut, useMock } from "./backend.ts";
 import { Card } from "./cards.tsx";
 import {
   type FfbLut,
@@ -442,8 +442,8 @@ function LutsCard({
     const using = (text: string) => (Object.keys(texts) as GameStatus["game"][]).filter((g) => sameLut(texts[g]!, text));
     const out: Row[] = saved.map((l) => ({
       key: `saved:${l.id}`,
-      title: `${MODES[l.mode].label} test, ${when(l.made)}`,
-      detail: [l.wheel && l.wheel !== wheel ? l.wheel : null, `Made by AnyGear. Dead zone ${Math.round(l.dead_zone * 100)}%`].filter(Boolean).join(" · "),
+      title: l.name || `${MODES[l.mode].label} test, ${when(l.made)}`,
+      detail: [l.wheel && l.wheel !== wheel ? l.wheel : null, l.name ? `${MODES[l.mode].label} test, ${when(l.made)}` : null, `Made by AnyGear. Dead zone ${Math.round(l.dead_zone * 100)}%`].filter(Boolean).join(" · "),
       points: parseLut(l.text),
       inUse: using(l.text),
       warn: l.noisy ? "Disturbed while measuring" : l.clipped ? "Hit the end of the wheel's turn" : undefined,
@@ -468,6 +468,58 @@ function LutsCard({
   const pick = rows.find((r) => r.key === selected) ?? rows[0] ?? null;
 
   const save = (text: string, name: string) => void saveLut(text, name).catch((e) => setError(errorText(e)));
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  useEffect(() => {
+    setRenaming(null);
+    setConfirmDelete(null);
+  }, [pick?.key]);
+
+  /** The file to show in its folder: the game file itself, or where a kept LUT is in use. */
+  const shown = (r: Row): GameLut | undefined => r.file ?? games.luts.find((f) => f.active && r.inUse.includes(f.game));
+  const canRename = (r: Row) => !!r.saved || (r.file?.game === "assetto_corsa" && !r.file.backup);
+  const canDelete = (r: Row) => !!r.saved || (!!r.file && !(r.file.game === "assetto_corsa" && r.file.active));
+
+  const fileAction = async (run: () => Promise<void>) => {
+    try {
+      await run();
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const rename = (r: Row) => {
+    const name = newName.trim();
+    setRenaming(null);
+    if (!name) return;
+    if (r.saved) {
+      updateSaved((list) => list.map((l) => (l.id === r.saved!.id ? { ...l, name } : l)));
+      return;
+    }
+    const f = r.file!;
+    void fileAction(async () => {
+      await gamesFile("rename", f.game, f.file, name);
+      await games.refresh();
+      setSelected(`game:${f.game}:${/\.lut$/i.test(name) ? name : `${name}.lut`}`);
+    });
+  };
+
+  const remove = (r: Row) => {
+    setConfirmDelete(null);
+    if (r.saved) {
+      updateSaved((list) => list.filter((l) => l.id !== r.saved!.id));
+      setSelected(null);
+      return;
+    }
+    const f = r.file!;
+    void fileAction(async () => {
+      await gamesFile("delete", f.game, f.file);
+      await games.refresh();
+      setSelected(null);
+    });
+  };
 
   return (
     <Card title="Your LUTs" wide>
@@ -505,6 +557,36 @@ function LutsCard({
             <ul role="listbox" aria-label="LUTs">
               {rows.map((r) => (
                 <li key={r.key}>
+                  {renaming === r.key ? (
+                    <form
+                      className="ffb-lut ffb-lut-rename"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        rename(r);
+                      }}
+                    >
+                      <label className="ffb-lut-detail" htmlFor="lut-name">
+                        New name
+                      </label>
+                      <input
+                        id="lut-name"
+                        className="input"
+                        value={newName}
+                        maxLength={60}
+                        autoFocus
+                        onChange={(e) => setNewName(e.target.value)}
+                        onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                      />
+                      <span className="ffb-lut-tags">
+                        <button type="submit" className="btn btn-primary btn-small">
+                          Save name
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-small" onClick={() => setRenaming(null)}>
+                          Cancel
+                        </button>
+                      </span>
+                    </form>
+                  ) : (
                   <button type="button" role="option" aria-selected={r === pick} className="ffb-lut" onClick={() => setSelected(r.key)}>
                     <span className="ffb-lut-title">{r.title}</span>
                     <span className="ffb-lut-detail">{r.detail}</span>
@@ -518,6 +600,7 @@ function LutsCard({
                       {!r.points && <span className="badge-mini">Can’t read the curve</span>}
                     </span>
                   </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -559,24 +642,58 @@ function LutsCard({
                     </button>
                   ) : null;
                 })}
-                {canInstall && pick.saved && (
-                  <button type="button" className="btn btn-ghost btn-small" onClick={() => save(pick.saved!.text, fileName)}>
-                    Save file
+              </div>
+            )}
+            {pick && (
+              <div className="ffb-actions ffb-lut-files">
+                {canInstall && shown(pick) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    onClick={() => void fileAction(() => gamesReveal(shown(pick)!.game, shown(pick)!.file))}
+                  >
+                    Show in folder
                   </button>
                 )}
-                {pick.saved && (
+                {canInstall && pick.saved && (
+                  <button type="button" className="btn btn-ghost btn-small" onClick={() => save(pick.saved!.text, fileName)}>
+                    Save a copy
+                  </button>
+                )}
+                {canRename(pick) && (
                   <button
                     type="button"
                     className="btn btn-ghost btn-small"
                     onClick={() => {
-                      updateSaved((list) => list.filter((l) => l.id !== pick.saved!.id));
-                      setSelected(null);
+                      setNewName(pick.saved ? (pick.saved.name ?? pick.title) : pick.file!.file.replace(/\.lut$/i, ""));
+                      setRenaming(pick.key);
                     }}
                   >
-                    Delete
+                    Rename
                   </button>
                 )}
+                {canDelete(pick) &&
+                  (confirmDelete === pick.key ? (
+                    <>
+                      <button type="button" className="btn btn-danger btn-small" onClick={() => remove(pick)}>
+                        {pick.file ? `Delete ${pick.file.file} for good` : "Delete for good"}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirmDelete(null)}>
+                        Keep it
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-ghost btn-small" onClick={() => setConfirmDelete(pick.key)}>
+                      Delete
+                    </button>
+                  ))}
               </div>
+            )}
+            {pick?.file?.game === "assetto_corsa" && pick.file.active && (
+              <p className="card-note">To delete this file, switch Assetto Corsa to another LUT or remove it first.</p>
+            )}
+            {pick?.file?.game === "beamng" && (
+              <p className="card-note">BeamNG.drive only reads a file called wheel.lut, so its files keep their names.</p>
             )}
             {pick?.file && !pick.file.ours && !pick.file.backup && (
               <p className="card-note">

@@ -1,5 +1,7 @@
 import { ArrowUpRight, Plug, SearchX, Volume2, VolumeX } from "lucide-react";
 import { DeviceArt } from "./DeviceArt.tsx";
+import { openExternal } from "./report.ts";
+import { deviceRequestUrl } from "../web/links.ts";
 import type { Fact } from "./facts.ts";
 import type { SidebarGroup, SidebarItem } from "./Sidebar.tsx";
 import { DeviceIcon } from "./icons.tsx";
@@ -182,6 +184,10 @@ export function Overview({
             </p>
             <button type="button" className="btn btn-primary" onClick={onAdd}>
               Add a device
+            </button>
+            <p className="quiet">Not in the list? Then AnyGear doesn’t support it yet.</p>
+            <button type="button" className="btn btn-ghost" onClick={() => openExternal(deviceRequestUrl())}>
+              Ask for your device
             </button>
             {showHidden}
           </Empty>

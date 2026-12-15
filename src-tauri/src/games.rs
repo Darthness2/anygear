@@ -479,6 +479,94 @@ pub fn use_assetto_corsa(p: &Places, file: &str) -> Result<GameStatus, String> {
     Ok(assetto_corsa(p))
 }
 
+/// The folder a game's LUT files live in, when the game was found.
+fn lut_folder(p: &Places, game: &str) -> Result<PathBuf, String> {
+    match game {
+        "assetto_corsa" => {
+            ac_folder(p).ok_or_else(|| "Assetto Corsa's settings folder wasn't found.".into())
+        }
+        "beamng" => beamng_folder(p)
+            .map(|u| inputmaps(&u))
+            .ok_or_else(|| "BeamNG.drive's user folder wasn't found.".into()),
+        _ => Err("Unknown game.".into()),
+    }
+}
+
+/// A LUT file `luts` would list for `game`, by its plain name, as a path in the game's folder.
+pub fn lut_path(p: &Places, game: &str, file: &str) -> Result<PathBuf, String> {
+    let dir = lut_folder(p, game)?;
+    let name = file.to_lowercase();
+    let listed = match game {
+        "assetto_corsa" => name.ends_with(".lut") || name.ends_with(&format!(".lut{BACKUP}")),
+        _ => name.starts_with("wheel."),
+    };
+    let plain = !file.is_empty() && !file.contains(['/', '\\', ':']) && file != "." && file != "..";
+    let path = dir.join(file);
+    if !plain || !listed || !path.is_file() {
+        return Err(format!("{file} isn't one of the game's LUT files."));
+    }
+    Ok(path)
+}
+
+/// Deletes a LUT file from a game's folder. Assetto Corsa's file in use can't be deleted (the
+/// game would be left pointing at nothing); BeamNG simply has no curve afterwards.
+pub fn delete_lut(p: &Places, game: &str, file: &str) -> Result<(), String> {
+    let path = lut_path(p, game, file)?;
+    if game == "assetto_corsa"
+        && assetto_corsa(p)
+            .active
+            .is_some_and(|a| a.eq_ignore_ascii_case(file))
+    {
+        return Err(
+            "Assetto Corsa uses this LUT. Switch it to another one, or remove it, first.".into(),
+        );
+    }
+    fs::remove_file(path).map_err(|e| format!("Couldn't delete {file}: {e}"))
+}
+
+/// Renames one of Assetto Corsa's LUT files (keeping it in use if it was). BeamNG only reads
+/// `wheel.*`, so its files keep their names.
+pub fn rename_lut(p: &Places, game: &str, file: &str, to: &str) -> Result<(), String> {
+    if game != "assetto_corsa" {
+        return Err(
+            "BeamNG.drive only reads a file called wheel.lut, so it can't be renamed.".into(),
+        );
+    }
+    let path = lut_path(p, game, file)?;
+    let to = to.trim();
+    let to = if to.to_lowercase().ends_with(".lut") {
+        to.to_string()
+    } else {
+        format!("{to}.lut")
+    };
+    let stem = &to[..to.len() - 4];
+    let safe = !stem.is_empty()
+        && stem
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || " -_().".contains(c))
+        && !stem.starts_with('.');
+    if !safe {
+        return Err("Use letters, numbers, spaces, dashes and underscores in the name.".into());
+    }
+    let dir = ac_folder(p).ok_or("Assetto Corsa's settings folder wasn't found.")?;
+    let target = dir.join(&to);
+    if target.exists() && !to.eq_ignore_ascii_case(file) {
+        return Err(format!("There's already a file called {to}."));
+    }
+    let active = assetto_corsa(p)
+        .active
+        .is_some_and(|a| a.eq_ignore_ascii_case(file));
+    let fail = |e: std::io::Error| format!("Couldn't rename {file}: {e}");
+    fs::rename(&path, &target).map_err(fail)?;
+    if active {
+        let ini = dir.join(AC_INI);
+        back_up(&ini).map_err(fail)?;
+        let text = fs::read_to_string(&ini).unwrap_or_default();
+        fs::write(&ini, ini_set(&text, "LUT", "CURVE", &to)).map_err(fail)?;
+    }
+    Ok(())
+}
+
 /// Every game, as found now.
 pub fn all(p: &Places) -> Vec<GameStatus> {
     vec![assetto_corsa(p), beamng(p)]
@@ -648,6 +736,46 @@ mod tests {
         let removed = remove_assetto_corsa(&p, "g29.lut").unwrap();
         assert!(removed.active.is_none());
         assert!(cfg.join("lutgen.lut").exists());
+    }
+
+    #[test]
+    fn game_luts_can_be_renamed_and_deleted_safely() {
+        let root = temp("luts-manage");
+        let p = places(&root);
+        let cfg = root.join("Documents/Assetto Corsa/cfg");
+        fs::create_dir_all(&cfg).unwrap();
+        fs::write(cfg.join("old.lut"), LUT).unwrap();
+        fs::write(cfg.join("controls.ini"), "[X]\n").unwrap();
+        install_assetto_corsa(&p, LUT, "g29.lut").unwrap();
+
+        // The file in use keeps working under its new name.
+        rename_lut(&p, "assetto_corsa", "g29.lut", "my g29").unwrap();
+        assert_eq!(assetto_corsa(&p).active.as_deref(), Some("my g29.lut"));
+        assert!(
+            rename_lut(&p, "assetto_corsa", "old.lut", "my g29.lut").is_err(),
+            "taken"
+        );
+        assert!(rename_lut(&p, "assetto_corsa", "old.lut", "../evil").is_err());
+        assert!(rename_lut(&p, "assetto_corsa", "controls.ini", "x").is_err());
+        rename_lut(&p, "assetto_corsa", "old.lut", "older").unwrap();
+        assert!(cfg.join("older.lut").exists() && !cfg.join("old.lut").exists());
+
+        assert!(
+            delete_lut(&p, "assetto_corsa", "my g29.lut").is_err(),
+            "in use"
+        );
+        assert!(delete_lut(&p, "assetto_corsa", "controls.ini").is_err());
+        assert!(delete_lut(&p, "assetto_corsa", "../Assetto Corsa/cfg/older.lut").is_err());
+        delete_lut(&p, "assetto_corsa", "older.lut").unwrap();
+        assert!(!cfg.join("older.lut").exists());
+
+        let maps = root.join("Local/BeamNG/BeamNG.drive/current/settings/inputmaps");
+        fs::create_dir_all(&maps).unwrap();
+        install_beamng(&p, LUT).unwrap();
+        assert!(rename_lut(&p, "beamng", "wheel.lut", "x").is_err());
+        assert!(delete_lut(&p, "beamng", "c24f046d.diff").is_err());
+        delete_lut(&p, "beamng", "wheel.lut").unwrap();
+        assert!(beamng(&p).active.is_none());
     }
 
     #[test]

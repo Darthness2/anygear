@@ -46,3 +46,11 @@ test("kept LUTs are newest first, capped and checked when read back", () => {
   assert.deepEqual(readSaved("not json"), []);
   assert.deepEqual(readSaved(JSON.stringify([{ id: "x", text: "nope", made: "" }, lut("ok")])).map((l) => l.id), ["ok"]);
 });
+
+test("a kept LUT's own name is read back, trimmed and capped", () => {
+  const base = { id: "a", wheel: "G29", made: "2026-12-13T10:00:00Z", mode: "quick", dead_zone: 0.1, clipped: false, noisy: false, text: "0.000|0.000\n1.000|1.000\n" };
+  assert.equal(readSaved(JSON.stringify([{ ...base, name: "  Wet track  " }]))[0].name, "Wet track");
+  assert.equal(readSaved(JSON.stringify([{ ...base, name: "x".repeat(80) }]))[0].name?.length, 60);
+  assert.equal(readSaved(JSON.stringify([{ ...base, name: "   " }]))[0].name, undefined);
+  assert.equal(readSaved(JSON.stringify([base]))[0].name, undefined);
+});

@@ -18,6 +18,7 @@ import type {
   MouseButton,
   Profile,
   ProfileList,
+  RecentApps,
   Rgb,
   TapHoldKey,
 } from "./types.ts";
@@ -102,7 +103,7 @@ function g29Controls(): DeviceControls {
       capabilities: [
         { kind: "wheel_range", degrees: wheel.degrees, min: 40, max: 900 },
         { kind: "wheel_centering", percent: wheel.centering },
-        { kind: "live_input", pedals: ["Gas", "Brake", "Clutch"] },
+        { kind: "live_input", pedals: ["Clutch", "Brake", "Gas"] },
         { kind: "rev_lights", leds: 5 },
         { kind: "ffb_lut" },
       ],
@@ -292,10 +293,13 @@ function rs7Set(value: CapabilityValue): DeviceControls {
 
 /** Profiles in memory: snapshots of the mock keyboard (other devices keep only names). */
 type Snapshot = typeof rs7;
-const profileStore = new Map<string, { saved: Map<string, { at: number; state: Snapshot | null }>; active: string | null; changed: boolean; original: { at: number; state: Snapshot | null } | null }>();
+const profileStore = new Map<
+  string,
+  { saved: Map<string, { at: number; state: Snapshot | null }>; active: string | null; changed: boolean; original: { at: number; state: Snapshot | null } | null; apps: Map<string, string>; fallback: string | null }
+>();
 const storeFor = (d: Device) => {
   const key = `${d.vendor_id}:${d.product_id}`;
-  if (!profileStore.has(key)) profileStore.set(key, { saved: new Map(), active: null, changed: false, original: null });
+  if (!profileStore.has(key)) profileStore.set(key, { saved: new Map(), active: null, changed: false, original: null, apps: new Map(), fallback: null });
   return profileStore.get(key)!;
 };
 const snap = (d: Device): Snapshot | null => (d.product_id === 0x1220 ? structuredClone(rs7) : null);
@@ -309,7 +313,14 @@ function mockProfileList(d: Device): ProfileList {
     ],
     active: s.active,
     changed: s.changed,
+    apps: [...s.apps.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([app, profile]) => ({ app, profile })),
+    fallback: s.fallback,
   };
+}
+
+/** Apps "seen" in front, like the service's `apps.recent`. */
+export function mockRecentApps(): RecentApps {
+  return { watching: true, reason: null, current: "cs2.exe", recent: ["cs2.exe", "discord.exe", "chrome.exe", "acs.exe"] };
 }
 
 /** Before the first change, like the service: keep how it was as "Original". */
@@ -319,11 +330,24 @@ function noteChange(d: Device) {
   if (s.active) s.changed = true;
 }
 
-export function mockProfiles(d: Device, method: string, name = "", to = ""): ProfileList | Profile | { controls: DeviceControls; profiles: ProfileList } {
+export function mockProfiles(d: Device, method: string, name = "", to = "", app = ""): ProfileList | Profile | { controls: DeviceControls; profiles: ProfileList } {
   const s = storeFor(d);
   const clean = name.trim();
   const get = (n: string) => (n === "Original" ? s.original : s.saved.get(n));
+  const program = app.trim().split(/[\\/]/).pop()?.trim().toLowerCase() ?? "";
   switch (method) {
+    case "link_app":
+      if (!program) throw "That app name can't be used.";
+      if (!get(name)) throw "That profile doesn't exist.";
+      s.apps.set(program, name);
+      return mockProfileList(d);
+    case "unlink_app":
+      if (!s.apps.delete(program)) throw "That app isn't linked to a profile.";
+      return mockProfileList(d);
+    case "set_fallback":
+      if (name && !get(name)) throw "That profile doesn't exist.";
+      s.fallback = name || null;
+      return mockProfileList(d);
     case "save":
       if (!clean || clean.toLowerCase() === "original" || clean.length > 40) throw "That name can't be used.";
       s.saved.set(clean, { at: Math.floor(Date.now() / 1000), state: snap(d) });
@@ -339,11 +363,15 @@ export function mockProfiles(d: Device, method: string, name = "", to = ""): Pro
       s.saved.delete(name);
       s.saved.set(next, p);
       if (s.active === name) s.active = next;
+      for (const [a, linked] of s.apps) if (linked === name) s.apps.set(a, next);
+      if (s.fallback === name) s.fallback = next;
       return mockProfileList(d);
     }
     case "delete":
       if (!s.saved.delete(name)) throw "That profile doesn't exist.";
       if (s.active === name) s.active = null;
+      for (const [a, linked] of s.apps) if (linked === name) s.apps.delete(a);
+      if (s.fallback === name) s.fallback = null;
       return mockProfileList(d);
     case "apply": {
       const p = get(name);
@@ -707,6 +735,25 @@ export async function mockGames(method: "list" | "install" | "use" | "remove", g
   };
   const all = [ac, beam];
   return game && method !== "list" ? all.filter((g) => g.game === game) : all;
+}
+
+/** Renames or deletes a mock game's LUT file, refusing what the desktop app refuses. */
+export async function mockGameFile(method: "rename" | "delete", game: GameStatus["game"], file: string, to?: string): Promise<void> {
+  await new Promise((r) => setTimeout(r, 100));
+  const files = mockFiles[game];
+  if (!(file in files)) throw new Error(`${file} isn't one of the game's LUT files.`);
+  if (method === "delete") {
+    if (game === "assetto_corsa" && mockActive.assetto_corsa === file) throw new Error("Assetto Corsa uses this LUT. Switch it to another one, or remove it, first.");
+    delete files[file];
+    if (mockActive[game] === file) mockActive[game] = null;
+    return;
+  }
+  if (game !== "assetto_corsa") throw new Error("BeamNG.drive only reads a file called wheel.lut, so it can't be renamed.");
+  const name = /\.lut$/i.test(to ?? "") ? to! : `${to}.lut`;
+  if (name in files) throw new Error(`There's already a file called ${name}.`);
+  files[name] = files[file];
+  delete files[file];
+  if (mockActive.assetto_corsa === file) mockActive.assetto_corsa = name;
 }
 
 /** The LUT files in the mock games' folders. */

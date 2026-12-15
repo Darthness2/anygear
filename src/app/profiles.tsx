@@ -1,6 +1,7 @@
-import { Check, ChevronDown, Download, Pencil, Trash2, Upload } from "lucide-react";
+import { Check, ChevronDown, Download, Pencil, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ProfileInfo, ProfileList } from "./types.ts";
+import { recentApps } from "./backend.ts";
+import type { ProfileInfo, ProfileList, RecentApps } from "./types.ts";
 
 /** What the menu asks the page to do; the page runs it, shows the result and refreshes. */
 export type ProfileAction =
@@ -9,14 +10,17 @@ export type ProfileAction =
   | { kind: "rename"; name: string; to: string }
   | { kind: "delete"; name: string }
   | { kind: "export"; name: string }
-  | { kind: "import" };
+  | { kind: "import" }
+  | { kind: "link"; app: string; name: string }
+  | { kind: "unlink"; app: string }
+  | { kind: "fallback"; name: string };
 
 /**
  * A device's saved setups, in its header: the one in use, switching between them, saving the
  * current settings, and moving them to and from files. "Original" is how the device was before
  * AnyGear first changed it.
  */
-export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
+export function ProfileMenu({ list, busy, perApp, onAction }: { list: ProfileList; busy: boolean; perApp: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -217,8 +221,103 @@ export function ProfileMenu({ list, busy, onAction }: { list: ProfileList; busy:
             <Upload size={14} aria-hidden="true" />
             Import from a file
           </button>
+
+          {perApp && list.profiles.length > 0 && <AppSwitching list={list} busy={busy} run={run} />}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Per-app profiles: apps that switch the device to a profile when they come to the front, and
+ * what other apps get. The service does the switching, so it works with this window closed.
+ */
+function AppSwitching({ list, busy, run }: { list: ProfileList; busy: boolean; run: (a: ProfileAction) => Promise<boolean> }) {
+  const [apps, setApps] = useState<RecentApps | null>(null);
+  const [app, setApp] = useState("");
+  const [profile, setProfile] = useState("");
+  const links = list.apps ?? [];
+  const names = list.profiles.map((p) => p.name);
+  const chosen = names.includes(profile) ? profile : names.find((n) => n !== "Original") ?? names[0];
+
+  useEffect(() => {
+    let live = true;
+    recentApps()
+      .then((a) => live && setApps(a))
+      .catch(() => live && setApps(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const typed = app.trim();
+  const suggestions = (apps?.recent ?? []).filter((a) => !links.some((l) => l.app === a));
+
+  return (
+    <section className="pm-apps" aria-labelledby="pm-apps-title">
+      <div className="pm-head">
+        <h2 id="pm-apps-title">Switch by app</h2>
+        <p>When one of these apps comes to the front, the profile switches by itself, even with AnyGear closed.</p>
+      </div>
+      {apps && !apps.watching && apps.reason && <p className="pm-hint">{apps.reason}</p>}
+
+      {links.length > 0 && (
+        <ul className="pm-links">
+          {links.map((l) => (
+            <li key={l.app} className="pm-link">
+              <span className="pm-link-app" title={l.app}>
+                {l.app}
+              </span>
+              <span className="pm-link-profile">{l.profile}</span>
+              <button type="button" className="icon-only" aria-label={`Stop switching for ${l.app}`} title="Remove" disabled={busy} onClick={() => void run({ kind: "unlink", app: l.app })}>
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form
+        className="pm-link-add"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run({ kind: "link", app: typed, name: chosen })) setApp("");
+        }}
+      >
+        <input className="input" list="pm-recent-apps" aria-label="App" placeholder="App, like game.exe" value={app} maxLength={100} onChange={(e) => setApp(e.target.value)} />
+        <datalist id="pm-recent-apps">
+          {suggestions.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
+        <select className="select" aria-label="Profile for this app" value={chosen} onChange={(e) => setProfile(e.target.value)}>
+          {names.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="btn btn-secondary btn-small" disabled={busy || !typed}>
+          Add
+        </button>
+      </form>
+
+      <label className="pm-fallback">
+        <span>Other apps</span>
+        <select className="select" value={list.fallback ?? ""} disabled={busy} onChange={(e) => void run({ kind: "fallback", name: e.target.value })}>
+          <option value="">Keep the current profile</option>
+          {names.map((n) => (
+            <option key={n} value={n}>
+              Switch to {n}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {list.changed && list.active && (links.length > 0 || list.fallback) && (
+        <p className="pm-hint">Switching waits until you save or undo your changes to {list.active}, so they aren’t lost.</p>
+      )}
+    </section>
   );
 }

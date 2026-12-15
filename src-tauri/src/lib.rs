@@ -155,9 +155,20 @@ async fn profiles_call(
     product_id: u16,
     name: Option<String>,
     to: Option<String>,
+    app: Option<String>,
 ) -> Result<Value, String> {
     // "export" here only reads a profile back (the app shows what the original was).
-    const METHODS: [&str; 6] = ["list", "save", "apply", "rename", "delete", "export"];
+    const METHODS: [&str; 9] = [
+        "list",
+        "save",
+        "apply",
+        "rename",
+        "delete",
+        "export",
+        "link_app",
+        "unlink_app",
+        "set_fallback",
+    ];
     if !METHODS.contains(&method.as_str()) {
         return Err("Unknown profile action.".into());
     }
@@ -170,8 +181,19 @@ async fn profiles_call(
                 "product_id": product_id,
                 "name": name.unwrap_or_default(),
                 "to": to.unwrap_or_default(),
+                "app": app.unwrap_or_default(),
             }),
         )
+        .await
+        .map_err(message)
+}
+
+/// The app in front and the apps seen lately, for linking apps to profiles.
+#[tauri::command]
+async fn apps_recent() -> Result<Value, String> {
+    client()
+        .await?
+        .call("apps.recent", Value::Null)
         .await
         .map_err(message)
 }
@@ -247,6 +269,56 @@ async fn games_luts() -> Result<Vec<games::GameLut>, String> {
     tauri::async_runtime::spawn_blocking(|| games::luts(&games::Places::here()))
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Renames (`rename`, with `to`) or deletes (`delete`) a LUT file in a game's folder.
+#[tauri::command]
+async fn games_file(
+    method: String,
+    game: String,
+    file: String,
+    to: Option<String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = games::Places::here();
+        match method.as_str() {
+            "delete" => games::delete_lut(&p, &game, &file),
+            "rename" => games::rename_lut(&p, &game, &file, to.as_deref().unwrap_or("")),
+            _ => Err("Unknown action.".into()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Shows a game's LUT file in the file manager, selected where the system can.
+#[tauri::command]
+async fn games_reveal(game: String, file: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = games::lut_path(&games::Places::here(), &game, &file)?;
+        reveal(&path).map_err(|e| format!("Couldn't open the folder: {e}"))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn reveal(path: &std::path::Path) -> std::io::Result<()> {
+    use std::process::Command;
+    #[cfg(target_os = "windows")]
+    {
+        // Explorer wants `/select,"C:\path"` exactly, which normal argument quoting breaks.
+        use std::os::windows::process::CommandExt;
+        Command::new("explorer")
+            .raw_arg(format!("/select,\"{}\"", path.display()))
+            .spawn()?;
+    }
+    #[cfg(target_os = "macos")]
+    Command::new("open").arg("-R").arg(path).spawn()?;
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(path))
+        .spawn()?;
+    Ok(())
 }
 
 /// Puts a LUT in a game's settings (`install`), points Assetto Corsa at a LUT already in its
@@ -621,6 +693,7 @@ pub fn run() {
             device_inputs,
             device_lights,
             profiles_call,
+            apps_recent,
             profile_export,
             profile_import,
             report_call,
@@ -629,6 +702,8 @@ pub fn run() {
             lut_save,
             games_list,
             games_luts,
+            games_file,
+            games_reveal,
             games_call,
             open_link,
             tray::set_close_to_tray,

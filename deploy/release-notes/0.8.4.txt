@@ -1,0 +1,9 @@
+AnyGear 0.8.4 shows all your force feedback LUTs in one place and fixes force feedback after the LUT test.
+
+New
+- Your LUTs, on a Logitech G29's Force feedback tab: every LUT AnyGear makes is kept, and the desktop app also lists the LUT files already in Assetto Corsa and BeamNG.drive, including ones from other tools. Pick one to see its curve drawn over the others and which game uses it, then use it in a game, remove it, save it or delete it.
+
+Fixed
+- After the LUT test, a game's force feedback could feel wrong until you turned the wheel off and on. The test now leaves the wheel the way its driver expects. If the wheel still feels wrong after a test, turn it off and on, and please tell us.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

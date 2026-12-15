@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
-import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, profiles, readProfile } from "./backend.ts";
+import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
@@ -14,7 +14,8 @@ import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { DeviceTest } from "./DeviceTest.tsx";
 import { evidenceDetail } from "./evidence.ts";
-import { reportBug, reportDevice } from "./report.ts";
+import { openExternal, reportBug, reportDevice } from "./report.ts";
+import { deviceRequestUrl } from "../web/links.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { FfbLutCard } from "./ffb.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
@@ -165,6 +166,18 @@ export function DevicePage({
           show({ tone: "ok", text: "Profile imported. Pick it in the list to apply it." });
           break;
         }
+        case "link":
+          setProfileList(await profileApps(device, "link_app", a.name, a.app));
+          show({ tone: "ok", text: `${a.name} switches on when ${a.app.trim()} is in front` });
+          break;
+        case "unlink":
+          setProfileList(await profileApps(device, "unlink_app", "", a.app));
+          show({ tone: "ok", text: `${a.app} no longer switches profiles` });
+          break;
+        case "fallback":
+          setProfileList(await profileApps(device, "set_fallback", a.name));
+          show({ tone: "ok", text: a.name ? `Other apps switch to ${a.name}` : "Other apps keep the current profile" });
+          break;
       }
       return true;
     } catch (error) {
@@ -282,7 +295,7 @@ export function DevicePage({
           )}
           {/* Last, so its menu opens leftward inside the page. */}
           {profileList && controls && controls.state.status === "ready" && !testing && (
-            <ProfileMenu list={profileList} busy={busy} onAction={onProfile} />
+            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} onAction={onProfile} />
           )}
         </div>
       </header>
@@ -315,12 +328,25 @@ export function DevicePage({
       )}
 
       {load.state === "ready" && controls === null && (
-        <div className="notice panel">
-          <h2>No settings for this device yet</h2>
+        <div className="notice panel" role="status">
+          <h2>{deviceName(device)} isn’t supported yet</h2>
           <p>
-            AnyGear can see it but doesn’t know how to change its settings. Support is added one
-            device family at a time.
+            AnyGear can see it but can’t change its settings, so it leaves it alone: nothing is sent
+            to it.{" "}
+            {/receiver/i.test(deviceName(device))
+              ? "If a mouse or keyboard is paired to this receiver, that one isn’t supported yet. "
+              : ""}
+            Ask for it and we’ll add it; support is added one device family at a time.
           </p>
+          <div className="notice-actions">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => openExternal(deviceRequestUrl({ name: deviceName(device), id: formatId(device) }))}
+            >
+              Ask for this device
+            </button>
+          </div>
         </div>
       )}
 

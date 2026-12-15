@@ -72,6 +72,18 @@ pub struct ProfileParams {
     /// The profile to add, for `profiles.import`.
     #[serde(default)]
     pub profile: Option<Profile>,
+    /// The app, for `profiles.link_app` and `profiles.unlink_app`.
+    #[serde(default)]
+    pub app: String,
+}
+
+/// A profile the service switched to because an app came to the front.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Switched {
+    pub device: String,
+    pub profile: String,
+    /// Why it couldn't be applied, in words for people.
+    pub error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -221,6 +233,72 @@ impl Service<'_> {
         }
     }
 
+    /// Applies a saved profile to a connected device: only what differs is changed.
+    fn apply(&self, found: &PhysicalDevice, name: &str) -> Result<Applied, Failure> {
+        let key = device_key(found.vendor_id, found.product_id);
+        let profile = self
+            .profiles
+            .get(&key, name)
+            .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
+        let _guard = self.lock();
+        let now = self.current(found)?;
+        let changes = profiles::diff(capabilities(&now), &profile.values);
+        let controls = if changes.is_empty() {
+            now
+        } else {
+            match self.controls.set_many(found, changes) {
+                Ok(c) => c,
+                Err(e) => {
+                    let _ = self.profiles.mark_changed(&key);
+                    return Err((DEVICE_ERROR, e));
+                }
+            }
+        };
+        self.profiles
+            .set_active(&key, &profile.name)
+            .map_err(io_error)?;
+        Ok(Applied {
+            controls,
+            profiles: self.profiles.list(&key),
+        })
+    }
+
+    /// `app` came to the front: switches every connected device that has a profile for it (or
+    /// a fallback) and isn't on that profile already. Devices with unsaved changes to the
+    /// profile they're on are left alone, so switching apps never throws away someone's edits.
+    pub fn switch_for_app(&self, app: &str) -> Vec<Switched> {
+        let devices = self.profiles.switching_devices();
+        if devices.is_empty() {
+            return Vec::new();
+        }
+        let Ok(connected) = self.devices() else {
+            return Vec::new();
+        };
+        let mut switched = Vec::new();
+        for key in devices {
+            let Some(found) = connected
+                .iter()
+                .find(|d| device_key(d.vendor_id, d.product_id) == key)
+            else {
+                continue;
+            };
+            let list = self.profiles.list(&key);
+            let Some(target) = profiles::pick(&list.apps, list.fallback.as_deref(), app) else {
+                continue;
+            };
+            if list.active.as_deref() == Some(target) || list.changed {
+                continue;
+            }
+            let error = self.apply(found, target).err().map(|(_, message)| message);
+            switched.push(Switched {
+                device: key,
+                profile: target.to_string(),
+                error,
+            });
+        }
+        switched
+    }
+
     /// Answers `profiles.*`.
     pub fn profiles(&self, method: &str, p: ProfileParams) -> Result<Value, Failure> {
         let key = device_key(p.device.vendor_id, p.device.product_id);
@@ -246,32 +324,24 @@ impl Service<'_> {
                 list()
             }
             "profiles.apply" => {
-                let profile = self
-                    .profiles
-                    .get(&key, &p.name)
-                    .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
                 let found = self.find(p.device)?;
-                let _guard = self.lock();
-                let now = self.current(&found)?;
-                let changes = profiles::diff(capabilities(&now), &profile.values);
-                let controls = if changes.is_empty() {
-                    now
-                } else {
-                    match self.controls.set_many(&found, changes) {
-                        Ok(c) => c,
-                        Err(e) => {
-                            let _ = self.profiles.mark_changed(&key);
-                            return Err((DEVICE_ERROR, e));
-                        }
-                    }
-                };
+                to_value(self.apply(&found, &p.name)?)
+            }
+            "profiles.link_app" => {
                 self.profiles
-                    .set_active(&key, &profile.name)
+                    .link_app(&key, &p.app, &p.name)
                     .map_err(io_error)?;
-                to_value(Applied {
-                    controls,
-                    profiles: self.profiles.list(&key),
-                })
+                list()
+            }
+            "profiles.unlink_app" => {
+                self.profiles.unlink_app(&key, &p.app).map_err(io_error)?;
+                list()
+            }
+            "profiles.set_fallback" => {
+                self.profiles
+                    .set_fallback(&key, Some(&p.name))
+                    .map_err(io_error)?;
+                list()
             }
             "profiles.rename" => {
                 self.profiles
