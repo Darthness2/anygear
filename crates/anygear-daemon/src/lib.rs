@@ -3,6 +3,7 @@
 pub mod apps;
 pub mod handlers;
 pub mod input;
+pub mod rivals;
 
 use std::io;
 use std::sync::Arc;

@@ -367,6 +367,24 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             .await
         }
         "apps.recent" => reply(id, &*ctx.apps()),
+        // Other makers' apps (G HUB, Synapse) that fight AnyGear over devices.
+        "rivals.list" => {
+            blocking(id, ctx, |_| {
+                Ok(serde_json::json!({ "running": crate::rivals::running() }))
+            })
+            .await
+        }
+        "rivals.close" => {
+            let Some(name) = request.params.get("name").and_then(Value::as_str) else {
+                return Response::err(Some(id), INVALID_PARAMS, "expected name");
+            };
+            let name = name.to_string();
+            blocking(id, ctx, move |_| {
+                let left = crate::rivals::close(&name).map_err(|e| (INVALID_PARAMS, e))?;
+                Ok(serde_json::json!({ "left": left, "running": crate::rivals::running() }))
+            })
+            .await
+        }
         method if method.starts_with("macros.") => {
             let params = if request.params.is_null() {
                 MacroParams::default()

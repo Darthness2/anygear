@@ -4176,3 +4176,13 @@ a.titlebar-brand {
   font-size: var(--text-xs);
   color: var(--fg-muted);
 }
+
+/* G HUB or Synapse running: shown above the page. */
+.rivals {
+  max-width: none;
+  margin-bottom: var(--space-5);
+}
+
+.rivals .rivals-message {
+  color: var(--fg);
+}

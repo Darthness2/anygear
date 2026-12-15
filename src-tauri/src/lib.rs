@@ -203,6 +203,22 @@ async fn macros_call(method: String, params: Value) -> Result<Value, String> {
         .map_err(message)
 }
 
+/// Other makers' apps that fight AnyGear over devices: list the running ones, or close one by
+/// its name (the service only knows G HUB, Logitech Gaming Software and Synapse).
+#[tauri::command]
+async fn rivals_call(method: String, name: Option<String>) -> Result<Value, String> {
+    let params = match method.as_str() {
+        "list" => Value::Null,
+        "close" => serde_json::json!({ "name": name.ok_or("Say which app to close.")? }),
+        _ => return Err("Unknown action.".into()),
+    };
+    client()
+        .await?
+        .call(&format!("rivals.{method}"), params)
+        .await
+        .map_err(message)
+}
+
 /// The app in front and the apps seen lately, for linking apps to profiles.
 #[tauri::command]
 async fn apps_recent() -> Result<Value, String> {
@@ -710,6 +726,7 @@ pub fn run() {
             profiles_call,
             apps_recent,
             macros_call,
+            rivals_call,
             profile_export,
             profile_import,
             report_call,

@@ -352,3 +352,12 @@ export function splitAudioName(name: string): { label: string; hardware: string 
   if (GENERIC.has(chosen.toLowerCase())) return { label: hardware, hardware: chosen };
   return { label: chosen, hardware };
 }
+
+/** Another maker's app that talks to the same devices (G HUB, Synapse), running now. */
+export interface RivalApp {
+  name: string;
+  /** Its programs that are running. */
+  programs: string[];
+  /** How to stop it starting at sign-in. */
+  startup: string;
+}
