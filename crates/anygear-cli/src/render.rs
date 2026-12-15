@@ -133,6 +133,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         "Rotation range   {}  ({min}° to {max}°)",
                         degrees.map_or("not set by AnyGear yet".to_string(), |d| format!("{d}°"))
                     ),
+                    CapabilityState::FfbStrength { percent } => {
+                        format!("Force feedback   {percent}%")
+                    }
                     CapabilityState::Sidetone { percent } => format!("Sidetone         {percent}%"),
                     CapabilityState::Equalizer { bands, .. } => format!(
                         "Equaliser        {}",

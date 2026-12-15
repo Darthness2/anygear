@@ -586,6 +586,9 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 bands.iter().map(|b| b.db).collect(),
             )),
             CapabilityState::AutoOff { minutes } => out.push(CapabilityValue::AutoOff(*minutes)),
+            CapabilityState::FfbStrength { percent } => {
+                out.push(CapabilityValue::FfbStrength(*percent))
+            }
             CapabilityState::DpiStages {
                 stages,
                 default,
@@ -653,7 +656,8 @@ fn rank(v: &CapabilityValue) -> u8 {
         CapabilityValue::Dpi(_)
         | CapabilityValue::DpiStages { .. }
         | CapabilityValue::WheelRange(_)
-        | CapabilityValue::WheelCentering(_) => 8,
+        | CapabilityValue::WheelCentering(_)
+        | CapabilityValue::FfbStrength(_) => 8,
         CapabilityValue::PollingRate(_) => 9,
     }
 }

@@ -1,0 +1,23 @@
+# Logitech G920 Driving Force (Xbox and PC).
+# Untested: nobody has tried AnyGear with this wheel yet. Unlike the G29 it speaks HID++ 2.0:
+# rotation range (180 to 900 degrees) and force feedback strength live in feature 0x8123, as the
+# Linux kernel's hid-logitech-hidpp driver uses them (facts only). AnyGear never plays effects.
+# Which axis is which pedal isn't known yet, so only steering is shown.
+id = "logitech-g920"
+name = "Logitech G920 Driving Force"
+kind = "wheel"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["wheel_range", "ffb_strength", "live_input"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc262
+
+[wheel_range]
+min = 180
+max = 900
+
+[live_input]
+steering = "x"

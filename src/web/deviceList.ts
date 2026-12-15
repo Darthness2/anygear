@@ -58,6 +58,7 @@ const CAN: [string, string][] = [
   ["onboard_memory", "Onboard memory"],
   ["wheel_range", "Rotation range"],
   ["wheel_centering", "Centring"],
+  ["ffb_strength", "Force feedback strength"],
   ["live_input", "Input test"],
   ["rev_lights", "Rev lights"],
   ["ffb_lut", "Force feedback LUT"],

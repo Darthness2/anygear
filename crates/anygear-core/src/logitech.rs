@@ -164,6 +164,7 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
         });
     }
     out.extend(crate::logitech_headset::read(dev)?);
+    out.extend(crate::logitech_hidpp_wheel::read(dev)?);
     if let Some(zones) = crate::logitech_lights::read(dev)? {
         out.push(CapabilityState::Lighting { zones });
     }
@@ -336,8 +337,13 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
                 }
             })?;
         }
-        CapabilityValue::WheelRange(_)
-        | CapabilityValue::WheelCentering(_)
+        CapabilityValue::WheelRange(degrees) => {
+            crate::logitech_hidpp_wheel::set_range(dev, degrees)?
+        }
+        CapabilityValue::FfbStrength(percent) => {
+            crate::logitech_hidpp_wheel::set_strength(dev, percent)?
+        }
+        CapabilityValue::WheelCentering(_)
         | CapabilityValue::Actuation { .. }
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. }
@@ -435,6 +441,7 @@ mod tests {
             root(1, crate::logitech_headset::SIDETONE, 0),
             root(1, crate::logitech_headset::EQUALIZER, 0),
             root(1, crate::logitech_headset::ADC_MEASUREMENT, 0),
+            root(1, crate::logitech_hidpp_wheel::FORCE_FEEDBACK, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]
     }
@@ -607,6 +614,7 @@ mod tests {
             root(1, crate::logitech_headset::SIDETONE, 0),
             root(1, crate::logitech_headset::EQUALIZER, 0),
             root(1, crate::logitech_headset::ADC_MEASUREMENT, 0),
+            root(1, crate::logitech_hidpp_wheel::FORCE_FEEDBACK, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
@@ -674,6 +682,7 @@ mod tests {
             root(1, REPORT_RATE, 0),
             root(1, crate::logitech_headset::SIDETONE, 0),
             root(1, crate::logitech_headset::EQUALIZER, 0),
+            root(1, crate::logitech_hidpp_wheel::FORCE_FEEDBACK, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);

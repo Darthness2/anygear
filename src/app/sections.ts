@@ -31,7 +31,7 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
   { id: "sensitivity", title: "Sensitivity", kinds: ["dpi", "dpi_stages"] },
   { id: "buttons", title: "Buttons", kinds: ["mouse_buttons"] },
-  { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering"] },
+  { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering", "ffb_strength"] },
   { id: "pedals", title: "Pedals", kinds: ["live_input"] },
   // A wheel's buttons are only shown live; its rev lights are tested on the same tab.
   { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },

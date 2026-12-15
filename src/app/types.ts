@@ -220,6 +220,8 @@ export type CapabilityState =
   | { kind: "onboard_memory"; enabled: boolean }
   | { kind: "wheel_range"; degrees: number | null; min: number; max: number }
   | { kind: "wheel_centering"; percent: number | null }
+  /** A wheel's overall force feedback strength, 0 to 100. */
+  | { kind: "ffb_strength"; percent: number }
   | { kind: "actuation"; keys: KeyDepth[]; min: number; max: number }
   | { kind: "rapid_trigger"; keys: KeyRapid[]; min: number; max: number }
   | { kind: "dead_zone"; top: number; bottom: number; max: number }
@@ -257,6 +259,7 @@ export type CapabilityValue =
   | { kind: "onboard_memory"; value: boolean }
   | { kind: "wheel_range"; value: number }
   | { kind: "wheel_centering"; value: number }
+  | { kind: "ffb_strength"; value: number }
   | { kind: "sidetone"; value: number }
   | { kind: "equalizer"; value: number[] }
   | { kind: "auto_off"; value: number }

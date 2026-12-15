@@ -48,6 +48,10 @@ pub enum CapabilityState {
         min: u16,
         max: u16,
     },
+    /// A wheel's overall force feedback strength, 0 to 100.
+    FfbStrength {
+        percent: u8,
+    },
     /// Centring spring strength, 0 (off) to 100. `None` until AnyGear has set it.
     WheelCentering {
         percent: Option<u8>,
@@ -390,6 +394,7 @@ pub enum CapabilityValue {
     AutoOff(u8),
     WheelRange(u16),
     WheelCentering(u8),
+    FfbStrength(u8),
     /// Sets the actuation point of these keys.
     Actuation {
         keys: Vec<KeyPos>,

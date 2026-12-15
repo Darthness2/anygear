@@ -12,6 +12,18 @@ use crate::keycodes;
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
     (
+        "logitech-g920.toml",
+        include_str!("../../../definitions/logitech-g920.toml"),
+    ),
+    (
+        "logitech-g923.toml",
+        include_str!("../../../definitions/logitech-g923.toml"),
+    ),
+    (
+        "logitech-g923-xbox.toml",
+        include_str!("../../../definitions/logitech-g923-xbox.toml"),
+    ),
+    (
         "logitech-g533.toml",
         include_str!("../../../definitions/logitech-g533.toml"),
     ),
@@ -312,6 +324,7 @@ pub const CAPABILITIES: &[&str] = &[
     "sidetone",
     "equalizer",
     "auto_off",
+    "ffb_strength",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -471,6 +484,7 @@ impl Definition {
             CapabilityState::AutoOff { .. } => "auto_off",
             CapabilityState::WheelRange { .. } => "wheel_range",
             CapabilityState::WheelCentering { .. } => "wheel_centering",
+            CapabilityState::FfbStrength { .. } => "ffb_strength",
             CapabilityState::Actuation { .. } => "actuation",
             CapabilityState::RapidTrigger { .. } => "rapid_trigger",
             CapabilityState::DeadZone { .. } => "dead_zone",
@@ -579,6 +593,9 @@ impl Definition {
             }
             CapabilityValue::WheelCentering(percent) => {
                 self.allows_name("wheel_centering") && *percent <= 100
+            }
+            CapabilityValue::FfbStrength(percent) => {
+                self.allows_name("ffb_strength") && *percent <= 100
             }
             CapabilityValue::Actuation { keys, depth } => {
                 self.allows_name("actuation")

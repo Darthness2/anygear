@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
 import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
-import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
+import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, StrengthCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
 import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
@@ -425,6 +425,8 @@ export function DevicePage({
                   return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "wheel_centering":
                   return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "ffb_strength":
+                  return <StrengthCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "equalizer":
                   return <EqualizerCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "sidetone":

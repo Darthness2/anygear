@@ -414,3 +414,38 @@ export function CenteringCard({ cap, busy, apply }: { cap: Cap<"wheel_centering"
     </Card>
   );
 }
+
+/** A wheel's overall force feedback strength, kept in the wheel. */
+export function StrengthCard({ cap, busy, apply }: { cap: Cap<"ffb_strength">; busy: boolean; apply: Apply }) {
+  const { draft, setDraft, dragging } = useDraft(cap.percent);
+  const commit = () => {
+    dragging.current = false;
+    if (draft !== cap.percent)
+      apply({ kind: "ffb_strength", value: draft }, `Force feedback strength set to ${draft}%`, { kind: "ffb_strength", value: cap.percent });
+  };
+  return (
+    <Card title="Force feedback strength">
+      <Readout value={draft} unit="%" />
+      <p className="card-note">Scales every force games send. Lower it if the wheel clips or feels too heavy.</p>
+      <div className="slider-wrap">
+        <input
+          className="slider"
+          type="range"
+          min={0}
+          max={100}
+          value={draft}
+          disabled={busy}
+          aria-label="Force feedback strength"
+          aria-valuetext={`${draft}%`}
+          style={{ "--fill": `${draft}%` } as React.CSSProperties}
+          onChange={(e) => {
+            dragging.current = true;
+            setDraft(Number(e.target.value));
+          }}
+          onPointerUp={commit}
+          onKeyUp={commit}
+        />
+      </div>
+    </Card>
+  );
+}

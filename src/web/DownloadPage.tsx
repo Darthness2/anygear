@@ -228,7 +228,7 @@ function SupportedList() {
       `${RAZER_KEYBOARDS} Razer keyboards and keypads: lighting`,
       `${ours("keyboard").filter((d) => d.name.startsWith("Logitech")).length} Logitech G keyboards: lighting, battery`,
     ],
-    wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring, pedal and button test`],
+    wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring or force feedback strength, pedal and button test`],
     headset: [`${ours("headset").length} Logitech headsets: battery, equaliser, sidetone, auto-off, lighting`],
   };
   return (
