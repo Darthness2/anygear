@@ -1,0 +1,25 @@
+# Logitech G Pro X Superlight 2, plugged in by cable or through its Lightspeed receiver.
+# Untested: nobody has tried AnyGear with this model yet. Its IDs (wireless 0x40a9, cable
+# 0xc09b, receiver 0xc54d) come from `solaar show` output posted in Solaar issue 2207 (facts
+# only). It sets DPI with HID++ 0x2202 (extended DPI) and polling rate with 0x8061 (extended
+# report rate, up to 8000 Hz), not the older 0x2201 and 0x8060. Its onboard memory layout isn't
+# known, so DPI steps and buttons aren't offered; onboard memory can be switched off.
+id = "logitech-g-pro-x-superlight-2"
+name = "Logitech G Pro X Superlight 2"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x40a9
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc09b
+
+[dpi]
+min = 100
+max = 44000
