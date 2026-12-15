@@ -534,8 +534,8 @@ impl HidControls {
                 Ok(wrap(def, false, razer_state(def, device, &remembered)?))
             }
             Resolved::Wired(def) => {
-                let t =
-                    HidTransport::open(device, &hidpp::COLLECTIONS).map_err(|e| e.to_string())?;
+                let t = HidTransport::open(device, &hidpp::collections(device))
+                    .map_err(|e| e.to_string())?;
                 Ok(wrap(
                     def,
                     false,
@@ -803,8 +803,8 @@ impl HidControls {
                 )?;
             }
             (Resolved::Wired(_), value) => {
-                let t =
-                    HidTransport::open(device, &hidpp::COLLECTIONS).map_err(|e| e.to_string())?;
+                let t = HidTransport::open(device, &hidpp::collections(device))
+                    .map_err(|e| e.to_string())?;
                 logitech::apply(&mut Hidpp::new(t, hidpp::WIRED), value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }

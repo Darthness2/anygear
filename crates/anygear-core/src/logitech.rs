@@ -163,6 +163,7 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
                 .collect(),
         });
     }
+    out.extend(crate::logitech_headset::read(dev)?);
     if let Some(zones) = crate::logitech_lights::read(dev)? {
         out.push(CapabilityState::Lighting { zones });
     }
@@ -193,6 +194,10 @@ fn battery<T: Transport>(dev: &mut Hidpp<T>) -> Result<Option<CapabilityState>, 
             percent,
             charging: matches!(r[2], 1..=3),
         }));
+    }
+    // Headsets report a voltage through their own feature.
+    if dev.has(crate::logitech_headset::ADC_MEASUREMENT)? {
+        return crate::logitech_headset::battery(dev);
     }
     Ok(None)
 }
@@ -355,6 +360,9 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
             color,
             ..
         } => crate::logitech_lights::set(dev, &zone, effect, brightness, speed, color)?,
+        CapabilityValue::Sidetone(percent) => crate::logitech_headset::set_sidetone(dev, percent)?,
+        CapabilityValue::Equalizer(gains) => crate::logitech_headset::set_equalizer(dev, &gains)?,
+        CapabilityValue::AutoOff(minutes) => crate::logitech_headset::set_auto_off(dev, minutes)?,
         CapabilityValue::OnboardMemory(enabled) => {
             if !dev.has(ONBOARD_PROFILES)? {
                 return Err(HidppError::Unsupported);
@@ -424,6 +432,9 @@ mod tests {
             root(1, REPORT_RATE, 10),
             (req(1, 10, 0, &[]), vec![rep(1, 10, 0, &[0b1000_1011])]),
             (req(1, 10, 1, &[]), vec![rep(1, 10, 1, &[1])]),
+            root(1, crate::logitech_headset::SIDETONE, 0),
+            root(1, crate::logitech_headset::EQUALIZER, 0),
+            root(1, crate::logitech_headset::ADC_MEASUREMENT, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]
     }
@@ -593,6 +604,9 @@ mod tests {
             root(1, REPORT_RATE, 9),
             (req(1, 9, 0, &[]), vec![rep(1, 9, 0, &[0b1000_1011])]),
             (req(1, 9, 1, &[]), vec![rep(1, 9, 1, &[1])]),
+            root(1, crate::logitech_headset::SIDETONE, 0),
+            root(1, crate::logitech_headset::EQUALIZER, 0),
+            root(1, crate::logitech_headset::ADC_MEASUREMENT, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
@@ -651,12 +665,15 @@ mod tests {
         bytes[3] ^= 1;
         let mut script = vec![root(1, UNIFIED_BATTERY, 0), root(1, BATTERY_VOLTAGE, 0)];
         script.push(root(1, BATTERY_STATUS, 0));
+        script.push(root(1, crate::logitech_headset::ADC_MEASUREMENT, 0));
         script.extend(mode(true));
         script.extend([describe(), current(1)]);
         script.extend(sector_reads(1, &bytes));
         script.extend([
             root(1, ADJUSTABLE_DPI, 0),
             root(1, REPORT_RATE, 0),
+            root(1, crate::logitech_headset::SIDETONE, 0),
+            root(1, crate::logitech_headset::EQUALIZER, 0),
             root(1, crate::logitech_lights::COLOR_LED_EFFECTS, 0),
         ]);
         let mut dev = Hidpp::new(MockTransport::new(script), 1);

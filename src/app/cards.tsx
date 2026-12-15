@@ -86,7 +86,7 @@ function Locked({ onUnlock, busy }: { onUnlock: () => void; busy: boolean }) {
 }
 
 /** Commits a dragged value when the pointer or key is released, not on every move. */
-function useDraft(current: number) {
+export function useDraft(current: number) {
   const [draft, setDraft] = useState(current);
   const dragging = useRef(false);
   useEffect(() => {

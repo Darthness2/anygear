@@ -38,6 +38,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x054c, product_id: 0x0df2, manufacturer: "Sony Interactive Entertainment", product: "DualSense Edge Wireless Controller", interfaces: [i(3, 0x01, 0x05)] },
   { vendor_id: 0x0b05, product_id: 0x19af, manufacturer: "AsusTek Computer Inc.", product: "AURA LED Controller", interfaces: [i(2, 0xff72, 0xa1)] },
   { vendor_id: 0x1532, product_id: 0x024e, manufacturer: "Razer", product: "Razer BlackWidow V3", interfaces: [i(0, 0x01, 0x06), i(2, 0x01, 0x02)] },
+  { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -572,7 +573,33 @@ function blackwidowControls(): DeviceControls {
   };
 }
 
+const g535 = { sidetone: 30, eq: [0, 2, 0, -1, 3], off: 30 };
+const G535_HZ = [80, 240, 750, 2200, 6600];
+
+function g535Controls(): DeviceControls {
+  return {
+    name: "Logitech G535",
+    definition: "logitech-g535",
+    kind: "headset",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 72, charging: false },
+        { kind: "sidetone", percent: g535.sidetone },
+        { kind: "equalizer", bands: G535_HZ.map((hz, i) => ({ hz, db: g535.eq[i] })), min: -12, max: 12 },
+        { kind: "auto_off", minutes: g535.off },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
@@ -599,6 +626,12 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   }
   noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
+  if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) {
+    if (value.kind === "sidetone") g535.sidetone = value.value;
+    if (value.kind === "equalizer") g535.eq = [...value.value];
+    if (value.kind === "auto_off") g535.off = value.value;
+    return g535Controls();
+  }
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) {
     if (value.kind === "lighting") Object.assign(blackwidow, { ...value.value, color: [...value.value.color] as Rgb });
     return blackwidowControls();

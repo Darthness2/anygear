@@ -12,6 +12,42 @@ use crate::keycodes;
 /// Every bundled definition file. A test checks this matches the `definitions/` directory.
 const BUNDLED: &[(&str, &str)] = &[
     (
+        "logitech-g533.toml",
+        include_str!("../../../definitions/logitech-g533.toml"),
+    ),
+    (
+        "logitech-g535.toml",
+        include_str!("../../../definitions/logitech-g535.toml"),
+    ),
+    (
+        "logitech-g935.toml",
+        include_str!("../../../definitions/logitech-g935.toml"),
+    ),
+    (
+        "logitech-g733.toml",
+        include_str!("../../../definitions/logitech-g733.toml"),
+    ),
+    (
+        "logitech-pro-x-wireless-headset.toml",
+        include_str!("../../../definitions/logitech-pro-x-wireless-headset.toml"),
+    ),
+    (
+        "logitech-g213.toml",
+        include_str!("../../../definitions/logitech-g213.toml"),
+    ),
+    (
+        "logitech-g512.toml",
+        include_str!("../../../definitions/logitech-g512.toml"),
+    ),
+    (
+        "logitech-g815.toml",
+        include_str!("../../../definitions/logitech-g815.toml"),
+    ),
+    (
+        "logitech-g915-tkl.toml",
+        include_str!("../../../definitions/logitech-g915-tkl.toml"),
+    ),
+    (
         "atk-rs7-air.toml",
         include_str!("../../../definitions/atk-rs7-air.toml"),
     ),
@@ -273,6 +309,9 @@ pub const CAPABILITIES: &[&str] = &[
     "rev_lights",
     "layout_options",
     "ffb_lut",
+    "sidetone",
+    "equalizer",
+    "auto_off",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -427,6 +466,9 @@ impl Definition {
             CapabilityState::Dpi { .. } => "dpi",
             CapabilityState::PollingRate { .. } => "polling_rate",
             CapabilityState::OnboardMemory { .. } => "onboard_memory",
+            CapabilityState::Sidetone { .. } => "sidetone",
+            CapabilityState::Equalizer { .. } => "equalizer",
+            CapabilityState::AutoOff { .. } => "auto_off",
             CapabilityState::WheelRange { .. } => "wheel_range",
             CapabilityState::WheelCentering { .. } => "wheel_centering",
             CapabilityState::Actuation { .. } => "actuation",
@@ -510,6 +552,12 @@ impl Definition {
     /// Whether this definition lets the given change be made.
     pub fn allows_value(&self, value: &CapabilityValue) -> bool {
         match value {
+            CapabilityValue::Sidetone(percent) => self.allows_name("sidetone") && *percent <= 100,
+            // The headset's own band count and range are checked by the driver.
+            CapabilityValue::Equalizer(gains) => {
+                self.allows_name("equalizer") && !gains.is_empty() && gains.len() <= 20
+            }
+            CapabilityValue::AutoOff(_) => self.allows_name("auto_off"),
             CapabilityValue::Dpi(dpi) => {
                 self.allows_name("dpi")
                     && self

@@ -5,7 +5,7 @@
  * functions, so the tests can feed them the files directly.
  */
 
-export type Kind = "mouse" | "keyboard" | "wheel";
+export type Kind = "mouse" | "keyboard" | "wheel" | "headset";
 
 export type Status = "untested" | "experimental" | "confirmed";
 
@@ -61,12 +61,15 @@ const CAN: [string, string][] = [
   ["live_input", "Input test"],
   ["rev_lights", "Rev lights"],
   ["ffb_lut", "Force feedback LUT"],
+  ["equalizer", "Equaliser"],
+  ["sidetone", "Sidetone"],
+  ["auto_off", "Auto-off"],
   ["polling_rate", "Polling rate"],
   ["battery", "Battery"],
 ];
 
-export const KIND_NAMES: Record<Kind, string> = { mouse: "Mice", keyboard: "Keyboards", wheel: "Wheels" };
-export const KIND_ONE: Record<Kind, string> = { mouse: "Mouse", keyboard: "Keyboard", wheel: "Wheel" };
+export const KIND_NAMES: Record<Kind, string> = { mouse: "Mice", keyboard: "Keyboards", wheel: "Wheels", headset: "Headsets" };
+export const KIND_ONE: Record<Kind, string> = { mouse: "Mouse", keyboard: "Keyboard", wheel: "Wheel", headset: "Headset" };
 
 const hex4 = (n: number) => n.toString(16).padStart(4, "0");
 

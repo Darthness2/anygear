@@ -16,6 +16,7 @@ export type SectionId =
   | "pedals"
   | "wheel_buttons"
   | "ffb"
+  | "sound"
   | "settings";
 
 export interface Section {
@@ -36,7 +37,9 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },
   // Measuring the wheel's force feedback to make a correction file (LUT) for racing games.
   { id: "ffb", title: "Force feedback", kinds: ["ffb_lut"] },
-  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },
+  // A headset's sound: equaliser and hearing your own voice.
+  { id: "sound", title: "Sound", kinds: ["equalizer", "sidetone"] },
+  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory", "auto_off"] },
 ];
 
 /** The sections for these capability kinds, in page order. Battery has none: it's in the header. */

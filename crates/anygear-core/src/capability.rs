@@ -27,6 +27,20 @@ pub enum CapabilityState {
     OnboardMemory {
         enabled: bool,
     },
+    /// How loud a headset plays your own voice back to you, 0 to 100.
+    Sidetone {
+        percent: u8,
+    },
+    /// A headset's equaliser: one gain per band, in dB, between `min` and `max`.
+    Equalizer {
+        bands: Vec<EqBand>,
+        min: i8,
+        max: i8,
+    },
+    /// Minutes without use before a headset turns itself off, 0 for never.
+    AutoOff {
+        minutes: u8,
+    },
     /// Lock-to-lock rotation in degrees. `None` until AnyGear has set it, because the wheel
     /// can't report it.
     WheelRange {
@@ -210,6 +224,13 @@ pub struct PedalReading {
     pub value: f32,
 }
 
+/// One equaliser band: its centre frequency and gain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EqBand {
+    pub hz: u16,
+    pub db: i8,
+}
+
 /// The lighting of one zone. Brightness and speed run from 0 to their maximum.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LightZone {
@@ -363,6 +384,10 @@ pub enum CapabilityValue {
     Dpi(u16),
     PollingRate(u16),
     OnboardMemory(bool),
+    Sidetone(u8),
+    /// Every band's gain in dB, in the headset's order.
+    Equalizer(Vec<i8>),
+    AutoOff(u8),
     WheelRange(u16),
     WheelCentering(u8),
     /// Sets the actuation point of these keys.

@@ -6,7 +6,7 @@
 export interface SupportedDevice {
   id: string;
   name: string;
-  kind: "mouse" | "keyboard" | "wheel";
+  kind: "mouse" | "keyboard" | "wheel" | "headset";
   tested: boolean;
 }
 
@@ -61,6 +61,15 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-mx518", name: "Logitech MX518", kind: "mouse", tested: false },
   { id: "atk-rs7-air", name: "ATK RS7 Air", kind: "keyboard", tested: true },
   { id: "logitech-g29", name: "Logitech G29 Driving Force", kind: "wheel", tested: true },
+  { id: "logitech-g213", name: "Logitech G213 Prodigy", kind: "keyboard", tested: false },
+  { id: "logitech-g512", name: "Logitech G512", kind: "keyboard", tested: false },
+  { id: "logitech-g815", name: "Logitech G815", kind: "keyboard", tested: false },
+  { id: "logitech-g915-tkl", name: "Logitech G915 TKL", kind: "keyboard", tested: false },
+  { id: "logitech-g533", name: "Logitech G533", kind: "headset", tested: false },
+  { id: "logitech-g535", name: "Logitech G535", kind: "headset", tested: false },
+  { id: "logitech-g733", name: "Logitech G733", kind: "headset", tested: false },
+  { id: "logitech-g935", name: "Logitech G935", kind: "headset", tested: false },
+  { id: "logitech-pro-x-wireless-headset", name: "Logitech PRO X Wireless Headset", kind: "headset", tested: false },
   { id: "logitech-driving-force-gt", name: "Logitech Driving Force GT", kind: "wheel", tested: false },
   { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
   { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
@@ -103,4 +112,5 @@ export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {
   mouse: "Mice",
   keyboard: "Keyboards",
   wheel: "Racing wheels",
+  headset: "Headsets",
 };
