@@ -23,24 +23,24 @@ const python = readFileSync(join(source, "daemon", "openrazer_daemon", "hardware
 const pidOf = new Map();
 for (const m of header.matchAll(/#define\s+(USB_DEVICE_ID_RAZER_\w+)\s+(0x[0-9a-fA-F]+)/g)) pidOf.set(m[1], Number(m[2]));
 
-/** The body of one of the driver's functions. */
-function body(name) {
-  const start = driver.indexOf(`static ssize_t ${name}(`);
+/** The body of one of a driver's functions (the mouse driver's unless another is given). */
+function body(name, src = driver) {
+  const start = src.indexOf(`static ssize_t ${name}(`);
   if (start < 0) throw new Error(`no ${name} in the driver`);
-  return driver.slice(start, driver.indexOf("\n}\n", start));
+  return src.slice(start, src.indexOf("\n}\n", start));
 }
 
 /**
  * For each product ID, what the first group of `case` labels it sits in leads to: `look` is
  * given each line after the labels until a break or return, and its first answer counts.
  */
-function perDevice(name, look) {
+function perDevice(name, look, src = driver, ids = pidOf, ends = /\bbreak;|\breturn\b|default:/) {
   const out = new Map();
   let pending = [];
-  for (const line of body(name).split("\n")) {
+  for (const line of body(name, src).split("\n")) {
     const c = /case\s+(USB_DEVICE_ID_RAZER_\w+)\s*:/.exec(line);
     if (c) {
-      pending.push(pidOf.get(c[1]));
+      pending.push(ids.get(c[1]));
       continue;
     }
     const found = look(line);
@@ -50,7 +50,7 @@ function perDevice(name, look) {
         out.set(pid, { ...found, ...(out.get(pid) ?? {}) });
       }
     }
-    if (/\bbreak;|\breturn\b|default:/.test(line)) pending = [];
+    if (ends.test(line)) pending = [];
   }
   return out;
 }
@@ -98,38 +98,41 @@ const ZONES = [
 ];
 
 // The daemon's classes: names, IDs, highest DPI, what each can do, inherited from the class named.
-const classes = new Map();
-const blocks = python.split(/^class /m).slice(1);
-for (const block of blocks) {
-  const head = /^(\w+)\((?:__)?(\w+)\):/.exec(block);
-  if (!head) continue;
-  const doc = /"""\s*\n\s*Class for the (.+?)\s*\n/.exec(block);
-  const pid = /^\s+USB_PID\s*=\s*(0x[0-9a-fA-F]+)/m.exec(block);
-  const vid = /^\s+USB_VID\s*=\s*(0x[0-9a-fA-F]+)/m.exec(block);
-  const dpiMax = /^\s+DPI_MAX\s*=\s*(\d+)/m.exec(block);
-  const rates = /^\s+POLL_RATES\s*=\s*\[([\d,\s]+)\]/m.exec(block);
-  const methods = /^\s+METHODS\s*=\s*((?:\w+\.METHODS\s*\+\s*)?\[[\s\S]*?\])/m.exec(block);
-  classes.set(head[1], {
-    parent: head[2],
-    name: doc?.[1],
-    pid: pid ? Number(pid[1]) : undefined,
-    vid: vid ? Number(vid[1]) : undefined,
-    dpiMax: dpiMax ? Number(dpiMax[1]) : undefined,
-    rates: rates ? rates[1].split(",").map((r) => Number(r.trim())).filter(Boolean) : undefined,
-    methods: methods ? methods[1] : undefined,
-  });
+function readClasses(python) {
+  const classes = new Map();
+  for (const block of python.split(/^class /m).slice(1)) {
+    const head = /^(\w+)\((?:__)?(\w+)\):/.exec(block);
+    if (!head) continue;
+    const doc = /"""\s*\n\s*Class for the (.+?)\s*\n/.exec(block);
+    const pid = /^\s+USB_PID\s*=\s*(0x[0-9a-fA-F]+)/m.exec(block);
+    const vid = /^\s+USB_VID\s*=\s*(0x[0-9a-fA-F]+)/m.exec(block);
+    const dpiMax = /^\s+DPI_MAX\s*=\s*(\d+)/m.exec(block);
+    const rates = /^\s+POLL_RATES\s*=\s*\[([\d,\s]+)\]/m.exec(block);
+    const methods = /^\s+METHODS\s*=\s*((?:\w+\.METHODS\s*\+\s*)?\[[\s\S]*?\])/m.exec(block);
+    classes.set(head[1], {
+      parent: head[2],
+      name: doc?.[1],
+      pid: pid ? Number(pid[1]) : undefined,
+      vid: vid ? Number(vid[1]) : undefined,
+      dpiMax: dpiMax ? Number(dpiMax[1]) : undefined,
+      rates: rates ? rates[1].split(",").map((r) => Number(r.trim())).filter(Boolean) : undefined,
+      methods: methods ? methods[1] : undefined,
+    });
+  }
+  const resolve = (name, key) => {
+    for (let c = classes.get(name); c; c = classes.get(c.parent)) if (c[key] !== undefined) return c[key];
+    return undefined;
+  };
+  const methodsOf = (name) => {
+    const c = classes.get(name);
+    if (!c?.methods) return c ? methodsOf(c.parent) : [];
+    const list = [...c.methods.matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    const inherited = /^(\w+)\.METHODS/.exec(c.methods);
+    return inherited ? [...methodsOf(inherited[1]), ...list] : list;
+  };
+  return { classes, resolve, methodsOf };
 }
-function resolve(name, key) {
-  for (let c = classes.get(name); c; c = classes.get(c.parent)) if (c[key] !== undefined) return c[key];
-  return undefined;
-}
-function methodsOf(name) {
-  const c = classes.get(name);
-  if (!c?.methods) return c ? methodsOf(c.parent) : [];
-  const list = [...c.methods.matchAll(/'(\w+)'/g)].map((m) => m[1]);
-  const inherited = /^(\w+)\.METHODS/.exec(c.methods);
-  return inherited ? [...methodsOf(inherited[1]), ...list] : list;
-}
+const { classes, resolve, methodsOf } = readClasses(python);
 
 const rows = [];
 const seen = new Set();
@@ -198,3 +201,60 @@ writeFileSync(
   ].join("\n") + "\n",
 );
 console.log(`${rows.length} mice`);
+
+// Razer keyboards (and keypads): only their backlight's lighting, where every command goes through
+// Razer's extended matrix commands to the backlight zone with one transaction ID.
+const kbdHeader = readFileSync(join(source, "driver", "razerkbd_driver.h"), "utf8");
+const kbdDriver = readFileSync(join(source, "driver", "razerkbd_driver.c"), "utf8");
+const kbdPython = readFileSync(join(source, "daemon", "openrazer_daemon", "hardware", "keyboards.py"), "utf8");
+const kbdPid = new Map();
+for (const m of kbdHeader.matchAll(/#define\s+(USB_DEVICE_ID_RAZER_\w+)\s+(0x[0-9a-fA-F]+)/g)) kbdPid.set(m[1], Number(m[2]));
+const backlight = (line) => {
+  if (/mouse_extended_matrix|standard_|active_varstore/.test(line)) return { other: true };
+  if (/razer_chroma_extended_matrix_brightness\(VARSTORE,\s*BACKLIGHT_LED/.test(line)) return { ext: true };
+  if (/razer_chroma_extended_matrix_effect_\w+\(VARSTORE,\s*BACKLIGHT_LED/.test(line)) return { ext: true };
+  if (/razer_chroma_extended_matrix_/.test(line)) return { other: true };
+  return tidOf(line);
+};
+// The keyboard driver checks its input inside a case and returns there, so only a break ends one.
+const kbdFn = (name) => perDevice(`razer_attr_write_${name}`, backlight, kbdDriver, kbdPid, /\bbreak;|default:/);
+const kbdStatic = kbdFn("matrix_effect_static");
+const kbdBrightness = kbdFn("matrix_brightness");
+const KBD_EFFECTS = [
+  ["off", kbdFn("matrix_effect_none"), "set_none_effect"],
+  ["breath", kbdFn("matrix_effect_breath"), "set_breath_single_effect"],
+  ["spectrum", kbdFn("matrix_effect_spectrum"), "set_spectrum_effect"],
+];
+const kbd = readClasses(kbdPython);
+const kbdRows = [];
+const kbdSeen = new Set();
+for (const [cls] of kbd.classes) {
+  const pid = kbd.resolve(cls, "pid");
+  const vid = kbd.resolve(cls, "vid") ?? 0x1532;
+  let name = kbd.classes.get(cls).name ?? kbd.resolve(cls, "name");
+  if (vid !== 0x1532 || pid === undefined || !name || kbdSeen.has(pid) || /bluetooth/i.test(cls + name)) continue;
+  const how = /(Wired|Wireless|Receiver|Dongle)$/.exec(cls);
+  if (how && !/\(|receiver|dongle|wired|wireless/i.test(name)) name = `${name} (${how[1]})`;
+  const methods = kbd.methodsOf(cls);
+  const tid = kbdStatic.get(pid)?.tid;
+  if (!methods.includes("set_static_effect") || !extendedOk(kbdStatic.get(pid), tid) || !extendedOk(kbdBrightness.get(pid), tid)) continue;
+  const effects = KBD_EFFECTS.filter(([, fn, method]) => methods.includes(method) && extendedOk(fn.get(pid), tid)).map(([e]) => e);
+  kbdSeen.add(pid);
+  kbdRows.push([
+    pid.toString(16).padStart(4, "0"),
+    name.replace(/^Razer\s+/i, "Razer ").replace(/\s+/g, " ").trim(),
+    `0x${tid.toString(16).padStart(2, "0")}:backlight${effects.length ? `:${effects.join(",")}` : ""}`,
+  ]);
+}
+kbdRows.sort((a, b) => a[0].localeCompare(b[0]));
+writeFileSync(
+  "definitions/razer/keyboards.tsv",
+  [
+    "# Razer keyboards and keypads: product ID (vendor 1532), name, then their backlight's lighting as",
+    "# for mice (transaction ID, zone, effects besides a static colour). Only those whose lighting",
+    "# goes through Razer's extended matrix commands. Generated by scripts/import-razer.mjs from",
+    "# https://github.com/openrazer/openrazer (GPL-2.0-or-later); facts only. Untested.",
+    ...kbdRows.map((r) => r.join("\t")),
+  ].join("\n") + "\n",
+);
+console.log(`${kbdRows.length} keyboards`);

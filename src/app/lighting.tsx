@@ -69,7 +69,10 @@ function LightPreview({
   selected,
   looks,
   paint,
+  kind,
 }: {
+  /** "keyboard" draws a keyboard even when its keys aren't known. */
+  kind?: string;
   keys: KeyDepth[];
   /** Where keys are drawn, when the keyboard has its own layout (VIA keyboards). */
   board?: Board | null;
@@ -128,11 +131,12 @@ function LightPreview({
     );
   };
 
-  // A mouse: no keys, so its zones are drawn on its body.
+  // No keys known: a keyboard is drawn as a plain board lit by its backlight, a mouse from above.
   if (keys.length === 0 && !board) {
+    const keyboard = kind === "keyboard";
     return (
       <div className="lp lp-mouse" role="img" aria-label="Lighting preview">
-        <div className="lpm">
+        <div className={keyboard ? "lpk" : "lpm"}>
           {MOUSE_ZONES.map((id) => {
             const z = zone(id);
             const l = looks.get(id);
@@ -140,7 +144,7 @@ function LightPreview({
             return (
               <span
                 key={id}
-                className={`lp-strip lpm-${id}`}
+                className={`lp-strip ${keyboard ? "lpk" : "lpm"}-${id}`}
                 data-selected={selected === id || undefined}
                 data-look={l.look.kind}
                 data-motion={l.motion}
@@ -283,7 +287,9 @@ export function LightingPanel({
   bindings,
   busy,
   apply,
+  kind,
 }: {
+  kind?: string;
   lighting: Cap<"lighting">;
   keyColors?: Cap<"key_colors">;
   keys: KeyDepth[];
@@ -366,6 +372,7 @@ export function LightingPanel({
             zones={lighting.zones}
             selected={zone.id}
             looks={looks}
+            kind={kind}
             paint={zone.id === "keys" && perKey ? { brush, onPaint: paintKeys } : undefined}
           />
 

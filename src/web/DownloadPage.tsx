@@ -14,7 +14,7 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
-import { KIND_NAMES, NEED_TESTERS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
+import { KIND_NAMES, NEED_TESTERS, RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
 
 type Load =
   | { state: "loading" }
@@ -221,10 +221,11 @@ function SupportedList() {
   const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel"];
   const ours = (k: SupportedDevice["kind"]) => SUPPORTED.filter((d) => d.kind === k);
   const lines: Record<SupportedDevice["kind"], string[]> = {
-    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, polling rate, battery`],
+    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, DPI steps, polling rate, battery, lighting`],
     keyboard: [
       "ATK RS7 Air: key travel, rapid trigger, snap tap, keymap, lighting",
       `${VIA_KEYBOARDS.toLocaleString("en")} keyboards with VIA or Vial: keymap on every layer, lighting`,
+      `${RAZER_KEYBOARDS} Razer keyboards and keypads: lighting`,
     ],
     wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring, pedal and button test`],
   };

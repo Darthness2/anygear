@@ -78,8 +78,14 @@ export const VIA_KEYBOARDS = 2144;
  */
 export const RAZER_MICE = 117;
 
-/** Every device AnyGear has a definition for: its own files, Razer's mice and VIA keyboards. */
-export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + VIA_KEYBOARDS;
+/**
+ * How many Razer keyboards and keypads AnyGear knows (definitions/razer/keyboards.tsv, from
+ * OpenRazer's data): their backlight. A test keeps this in step.
+ */
+export const RAZER_KEYBOARDS = 48;
+
+/** Every device AnyGear has a definition for: its own files, Razer's mice and keyboards, and VIA keyboards. */
+export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + RAZER_KEYBOARDS + VIA_KEYBOARDS;
 
 /** Devices verified on real hardware. VIA and Razer devices have none yet (all are untested). */
 export const VERIFIED_DEVICES = SUPPORTED.filter((d) => d.tested).length;

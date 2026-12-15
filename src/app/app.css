@@ -3482,6 +3482,7 @@ a.titlebar-brand {
 
 .lpm {
   position: relative;
+  isolation: isolate;
   width: 112px;
   height: 176px;
   border: 1px solid var(--line-strong);
@@ -3530,6 +3531,35 @@ a.titlebar-brand {
 
 .lpm-right {
   right: -3px;
+}
+
+/* A keyboard whose keys aren't known: a board lit by its backlight, with the gaps between rows
+   of keys drawn over the light. */
+.lpk {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 440px);
+  height: 150px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+}
+
+.lpk::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--radius-sm);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 24px, var(--bg-raised) 24px 29px),
+    repeating-linear-gradient(180deg, transparent 0 22px, var(--bg-raised) 22px 27px);
+  pointer-events: none;
+}
+
+.lpk .lp-strip {
+  position: absolute;
+  inset: 8px;
+  border-radius: var(--radius-sm);
 }
 
 /* A Logitech mouse's main light: the strip across the back. */

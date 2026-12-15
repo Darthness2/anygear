@@ -229,6 +229,33 @@ fn from_razer(level: u8) -> u8 {
     ((u16::from(level) * 100 + 127) / 255) as u8
 }
 
+/// One line of `definitions/razer/keyboards.tsv`: product ID, name and lighting. Keyboards are
+/// only lit: the lighting's transaction ID is theirs.
+pub fn parse_keyboard_line(line: &str) -> Option<(u16, String, Spec)> {
+    if line.starts_with('#') || line.trim().is_empty() {
+        return None;
+    }
+    let mut fields = line.split('\t');
+    let pid = u16::from_str_radix(fields.next()?.trim(), 16).ok()?;
+    let name = fields.next()?.trim().to_string();
+    let lighting = parse_lighting(fields.next()?.trim())?;
+    if name.is_empty() {
+        return None;
+    }
+    Some((
+        pid,
+        name,
+        Spec {
+            transaction_id: lighting.transaction_id,
+            dpi_max: None,
+            polling: None,
+            battery: false,
+            lighting: Some(lighting),
+            stages: None,
+        },
+    ))
+}
+
 /// The `0x1f:logo,scroll:off,breath,spectrum` column.
 fn parse_lighting(field: &str) -> Option<Lighting> {
     let mut parts = field.split(':');
@@ -735,12 +762,26 @@ pub fn read_all<T: Transport>(
     }
     if let Some(light) = &spec.lighting {
         // A zone whose brightness can't be read is still shown, as AnyGear last set it.
+        let mut answered = false;
         let zones: Vec<LightZone> = light
             .zones
             .iter()
-            .map(|z| light.zone_state(z, mouse.brightness(light, z).ok(), remembered))
+            .map(|z| {
+                let level = match mouse.brightness(light, z) {
+                    Ok(b) => {
+                        answered = true;
+                        Some(b)
+                    }
+                    Err(e) => {
+                        last = Some(e);
+                        None
+                    }
+                };
+                light.zone_state(z, level, remembered)
+            })
             .collect();
-        if !caps.is_empty() {
+        // Shown when the device answered anything at all (a keyboard has nothing else).
+        if answered || !caps.is_empty() {
             caps.push(CapabilityState::Lighting { zones });
         }
     }
@@ -1140,6 +1181,35 @@ mod tests {
         assert!(mouse.t.finished());
         assert!(mouse.set_stages(0x1f, &[800; 6], 0).is_err());
         assert!(mouse.set_stages(0x1f, &[800], 1).is_err());
+    }
+
+    #[test]
+    fn reads_the_bundled_keyboards() {
+        let lines: Vec<_> = include_str!("../../../definitions/razer/keyboards.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .collect();
+        assert!(lines.len() > 40);
+        for line in lines {
+            let (_, _, spec) =
+                parse_keyboard_line(line).unwrap_or_else(|| panic!("can't read {line:?}"));
+            assert!(spec.lighting.is_some() && spec.dpi_max.is_none());
+        }
+    }
+
+    #[test]
+    fn a_keyboard_with_only_lighting_is_read() {
+        let (_, _, spec) =
+            parse_keyboard_line("024e\tRazer BlackWidow V3\t0x3f:backlight:off,breath,spectrum")
+                .unwrap();
+        let mock = MockTransport::new(vec![(
+            sent(0x3f, 0x0f, 0x84, 0x03, &[1, 0x05]),
+            vec![answer(DONE, 0x3f, 0x0f, 0x84, 0x03, &[1, 0x05, 255])],
+        )]);
+        let caps = read_all(&Razer::new(mock, 0x3f), &spec, &Default::default()).unwrap();
+        assert!(
+            matches!(&caps[..], [CapabilityState::Lighting { zones }] if zones[0].id == "backlight")
+        );
     }
 
     #[test]

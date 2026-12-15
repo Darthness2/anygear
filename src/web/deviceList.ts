@@ -202,12 +202,21 @@ const RANK: Record<Status, number> = { confirmed: 2, experimental: 1, untested: 
 const reach = (d: ListedDevice) => (!d.common ? 0 : d.source === "anygear" ? 3 : d.source === "razer" ? 2 : 1);
 
 /** Everything: tested devices first, then devices most people know, then by name. */
-export function allDevices(sources: { toml: string[]; via: string; razer: string; evidence?: string }): ListedDevice[] {
+/** definitions/razer/keyboards.tsv: Razer keyboards and keypads, lighting only. */
+export function fromRazerKeyboards(tsv: string): ListedDevice[] {
+  return rows(tsv).map((line) => {
+    const [pid, name] = line.split("\t");
+    return { ...NO_EVIDENCE, id: `razer-${pid}`, name, kind: "keyboard", common: true, ids: [`1532:${pid}`], receiver: false, can: plain(new Set(["lighting"])), source: "razer" };
+  });
+}
+
+export function allDevices(sources: { toml: string[]; via: string; razer: string; razerKeyboards?: string; evidence?: string }): ListedDevice[] {
   const evidence = parseEvidence(sources.evidence ?? "");
   const all = [
     ...sources.toml.map(fromToml).filter((d): d is ListedDevice => d !== null),
     ...fromVia(sources.via),
     ...fromRazer(sources.razer),
+    ...fromRazerKeyboards(sources.razerKeyboards ?? ""),
   ].map((d) => withEvidence(d, evidence.get(d.id)));
   const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   return all.sort(

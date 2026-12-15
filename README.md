@@ -17,6 +17,7 @@ for Assetto Corsa and BeamNG.drive.
 | --- | --- |
 | Logitech mice (HID++ 2.0), by cable or receiver | DPI and DPI steps, polling rate, button actions, onboard memory, battery, lighting |
 | Razer mice | DPI and DPI steps, polling rate, battery, lighting (49 models) |
+| Razer keyboards and keypads (48) | Backlight: off, static, breathing, spectrum, brightness |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |

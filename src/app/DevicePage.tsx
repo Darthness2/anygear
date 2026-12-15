@@ -388,7 +388,7 @@ export function DevicePage({
           data-switched={switched || undefined}
           role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
           {section === "lighting" && lighting && (
-            <LightingPanel lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
+            <LightingPanel kind={controls?.kind} lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
           )}
           {section === "keymap" && keyMap && <KeymapCard definition={controls?.definition} keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}

@@ -37,6 +37,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0xc547, manufacturer: "Logitech", product: "USB Receiver", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(1, 0x01, 0x80), i(1, 0x0c, 0x01), i(2, 0xff00, 0x01), i(2, 0xff00, 0x02)] },
   { vendor_id: 0x054c, product_id: 0x0df2, manufacturer: "Sony Interactive Entertainment", product: "DualSense Edge Wireless Controller", interfaces: [i(3, 0x01, 0x05)] },
   { vendor_id: 0x0b05, product_id: 0x19af, manufacturer: "AsusTek Computer Inc.", product: "AURA LED Controller", interfaces: [i(2, 0xff72, 0xa1)] },
+  { vendor_id: 0x1532, product_id: 0x024e, manufacturer: "Razer", product: "Razer BlackWidow V3", interfaces: [i(0, 0x01, 0x06), i(2, 0x01, 0x02)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -547,7 +548,32 @@ function basiliskControls(): DeviceControls {
   };
 }
 
+const blackwidow = { effect: 3, brightness: 80, speed: 0, color: [68, 214, 44] as Rgb, colorful: false };
+
+function blackwidowControls(): DeviceControls {
+  return {
+    name: "Razer BlackWidow V3",
+    definition: "razer-024e",
+    kind: "keyboard",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        {
+          kind: "lighting",
+          zones: [{ id: "backlight", ...blackwidow, color: [...blackwidow.color] as Rgb, effects: [...RAZER_EFFECTS, { id: 2, name: "Breathing", color: true, speed: false, colorful: false, per_key: false }], brightness_max: 100, speed_max: 0 }],
+        },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
   if (d.vendor_id === 0x3434 && d.product_id === 0x0100) return q1Controls();
@@ -573,6 +599,10 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   }
   noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
+  if (d.vendor_id === 0x1532 && d.product_id === 0x024e) {
+    if (value.kind === "lighting") Object.assign(blackwidow, { ...value.value, color: [...value.value.color] as Rgb });
+    return blackwidowControls();
+  }
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) {
     if (value.kind === "dpi") basilisk.dpi = value.value;
     if (value.kind === "dpi_stages") {
