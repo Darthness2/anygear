@@ -81,7 +81,7 @@ export function PrivacyPage() {
           and a rough location (country and city), and tells visits apart with a code that’s thrown away after a day. Vercel Speed Insights measures how fast
           pages load in the same way.
         </li>
-        <li>The download page asks GitHub, from your browser, which files the latest release has.</li>
+        <li>The homepage and the download page ask GitHub, from your browser, which files the latest release has.</li>
         <li>Fonts and images come from this site itself. There are no ads and no third-party trackers.</li>
       </ul>
 
