@@ -38,14 +38,24 @@ fn state() -> &'static State {
 }
 
 /// The devices the browser should offer when someone adds one: every wired device with a
-/// definition, and Logitech receivers (wireless devices are found behind them).
+/// definition, and Logitech receivers (wireless devices are found behind them). Receivers are
+/// listed by product ID: a filter on Logitech's HID++ collection alone also offered every
+/// Logitech mouse plugged in by cable, supported or not.
 pub fn device_filters() -> Value {
     let mut filters: Vec<Value> = Vec::new();
     for def in definitions::all() {
         for m in &def.matches {
             let filter = match (m.product_id, m.wireless_id) {
                 (Some(product), _) => json!({ "vendorId": m.vendor_id, "productId": product }),
-                (None, Some(_)) => json!({ "vendorId": m.vendor_id, "usagePage": 0xff00 }),
+                (None, Some(_)) => {
+                    for receiver in anygear_core::hidpp::RECEIVERS {
+                        let filter = json!({ "vendorId": m.vendor_id, "productId": receiver });
+                        if !filters.contains(&filter) {
+                            filters.push(filter);
+                        }
+                    }
+                    continue;
+                }
                 (None, None) => continue,
             };
             if !filters.contains(&filter) {
@@ -170,7 +180,14 @@ mod tests {
         let has = |f: Value| filters.as_array().unwrap().contains(&f);
         assert!(has(json!({ "vendorId": 0x373b, "productId": 0x1220 })));
         assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc24f })));
-        assert!(has(json!({ "vendorId": 0x046d, "usagePage": 0xff00 })));
+        // Lightspeed and Bolt receivers, but not every Logitech device with HID++.
+        assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc547 })));
+        assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc548 })));
+        assert!(!has(json!({ "vendorId": 0x046d, "usagePage": 0xff00 })));
+        // A Logitech product ID with no definition isn't offered just for having HID++.
+        assert!(!has(json!({ "vendorId": 0x046d, "productId": 0xc0ff })));
+        // The Superlight 2 by cable has a definition, so it is.
+        assert!(has(json!({ "vendorId": 0x046d, "productId": 0xc09b })));
         // A VIA keyboard (Keychron Q1).
         assert!(has(json!({ "vendorId": 0x3434, "productId": 0x0100 })));
         // A Razer mouse.

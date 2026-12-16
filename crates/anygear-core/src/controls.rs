@@ -165,7 +165,11 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
     if let Some(def) = definitions::for_wired(device.vendor_id, device.product_id) {
         return Ok(Some(Resolved::Wired(def)));
     }
-    if device.vendor_id != LOGITECH || !has_hidpp(device) {
+    // Only receivers are asked what is paired to them. A Logitech mouse AnyGear has no
+    // definition for (a G Pro 2 or Superlight 2 by cable, say) also has HID++ collections; it
+    // gets no requests at all, rather than a receiver's, every few seconds while it is open.
+    if device.vendor_id != LOGITECH || !hidpp::is_receiver(device.product_id) || !has_hidpp(device)
+    {
         return Ok(None);
     }
     // Perhaps a receiver: look at what is paired to it (register reads only).
@@ -344,6 +348,17 @@ fn via_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState,
 /// path: finding out can take a second, and the app asks every few seconds.
 type RazerFound = std::collections::HashMap<String, (String, u8)>;
 static RAZER_FOUND: std::sync::Mutex<Option<RazerFound>> = std::sync::Mutex::new(None);
+/// When each Razer mouse (by first path) last answered on none of its collections. Asking every
+/// collection takes many requests, so a mouse that didn't answer is left alone for a while
+/// instead of being asked all over again on every refresh.
+type RazerMissed = std::collections::HashMap<String, crate::clock::Instant>;
+static RAZER_MISSED: std::sync::Mutex<Option<RazerMissed>> = std::sync::Mutex::new(None);
+#[cfg(not(target_arch = "wasm32"))]
+const RAZER_RETRY: std::time::Duration = std::time::Duration::from_secs(20);
+/// In a browser a mouse that didn't answer almost always can't be reached from a web page at
+/// all, so it is asked again only after the page is reloaded (or ten minutes on).
+#[cfg(target_arch = "wasm32")]
+const RAZER_RETRY: std::time::Duration = std::time::Duration::from_secs(600);
 
 /// Opens the collection of a Razer mouse that answers Razer's commands. Which one it is differs
 /// between models (and the browser hides some), so each is asked for the firmware version, a
@@ -370,9 +385,22 @@ fn open_razer(
             }
         }
     }
+    let recently_missed = RAZER_MISSED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Default::default)
+        .get(&key)
+        .is_some_and(|at| at.elapsed() < RAZER_RETRY);
+    if recently_missed {
+        return Err(RAZER_SILENT.into());
+    }
     // Razer's software uses the first interface (the fourth on a few models), the mouse's own
     // collection first.
-    let mut candidates: Vec<_> = device.interfaces.iter().collect();
+    let mut candidates: Vec<_> = device
+        .interfaces
+        .iter()
+        .filter(|i| razer_may_ask(i))
+        .collect();
     candidates.sort_by_key(|i| {
         let interface = match i.interface_number {
             0 => 0,
@@ -401,13 +429,28 @@ fn open_razer(
             return Ok(mouse);
         }
     }
+    RAZER_MISSED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Default::default)
+        .insert(key, crate::clock::Instant::now());
     Err(RAZER_SILENT.into())
+}
+
+/// Which collections may be sent Razer's commands. On a computer, every one: models differ. In a
+/// browser only the mouse's own collection and Razer's own (vendor) ones: the others are the
+/// mouse's keyboard and media keys, which never take Razer's commands, and a mouse that was
+/// sent them over and over while the website was open misbehaved until the page was closed.
+fn razer_may_ask(i: &crate::device::DeviceInterface) -> bool {
+    cfg!(not(target_arch = "wasm32"))
+        || (i.usage_page, i.usage) == (0x01, 0x02)
+        || i.usage_page >= 0xff00
 }
 
 /// Browsers guard a mouse's own collection, which is where Razer's settings go on many models,
 /// so in a browser the likely cause is the browser, not the mouse.
 #[cfg(target_arch = "wasm32")]
-const RAZER_SILENT: &str = "The mouse didn't answer. If it's wireless, move it to wake it. Browsers keep web pages away from some mice's settings: if it still doesn't answer, use the AnyGear app from anygear.app/download.";
+const RAZER_SILENT: &str = "Your browser doesn't let websites reach this mouse's settings: Chrome and Edge keep web pages away from most Razer mice. Use the AnyGear app instead, from anygear.app/download. (If the mouse is wireless and asleep, moving it and trying again can also help.)";
 #[cfg(not(target_arch = "wasm32"))]
 const RAZER_SILENT: &str = "The mouse didn't answer. If it's wireless, move it to wake it; if Razer Synapse is running, close it and try again.";
 
