@@ -221,6 +221,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                             format!("after {} min", o.sleep)
                         }
                     ),
+                    CapabilityState::Debounce { enabled } => {
+                        format!("Debounce         {}", if *enabled { "on" } else { "off" })
+                    }
                     CapabilityState::KeyMap { layers, .. } => format!(
                         "Keymap           {} layers: {}",
                         layers.len(),

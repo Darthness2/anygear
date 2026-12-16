@@ -1,0 +1,17 @@
+# Aula MINI60HE MAX, a 60% Hall-effect keyboard, connected by its USB cable.
+# Protocol: SONiX's HFD reports on usage page 0xFF68, see crates/anygear-core/src/aula_hfd.rs.
+# 0C45 is SONiX's own vendor ID, which many makers' boards use, so AnyGear asks the keyboard
+# what it is first. Over the 2.4 GHz receiver (0C45:FEFC) it isn't supported yet. Lighting only
+# (brightness and speed 0 to 5, the keyboard's own steps); key travel isn't offered yet.
+id = "aula-mini60he-max"
+name = "Aula MINI60HE MAX"
+kind = "keyboard"
+family = "aula-hfd"
+status = "untested"
+
+capabilities = ["lighting"]
+light_zones = ["keys"]
+
+[[match]]
+vendor_id = 0x0c45
+product_id = 0x80a1

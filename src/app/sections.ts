@@ -39,7 +39,7 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "ffb", title: "Force feedback", kinds: ["ffb_lut"] },
   // A headset's sound: equaliser and hearing your own voice.
   { id: "sound", title: "Sound", kinds: ["equalizer", "sidetone"] },
-  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory", "auto_off"] },
+  { id: "settings", title: "Settings", kinds: ["keyboard_options", "debounce", "polling_rate", "onboard_memory", "auto_off"] },
 ];
 
 /** The sections for these capability kinds, in page order. Battery has none: it's in the header. */

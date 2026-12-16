@@ -1,0 +1,46 @@
+# Wooting UwU RGB, a three-key Hall effect keypad.
+# Protocol: Wooting's ARM firmware on usage page 0xFF55, see crates/anygear-core/src/wooting.rs.
+# It shows up as three product IDs, like Wooting's keyboards. Distances are in micrometres.
+# Key positions follow the UwU's lighting matrix in WootingKb/wooting-rgb-sdk (MPL-2.0, facts
+# only): the three analog keys sit at row 2, columns 1, 3 and 5. That they use the same numbers
+# for actuation is an assumption, as on Wooting's keyboards, where the two matrices agree;
+# changing all three keys at once doesn't depend on it. The keys are drawn as Z, X and C.
+id = "wooting-uwu-rgb"
+name = "Wooting UwU RGB"
+kind = "keyboard"
+family = "wooting"
+status = "untested"
+
+capabilities = ["actuation", "rapid_trigger", "debounce"]
+
+[[match]]
+vendor_id = 0x31e3
+product_id = 0x1510
+
+[[match]]
+vendor_id = 0x31e3
+product_id = 0x1511
+
+[[match]]
+vendor_id = 0x31e3
+product_id = 0x1512
+
+[matrix]
+rows = 5
+cols = 7
+# What each key types by default (USB HID usages): only used to draw the keypad. Never sent.
+layout = [
+  [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+  [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+  [0x00, 0x1d, 0x00, 0x1b, 0x00, 0x06, 0x00],
+  [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+  [0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+]
+
+[actuation]
+min = 100
+max = 4000
+
+[rapid_trigger]
+min = 100
+max = 4000
