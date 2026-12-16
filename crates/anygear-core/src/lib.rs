@@ -4,6 +4,7 @@ pub mod atk;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod audio;
 pub mod aula;
+pub mod aula_hero;
 pub mod capability;
 pub mod clock;
 pub mod controls;
