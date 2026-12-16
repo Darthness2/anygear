@@ -76,6 +76,14 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/logitech-g-pro-wireless.toml"),
     ),
     (
+        "logitech-g-pro-x-superlight-2.toml",
+        include_str!("../../../definitions/logitech-g-pro-x-superlight-2.toml"),
+    ),
+    (
+        "logitech-g-pro-2.toml",
+        include_str!("../../../definitions/logitech-g-pro-2.toml"),
+    ),
+    (
         "logitech-g-pro-x-superlight.toml",
         include_str!("../../../definitions/logitech-g-pro-x-superlight.toml"),
     ),
