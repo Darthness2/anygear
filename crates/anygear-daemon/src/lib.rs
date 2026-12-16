@@ -2,6 +2,8 @@
 
 pub mod apps;
 pub mod handlers;
+pub mod input;
+pub mod rivals;
 
 use std::io;
 use std::sync::Arc;
@@ -95,6 +97,15 @@ pub fn watch_apps(ctx: Arc<Context>) {
             std::thread::sleep(apps::EVERY);
         }
     });
+}
+
+/// Starts watching for macro trigger keys. When that can't work here, macros say why.
+pub fn watch_macro_keys(ctx: Arc<Context>) {
+    let on = Arc::clone(&ctx);
+    if let Err(reason) = input::listen(Arc::clone(&ctx.bound), Box::new(move |key| on.trigger(key)))
+    {
+        *ctx.macro_problem.lock().unwrap_or_else(|e| e.into_inner()) = Some(reason);
+    }
 }
 
 /// Claims the endpoint and serves it. Returns only if the endpoint cannot be claimed.

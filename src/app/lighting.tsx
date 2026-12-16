@@ -11,7 +11,22 @@ import { keyStyle, type Board } from "./viaLayout.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
 
-const ZONE_NAMES: Record<string, string> = { keys: "Keys", logo: "Logo", side: "Side light", underglow: "Underglow", backlight: "Backlight" };
+const ZONE_NAMES: Record<string, string> = {
+  keys: "Keys",
+  logo: "Logo",
+  side: "Side light",
+  underglow: "Underglow",
+  backlight: "Backlight",
+  scroll: "Scroll wheel",
+  left: "Left side",
+  right: "Right side",
+  primary: "Main light",
+  combined: "All lights",
+  ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`primary${n}`, `Light ${n}`])),
+};
+
+/** A mouse's zones, drawn on a mouse seen from above. */
+const MOUSE_ZONES = ["backlight", "combined", "primary", "left", "right", "scroll", "logo"];
 
 /** How a zone looks right now, for the preview. */
 type Look =
@@ -54,7 +69,10 @@ function LightPreview({
   selected,
   looks,
   paint,
+  kind,
 }: {
+  /** "keyboard" draws a keyboard even when its keys aren't known. */
+  kind?: string;
   keys: KeyDepth[];
   /** Where keys are drawn, when the keyboard has its own layout (VIA keyboards). */
   board?: Board | null;
@@ -112,6 +130,38 @@ function LightPreview({
       />
     );
   };
+
+  // No keys known: a keyboard is drawn as a plain board lit by its backlight, a mouse from above.
+  if (keys.length === 0 && !board) {
+    const keyboard = kind === "keyboard";
+    return (
+      <div className="lp lp-mouse" role="img" aria-label="Lighting preview">
+        <div className={keyboard ? "lpk" : "lpm"}>
+          {MOUSE_ZONES.map((id) => {
+            const z = zone(id);
+            const l = looks.get(id);
+            if (!z || !l) return null;
+            return (
+              <span
+                key={id}
+                className={`lp-strip ${keyboard ? "lpk" : "lpm"}-${id}`}
+                data-selected={selected === id || undefined}
+                data-look={l.look.kind}
+                data-motion={l.motion}
+                style={
+                  {
+                    "--c": l.look.kind === "solid" ? css(l.look.color) : undefined,
+                    "--glow": glow(z),
+                    "--cycle": `${cycle(z)}s`,
+                  } as React.CSSProperties
+                }
+              />
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="lp" data-painting={paint ? "" : undefined}>
@@ -237,7 +287,9 @@ export function LightingPanel({
   bindings,
   busy,
   apply,
+  kind,
 }: {
+  kind?: string;
   lighting: Cap<"lighting">;
   keyColors?: Cap<"key_colors">;
   keys: KeyDepth[];
@@ -320,6 +372,7 @@ export function LightingPanel({
             zones={lighting.zones}
             selected={zone.id}
             looks={looks}
+            kind={kind}
             paint={zone.id === "keys" && perKey ? { brush, onPaint: paintKeys } : undefined}
           />
 

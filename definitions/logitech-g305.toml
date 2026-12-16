@@ -10,7 +10,7 @@ kind = "mouse"
 family = "logitech-hidpp20"
 status = "untested"
 
-capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons"]
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons", "lighting"]
 
 # The first five buttons in the order Logitech mice number them; any others show as numbers.
 buttons = ["Left", "Right", "Middle", "Back", "Forward"]

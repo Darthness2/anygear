@@ -16,6 +16,7 @@ export type SectionId =
   | "pedals"
   | "wheel_buttons"
   | "ffb"
+  | "sound"
   | "settings";
 
 export interface Section {
@@ -30,13 +31,15 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
   { id: "sensitivity", title: "Sensitivity", kinds: ["dpi", "dpi_stages"] },
   { id: "buttons", title: "Buttons", kinds: ["mouse_buttons"] },
-  { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering"] },
+  { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering", "ffb_strength"] },
   { id: "pedals", title: "Pedals", kinds: ["live_input"] },
   // A wheel's buttons are only shown live; its rev lights are tested on the same tab.
   { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },
   // Measuring the wheel's force feedback to make a correction file (LUT) for racing games.
   { id: "ffb", title: "Force feedback", kinds: ["ffb_lut"] },
-  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory"] },
+  // A headset's sound: equaliser and hearing your own voice.
+  { id: "sound", title: "Sound", kinds: ["equalizer", "sidetone"] },
+  { id: "settings", title: "Settings", kinds: ["keyboard_options", "polling_rate", "onboard_memory", "auto_off"] },
 ];
 
 /** The sections for these capability kinds, in page order. Battery has none: it's in the header. */

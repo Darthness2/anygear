@@ -1,5 +1,6 @@
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
 import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
+import { macroProblem, type Macro, type MacroList } from "./macros.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -36,6 +37,10 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0xc547, manufacturer: "Logitech", product: "USB Receiver", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(1, 0x01, 0x80), i(1, 0x0c, 0x01), i(2, 0xff00, 0x01), i(2, 0xff00, 0x02)] },
   { vendor_id: 0x054c, product_id: 0x0df2, manufacturer: "Sony Interactive Entertainment", product: "DualSense Edge Wireless Controller", interfaces: [i(3, 0x01, 0x05)] },
   { vendor_id: 0x0b05, product_id: 0x19af, manufacturer: "AsusTek Computer Inc.", product: "AURA LED Controller", interfaces: [i(2, 0xff72, 0xa1)] },
+  { vendor_id: 0x1532, product_id: 0x024e, manufacturer: "Razer", product: "Razer BlackWidow V3", interfaces: [i(0, 0x01, 0x06), i(2, 0x01, 0x02)] },
+  { vendor_id: 0x046d, product_id: 0xc262, manufacturer: "Logitech", product: "G920 Driving Force Racing Wheel", interfaces: [i(0, 0x01, 0x04), i(1, 0xff43, 0x0602)] },
+  { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
+  { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
   { vendor_id: 0x3434, product_id: 0x0100, manufacturer: "Keychron", product: "Keychron Q1", interfaces: [i(0, 0x01, 0x06), i(1, 0xff60, 0x61)] },
@@ -318,6 +323,25 @@ function mockProfileList(d: Device): ProfileList {
   };
 }
 
+let mockMacroStore: Macro[] = [
+  { name: "Reload and swap", trigger: 0x68, repeat: "once", steps: [{ kind: "key_down", key: 0x15 }, { kind: "wait", ms: 40 }, { kind: "key_up", key: 0x15 }, { kind: "wait", ms: 900 }, { kind: "key_down", key: 0x1e }, { kind: "wait", ms: 30 }, { kind: "key_up", key: 0x1e }] },
+];
+
+/** Macros as the service keeps them. */
+export function mockMacros(method: string, p: { macro?: Macro; replaces?: string | null; name?: string }): MacroList {
+  if (method === "save" && p.macro) {
+    const problem = macroProblem(p.macro);
+    if (problem) throw problem;
+    const name = p.macro.name.trim();
+    const old = p.replaces ?? name;
+    if (old !== name && mockMacroStore.some((m) => m.name === name)) throw "Another macro already has that name.";
+    mockMacroStore = mockMacroStore.filter((m) => m.name !== old && m.name !== name).map((m) => (m.trigger === p.macro!.trigger ? { ...m, trigger: null } : m));
+    mockMacroStore.push({ ...p.macro, name });
+  }
+  if (method === "delete") mockMacroStore = mockMacroStore.filter((m) => m.name !== p.name);
+  return { macros: [...mockMacroStore].sort((a, b) => a.name.localeCompare(b.name)), problem: null };
+}
+
 /** Apps "seen" in front, like the service's `apps.recent`. */
 export function mockRecentApps(): RecentApps {
   return { watching: true, reason: null, current: "cs2.exe", recent: ["cs2.exe", "discord.exe", "chrome.exe", "acs.exe"] };
@@ -477,7 +501,131 @@ function deathadderControls(): DeviceControls {
   };
 }
 
+/** A Razer mouse with lighting: a logo and a scroll wheel. */
+const basilisk = {
+  dpi: 1600,
+  stages: { stages: [800, 1600, 3200], default: 1, shift: 1 },
+  lights: {
+    logo: { effect: 3, brightness: 100, speed: 0, color: [68, 214, 44] as Rgb, colorful: false },
+    scroll: { effect: 1, brightness: 60, speed: 0, color: [255, 40, 40] as Rgb, colorful: false },
+  } as Record<string, { effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean }>,
+};
+const RAZER_EFFECTS = [
+  { id: 0, name: "Off", color: false, speed: false, colorful: false, per_key: false },
+  { id: 1, name: "Static", color: true, speed: false, colorful: false, per_key: false },
+  { id: 3, name: "Spectrum", color: false, speed: false, colorful: false, per_key: false },
+];
+
+function basiliskControls(): DeviceControls {
+  const choices: number[] = [];
+  for (let dpi = 100; dpi <= 30000; dpi += 50) choices.push(dpi);
+  return {
+    name: "Razer Basilisk V3 Pro (Wired)",
+    definition: "razer-00aa",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 54, charging: true },
+        { kind: "dpi", value: basilisk.dpi, choices, changeable: true },
+        { kind: "dpi_stages", ...basilisk.stages, min: 100, max: 30000, step: 50 },
+        {
+          kind: "lighting",
+          zones: ["logo", "scroll"].map((id) => ({
+            id,
+            ...basilisk.lights[id],
+            color: [...basilisk.lights[id].color] as Rgb,
+            effects: RAZER_EFFECTS,
+            brightness_max: 100,
+            speed_max: 0,
+          })),
+        },
+      ],
+    },
+  };
+}
+
+const blackwidow = { effect: 3, brightness: 80, speed: 0, color: [68, 214, 44] as Rgb, colorful: false };
+
+function blackwidowControls(): DeviceControls {
+  return {
+    name: "Razer BlackWidow V3",
+    definition: "razer-024e",
+    kind: "keyboard",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        {
+          kind: "lighting",
+          zones: [{ id: "backlight", ...blackwidow, color: [...blackwidow.color] as Rgb, effects: [...RAZER_EFFECTS, { id: 2, name: "Breathing", color: true, speed: false, colorful: false, per_key: false }], brightness_max: 100, speed_max: 0 }],
+        },
+      ],
+    },
+  };
+}
+
+const g920 = { range: 900, strength: 100 };
+
+function g920Controls(): DeviceControls {
+  return {
+    name: "Logitech G920 Driving Force",
+    definition: "logitech-g920",
+    kind: "wheel",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "wheel_range", degrees: g920.range, min: 180, max: 900 },
+        { kind: "ffb_strength", percent: g920.strength },
+      ],
+    },
+  };
+}
+
+const g535 = { sidetone: 30, eq: [0, 2, 0, -1, 3], off: 30 };
+const G535_HZ = [80, 240, 750, 2200, 6600];
+
+function g535Controls(): DeviceControls {
+  return {
+    name: "Logitech G535",
+    definition: "logitech-g535",
+    kind: "headset",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 72, charging: false },
+        { kind: "sidetone", percent: g535.sidetone },
+        { kind: "equalizer", bands: G535_HZ.map((hz, i) => ({ hz, db: g535.eq[i] })), min: -12, max: 12 },
+        { kind: "auto_off", minutes: g535.off },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
+  if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
+  if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
+  if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
   if (d.vendor_id === 0x3434 && d.product_id === 0x0100) return q1Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
@@ -502,6 +650,33 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   }
   noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
+  if (d.vendor_id === 0x046d && d.product_id === 0xc262) {
+    if (value.kind === "wheel_range") g920.range = value.value;
+    if (value.kind === "ffb_strength") g920.strength = value.value;
+    return g920Controls();
+  }
+  if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) {
+    if (value.kind === "sidetone") g535.sidetone = value.value;
+    if (value.kind === "equalizer") g535.eq = [...value.value];
+    if (value.kind === "auto_off") g535.off = value.value;
+    return g535Controls();
+  }
+  if (d.vendor_id === 0x1532 && d.product_id === 0x024e) {
+    if (value.kind === "lighting") Object.assign(blackwidow, { ...value.value, color: [...value.value.color] as Rgb });
+    return blackwidowControls();
+  }
+  if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) {
+    if (value.kind === "dpi") basilisk.dpi = value.value;
+    if (value.kind === "dpi_stages") {
+      basilisk.stages = { ...value.value, shift: value.value.default };
+      basilisk.dpi = value.value.stages[value.value.default];
+    }
+    if (value.kind === "lighting") {
+      const { zone, ...rest } = value.value;
+      basilisk.lights[zone] = { ...rest, color: [...rest.color] as Rgb };
+    }
+    return basiliskControls();
+  }
   if (d.vendor_id === 0x1532) {
     if (value.kind === "dpi") deathadder.dpi = value.value;
     if (value.kind === "polling_rate") deathadder.hz = value.value;

@@ -220,6 +220,8 @@ export type CapabilityState =
   | { kind: "onboard_memory"; enabled: boolean }
   | { kind: "wheel_range"; degrees: number | null; min: number; max: number }
   | { kind: "wheel_centering"; percent: number | null }
+  /** A wheel's overall force feedback strength, 0 to 100. */
+  | { kind: "ffb_strength"; percent: number }
   | { kind: "actuation"; keys: KeyDepth[]; min: number; max: number }
   | { kind: "rapid_trigger"; keys: KeyRapid[]; min: number; max: number }
   | { kind: "dead_zone"; top: number; bottom: number; max: number }
@@ -233,10 +235,22 @@ export type CapabilityState =
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
   | { kind: "ffb_lut" }
+  /** How loud a headset plays your own voice back to you, 0 to 100. */
+  | { kind: "sidetone"; percent: number }
+  /** A headset's equaliser: one gain per band, in dB, between `min` and `max`. */
+  | { kind: "equalizer"; bands: EqBand[]; min: number; max: number }
+  /** Minutes without use before a headset turns itself off, 0 for never. */
+  | { kind: "auto_off"; minutes: number }
   | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[]; layout_options?: number }
   /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
   | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }
   | { kind: "mouse_buttons"; buttons: MouseButton[] };
+
+/** One equaliser band: its centre frequency and gain. */
+export interface EqBand {
+  hz: number;
+  db: number;
+}
 
 /** Mirrors `anygear_core::CapabilityValue`. */
 export type CapabilityValue =
@@ -245,6 +259,10 @@ export type CapabilityValue =
   | { kind: "onboard_memory"; value: boolean }
   | { kind: "wheel_range"; value: number }
   | { kind: "wheel_centering"; value: number }
+  | { kind: "ffb_strength"; value: number }
+  | { kind: "sidetone"; value: number }
+  | { kind: "equalizer"; value: number[] }
+  | { kind: "auto_off"; value: number }
   | { kind: "actuation"; value: { keys: KeyPos[]; depth: number } }
   | { kind: "rapid_trigger"; value: { keys: KeyPos[]; enabled: boolean; press: number; release: number } }
   | { kind: "dead_zone"; value: { top: number; bottom: number } }
@@ -333,4 +351,13 @@ export function splitAudioName(name: string): { label: string; hardware: string 
   if (!chosen) return { label: hardware, hardware: null };
   if (GENERIC.has(chosen.toLowerCase())) return { label: hardware, hardware: chosen };
   return { label: chosen, hardware };
+}
+
+/** Another maker's app that talks to the same devices (G HUB, Synapse), running now. */
+export interface RivalApp {
+  name: string;
+  /** Its programs that are running. */
+  programs: string[];
+  /** How to stop it starting at sign-in. */
+  startup: string;
 }

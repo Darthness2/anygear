@@ -6,7 +6,7 @@
 export interface SupportedDevice {
   id: string;
   name: string;
-  kind: "mouse" | "keyboard" | "wheel";
+  kind: "mouse" | "keyboard" | "wheel" | "headset";
   tested: boolean;
 }
 
@@ -63,6 +63,18 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-mx518", name: "Logitech MX518", kind: "mouse", tested: false },
   { id: "atk-rs7-air", name: "ATK RS7 Air", kind: "keyboard", tested: true },
   { id: "logitech-g29", name: "Logitech G29 Driving Force", kind: "wheel", tested: true },
+  { id: "logitech-g920", name: "Logitech G920 Driving Force", kind: "wheel", tested: false },
+  { id: "logitech-g923", name: "Logitech G923 (PlayStation and PC)", kind: "wheel", tested: false },
+  { id: "logitech-g923-xbox", name: "Logitech G923 (Xbox and PC)", kind: "wheel", tested: false },
+  { id: "logitech-g213", name: "Logitech G213 Prodigy", kind: "keyboard", tested: false },
+  { id: "logitech-g512", name: "Logitech G512", kind: "keyboard", tested: false },
+  { id: "logitech-g815", name: "Logitech G815", kind: "keyboard", tested: false },
+  { id: "logitech-g915-tkl", name: "Logitech G915 TKL", kind: "keyboard", tested: false },
+  { id: "logitech-g533", name: "Logitech G533", kind: "headset", tested: false },
+  { id: "logitech-g535", name: "Logitech G535", kind: "headset", tested: false },
+  { id: "logitech-g733", name: "Logitech G733", kind: "headset", tested: false },
+  { id: "logitech-g935", name: "Logitech G935", kind: "headset", tested: false },
+  { id: "logitech-pro-x-wireless-headset", name: "Logitech PRO X Wireless Headset", kind: "headset", tested: false },
   { id: "logitech-driving-force-gt", name: "Logitech Driving Force GT", kind: "wheel", tested: false },
   { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
   { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
@@ -80,8 +92,14 @@ export const VIA_KEYBOARDS = 2144;
  */
 export const RAZER_MICE = 117;
 
-/** Every device AnyGear has a definition for: its own files, Razer's mice and VIA keyboards. */
-export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + VIA_KEYBOARDS;
+/**
+ * How many Razer keyboards and keypads AnyGear knows (definitions/razer/keyboards.tsv, from
+ * OpenRazer's data): their backlight. A test keeps this in step.
+ */
+export const RAZER_KEYBOARDS = 48;
+
+/** Every device AnyGear has a definition for: its own files, Razer's mice and keyboards, and VIA keyboards. */
+export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + RAZER_KEYBOARDS + VIA_KEYBOARDS;
 
 /** Devices verified on real hardware. VIA and Razer devices have none yet (all are untested). */
 export const VERIFIED_DEVICES = SUPPORTED.filter((d) => d.tested).length;
@@ -99,4 +117,5 @@ export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {
   mouse: "Mice",
   keyboard: "Keyboards",
   wheel: "Racing wheels",
+  headset: "Headsets",
 };

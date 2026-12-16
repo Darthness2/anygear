@@ -164,6 +164,10 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         }
         CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_)
+        | CapabilityValue::FfbStrength(_)
+        | CapabilityValue::Sidetone(_)
+        | CapabilityValue::Equalizer(_)
+        | CapabilityValue::AutoOff(_)
         | CapabilityValue::Actuation { .. }
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. }

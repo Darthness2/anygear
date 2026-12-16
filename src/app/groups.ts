@@ -17,6 +17,7 @@ export type IconKind = "mouse" | "keyboard" | "wheel" | "controller" | "headphon
 
 export function hidIcon(d: Device, c: DeviceControls | null | undefined): IconKind {
   if (c?.kind === "mouse" || c?.kind === "keyboard" || c?.kind === "wheel") return c.kind;
+  if (c?.kind === "headset") return "headphones";
   switch (deviceKind(d)) {
     case "Mouse":
       return "mouse";
@@ -36,6 +37,7 @@ export function hidGroup(d: Device, c: DeviceControls | null | undefined): Group
   const icon = hidIcon(d, c);
   if (icon === "mouse" || icon === "keyboard") return "input";
   if (icon === "wheel" || icon === "controller") return "racing";
+  if (icon === "headphones") return "output";
   return "other";
 }
 

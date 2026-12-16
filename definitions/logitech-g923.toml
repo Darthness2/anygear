@@ -1,0 +1,24 @@
+# Logitech G923 for PlayStation and PC, in its native PC mode (046d:c266).
+# Untested: nobody has tried AnyGear with this wheel yet. It takes the G29's commands for rotation
+# range, centring and rev lights, as the new-lg4ff driver sends them (facts only; it lists the
+# same 40 to 900 degrees). In PlayStation mode (046d:c267) AnyGear doesn't change it. Which axis
+# is which pedal isn't known yet, so only steering is shown.
+id = "logitech-g923"
+name = "Logitech G923 (PlayStation and PC)"
+kind = "wheel"
+family = "logitech-wheel"
+status = "untested"
+
+capabilities = ["wheel_range", "wheel_centering", "live_input", "rev_lights"]
+rev_lights = 5
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc266
+
+[wheel_range]
+min = 40
+max = 900
+
+[live_input]
+steering = "x"

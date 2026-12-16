@@ -188,7 +188,7 @@ const SOURCES: { what: string; from: string; url?: string; licence: string }[] =
   { what: "Keyboards that run VIA, their layouts and lighting menus", from: "the-via/keyboards", url: "https://github.com/the-via/keyboards", licence: "GPL-3.0" },
   { what: "VIA’s built-in lighting effect lists", from: "the-via/reader", url: "https://github.com/the-via/reader", licence: "GPL-3.0" },
   { what: "Keyboards that run Vial", from: "vial-kb/vial-qmk", url: "https://github.com/vial-kb/vial-qmk", licence: "GPL-2.0-or-later" },
-  { what: "Razer mice and their commands", from: "OpenRazer", url: "https://github.com/openrazer/openrazer", licence: "GPL-2.0-or-later" },
+  { what: "Razer mice and keyboards and their commands", from: "OpenRazer", url: "https://github.com/openrazer/openrazer", licence: "GPL-2.0-or-later" },
   { what: "Logitech mouse IDs and onboard memory layout", from: "libratbag", url: "https://github.com/libratbag/libratbag", licence: "MIT" },
   { what: "Logitech HID++ command layouts and battery levels", from: "Solaar", url: "https://github.com/pwr-Solaar/Solaar", licence: "GPL-2.0-or-later" },
   { what: "Logitech wheel IDs and commands", from: "The Linux kernel’s hid-lg4ff driver", url: "https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c", licence: "GPL-2.0" },

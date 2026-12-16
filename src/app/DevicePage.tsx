@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
 import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
-import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, type Apply } from "./cards.tsx";
+import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, StrengthCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
 import { DeadZoneCard, KeyPairsCard, KeyTravelCard } from "./keyboard.tsx";
@@ -18,6 +18,7 @@ import { openExternal, reportBug, reportDevice } from "./report.ts";
 import { deviceRequestUrl } from "../web/links.ts";
 import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { FfbLutCard } from "./ffb.tsx";
+import { AutoOffCard, EqualizerCard, SidetoneCard } from "./headset.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -33,12 +34,13 @@ type Load =
   | { state: "ready"; controls: DeviceControls | null }
   | { state: "error"; message: string };
 
-const KIND_NOUN: Record<string, string> = { mouse: "mouse", keyboard: "keyboard", wheel: "wheel" };
+const KIND_NOUN: Record<string, string> = { mouse: "mouse", keyboard: "keyboard", wheel: "wheel", headset: "headset" };
 
 const KIND_NAMES: Record<string, string> = {
   mouse: "Mouse",
   keyboard: "Keyboard",
   wheel: "Racing wheel",
+  headset: "Headset",
 };
 
 export function kindLabel(device: Device, controls: DeviceControls | null | undefined): string {
@@ -215,6 +217,7 @@ export function DevicePage({
 
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
+  const razer = controls?.definition?.startsWith("razer-") ?? false;
   const storeKey = `anygear.section.${device.vendor_id}:${device.product_id}`;
   const [picked, setPicked] = useState<SectionId | null>(() => {
     try {
@@ -401,7 +404,7 @@ export function DevicePage({
           data-switched={switched || undefined}
           role={sections.length > 1 ? "tabpanel" : undefined} aria-busy={busy}>
           {section === "lighting" && lighting && (
-            <LightingPanel lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
+            <LightingPanel kind={controls?.kind} lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
           )}
           {section === "keymap" && keyMap && <KeymapCard definition={controls?.definition} keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
           {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
@@ -417,9 +420,14 @@ export function DevicePage({
               switch (cap.kind) {
                 case "dpi":
                   // With onboard memory on, the mouse's own DPI steps set it; that card replaces this one.
-                  return onboard && stages ? null : <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                  return onboard && stages && !razer ? null : <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "dpi_stages":
-                  return <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard={onboard} busy={busy} apply={apply} />;
+                  // Razer mice keep their steps without onboard memory, and have no shift step.
+                  return razer ? (
+                    <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard shift={false} busy={busy} apply={apply} />
+                  ) : (
+                    <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard={onboard} busy={busy} apply={apply} />
+                  );
                 case "mouse_buttons":
                   return <ButtonsCard key={cap.kind} cap={cap} onboard={onboard} busy={busy} apply={apply} />;
                 case "polling_rate":
@@ -431,6 +439,14 @@ export function DevicePage({
                   return <RangeCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "wheel_centering":
                   return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "ffb_strength":
+                  return <StrengthCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "equalizer":
+                  return <EqualizerCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "sidetone":
+                  return <SidetoneCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "auto_off":
+                  return <AutoOffCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "rev_lights":
                   return <RevLightsCard key={cap.kind} device={device} leds={cap.leds} live={live} />;
                 case "actuation":

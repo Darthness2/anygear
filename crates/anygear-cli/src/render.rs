@@ -133,6 +133,22 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         "Rotation range   {}  ({min}° to {max}°)",
                         degrees.map_or("not set by AnyGear yet".to_string(), |d| format!("{d}°"))
                     ),
+                    CapabilityState::FfbStrength { percent } => {
+                        format!("Force feedback   {percent}%")
+                    }
+                    CapabilityState::Sidetone { percent } => format!("Sidetone         {percent}%"),
+                    CapabilityState::Equalizer { bands, .. } => format!(
+                        "Equaliser        {}",
+                        bands
+                            .iter()
+                            .map(|b| format!("{} Hz {:+} dB", b.hz, b.db))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    CapabilityState::AutoOff { minutes } => match minutes {
+                        0 => "Turns off        never".to_string(),
+                        m => format!("Turns off        after {m} minutes idle"),
+                    },
                     CapabilityState::WheelCentering { percent } => format!(
                         "Centring spring  {}",
                         match percent {

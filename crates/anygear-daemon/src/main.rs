@@ -3,11 +3,12 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use anygear_core::macros::Macros;
 use anygear_core::profiles::Profiles;
 use anygear_core::remembering::Remembering;
 use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
-use anygear_daemon::{serve, watch_apps, Context, ServeError};
+use anygear_daemon::{serve, watch_apps, watch_macro_keys, Context, ServeError};
 use anygear_ipc::Endpoint;
 
 #[tokio::main]
@@ -31,7 +32,7 @@ async fn main() -> ExitCode {
     // Remembering keeps sleeping wireless devices editable (see remembering.rs). The controls
     // keep each device's original settings before AnyGear first changes it.
     let controls = Remembering::new(
-        HidControls::new(Store::new(settings)).with_profiles(Profiles::new(&profiles_dir)),
+        HidControls::new(Store::new(settings.clone())).with_profiles(Profiles::new(&profiles_dir)),
     );
     let ctx = Context::full(
         Arc::new(HidDiscovery),
@@ -39,8 +40,10 @@ async fn main() -> ExitCode {
         Arc::from(anygear_core::audio::system()),
         Some(Arc::new(|| std::process::exit(0))),
     )
-    .with_profiles(Profiles::new(&profiles_dir));
+    .with_profiles(Profiles::new(&profiles_dir))
+    .with_macros(Macros::new(settings.with_file_name("macros.json")));
     watch_apps(Arc::clone(&ctx));
+    watch_macro_keys(Arc::clone(&ctx));
     match serve(endpoint, ctx).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(ServeError::AlreadyRunning) => {

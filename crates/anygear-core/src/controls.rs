@@ -452,10 +452,14 @@ const RAZER_SILENT: &str = "Your browser doesn't let websites reach this mouse's
 #[cfg(not(target_arch = "wasm32"))]
 const RAZER_SILENT: &str = "The mouse didn't answer. If it's wireless, move it to wake it; if Razer Synapse is running, close it and try again.";
 
-fn razer_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+fn razer_state(
+    def: &Definition,
+    device: &PhysicalDevice,
+    remembered: &store::Remembered,
+) -> Result<ControlsState, String> {
     let spec = def.razer.as_ref().ok_or(NOT_ALLOWED)?;
     let mouse = open_razer(device, spec)?;
-    match razer::read_all(&mouse, spec) {
+    match razer::read_all(&mouse, spec, remembered) {
         Ok(caps) => Ok(ControlsState::Ready {
             capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
         }),
@@ -464,22 +468,43 @@ fn razer_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsStat
     }
 }
 
+/// Changes a Razer mouse. Returns what to remember: a lighting effect can't be read back.
 fn apply_razer(
     def: &Definition,
     device: &PhysicalDevice,
     value: CapabilityValue,
-) -> Result<(), String> {
+) -> Result<Vec<(String, u16)>, String> {
     let spec = def.razer.as_ref().ok_or(NOT_ALLOWED)?;
     let mouse = open_razer(device, spec)?;
     let result = match value {
+        CapabilityValue::Lighting {
+            zone,
+            effect,
+            brightness,
+            color,
+            ..
+        } => {
+            let light = spec.lighting.as_ref().ok_or(NOT_ALLOWED)?;
+            mouse
+                .set_light(light, &zone, effect, brightness, color)
+                .map_err(|e| capitalise(&e.to_string()))?;
+            return Ok(razer::remember(&zone, effect, brightness, color));
+        }
         CapabilityValue::Dpi(dpi) => mouse.set_dpi(dpi),
+        CapabilityValue::DpiStages {
+            stages, default, ..
+        } => match spec.stages {
+            Some(tid) => mouse.set_stages(tid, &stages, default),
+            None => return Err(NOT_ALLOWED.into()),
+        },
         CapabilityValue::PollingRate(hz) => match &spec.polling {
             Some((command, _)) => mouse.set_polling_rate(*command, hz),
             None => return Err(NOT_ALLOWED.into()),
         },
         _ => return Err("That setting isn't available on this mouse.".into()),
     };
-    result.map_err(|e| capitalise(&e.to_string()))
+    result.map_err(|e| capitalise(&e.to_string()))?;
+    Ok(Vec::new())
 }
 
 fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
@@ -546,11 +571,14 @@ impl HidControls {
                 Ok(wrap(def, false, via_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
-                Ok(wrap(def, false, razer_state(def, device)?))
+                let remembered = self
+                    .store
+                    .get(&store::device_key(device.vendor_id, device.product_id));
+                Ok(wrap(def, false, razer_state(def, device, &remembered)?))
             }
             Resolved::Wired(def) => {
-                let t =
-                    HidTransport::open(device, &hidpp::COLLECTIONS).map_err(|e| e.to_string())?;
+                let t = HidTransport::open(device, &hidpp::collections(device))
+                    .map_err(|e| e.to_string())?;
                 Ok(wrap(
                     def,
                     false,
@@ -794,7 +822,12 @@ impl HidControls {
                 self.apply_via(def, device, value)?;
             }
             (Resolved::Wired(def), value) if def.family == "razer" => {
-                apply_razer(def, device, value)?;
+                let key = store::device_key(device.vendor_id, device.product_id);
+                for (name, stored) in apply_razer(def, device, value)? {
+                    self.store
+                        .set(&key, &name, stored)
+                        .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
+                }
             }
             (Resolved::Wired(def), value) if def.family == "atk-he" => {
                 let pair_slots = atk_features(def).pair_slots;
@@ -813,8 +846,8 @@ impl HidControls {
                 )?;
             }
             (Resolved::Wired(_), value) => {
-                let t =
-                    HidTransport::open(device, &hidpp::COLLECTIONS).map_err(|e| e.to_string())?;
+                let t = HidTransport::open(device, &hidpp::collections(device))
+                    .map_err(|e| e.to_string())?;
                 logitech::apply(&mut Hidpp::new(t, hidpp::WIRED), value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }
