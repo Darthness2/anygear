@@ -12,7 +12,9 @@ use crate::hidpp::{self, Hidpp, HidppError};
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
-use crate::{atk, aula, aula_hero, ffb, keycodes, logitech, logitech_wheel, razer, via, wooting};
+use crate::{
+    atk, aula, aula_hero, aula_hfd, ffb, keycodes, logitech, logitech_wheel, razer, via, wooting,
+};
 
 pub trait Controls: Send + Sync {
     /// The device's controls, or `None` when AnyGear has no definition for it.
@@ -491,6 +493,20 @@ fn aula_hero_state(def: &Definition, device: &PhysicalDevice) -> Result<Controls
     })
 }
 
+fn open_aula_hfd(device: &PhysicalDevice) -> Result<aula_hfd::Hfd<HidTransport>, String> {
+    HidTransport::open(device, &aula_hfd::COLLECTION)
+        .map(aula_hfd::Hfd::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+fn aula_hfd_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let caps =
+        aula_hfd::read_all(&open_aula_hfd(device)?).map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+    })
+}
+
 fn open_wooting(device: &PhysicalDevice) -> Result<wooting::Wooting<HidTransport>, String> {
     HidTransport::open(device, &wooting::COLLECTION)
         .map(wooting::Wooting::new)
@@ -605,6 +621,9 @@ impl HidControls {
             }
             Resolved::Wired(def) if def.family == "aula-hero" => {
                 Ok(wrap(def, false, aula_hero_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "aula-hfd" => {
+                Ok(wrap(def, false, aula_hfd_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
@@ -870,6 +889,10 @@ impl HidControls {
             }
             (Resolved::Wired(def), value) if def.family == "aula-hero" => {
                 aula_hero::apply(&open_aula_hero(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "aula-hfd" => {
+                aula_hfd::apply(&open_aula_hfd(device)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "wooting" => {

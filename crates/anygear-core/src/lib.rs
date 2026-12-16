@@ -5,6 +5,7 @@ pub mod atk;
 pub mod audio;
 pub mod aula;
 pub mod aula_hero;
+pub mod aula_hfd;
 pub mod capability;
 pub mod clock;
 pub mod controls;

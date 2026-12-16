@@ -62,6 +62,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "atk-rs7-air", name: "ATK RS7 Air", kind: "keyboard", tested: true },
   { id: "aula-f75", name: "Aula F75", kind: "keyboard", tested: false },
   { id: "aula-hero-68", name: "Aula HERO 68 HE", kind: "keyboard", tested: false },
+  { id: "aula-mini60he-max", name: "Aula MINI60HE MAX", kind: "keyboard", tested: false },
   { id: "wooting-two-he-arm", name: "Wooting Two HE (ARM)", kind: "keyboard", tested: false },
   { id: "wooting-60he-arm", name: "Wooting 60HE (ARM)", kind: "keyboard", tested: false },
   { id: "wooting-60he-plus", name: "Wooting 60HE+", kind: "keyboard", tested: false },
