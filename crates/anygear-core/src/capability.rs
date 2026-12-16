@@ -106,6 +106,10 @@ pub enum CapabilityState {
     },
     /// A keyboard's switches: layout, protection against mistakes, sleep.
     KeyboardOptions(KeyboardOptions),
+    /// A filter against keys that chatter: one press read as two. Costs a little delay.
+    Debounce {
+        enabled: bool,
+    },
     /// The device can show its live state (a wheel's steering and pedals): ask with
     /// `device.inputs`. Lists the pedals by name.
     LiveInput {
@@ -445,6 +449,8 @@ pub enum CapabilityValue {
     /// Sets these keys' own colours.
     KeyColors(Vec<KeyColor>),
     KeyboardOptions(KeyboardOptions),
+    /// Turns the keyboard's debounce filter on or off.
+    Debounce(bool),
     /// Which of a VIA keyboard's layout choices are in use (split backspace, the bottom row and
     /// so on), packed as VIA packs them. Only changes how the keyboard is drawn.
     LayoutOptions(u32),

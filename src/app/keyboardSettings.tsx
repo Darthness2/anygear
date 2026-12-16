@@ -42,11 +42,13 @@ function Row({ title, note, children }: { title: string; note: string; children:
 export function KeyboardSettingsPanel({
   options,
   polling,
+  debounce,
   busy,
   apply,
 }: {
   options?: Cap<"keyboard_options">;
   polling?: Cap<"polling_rate">;
+  debounce?: Cap<"debounce">;
   busy: boolean;
   apply: Apply;
 }) {
@@ -105,45 +107,60 @@ export function KeyboardSettingsPanel({
         </Card>
       )}
 
-      <Card title="Performance and power" wide>
-        {polling && (
-          <div className="setting-row setting-stack">
-            <div>
-              <div className="setting-title">Polling rate</div>
-              <div className="setting-note">How often the keyboard reports. Higher is lower latency; the keyboard restarts for a moment to switch.</div>
+      {debounce && (
+        <Card title="Typing">
+          <Row title="Debounce filter" note="Stops a worn or bouncy switch typing one press twice. Adds a few milliseconds of delay, so leave it off unless keys double.">
+            <Switch
+              label="Debounce filter"
+              on={debounce.enabled}
+              disabled={busy}
+              onChange={(v) => apply({ kind: "debounce", value: v }, `Debounce filter ${onOff(v)}`, { kind: "debounce", value: debounce.enabled })}
+            />
+          </Row>
+        </Card>
+      )}
+
+      {(polling || now) && (
+        <Card title="Performance and power" wide>
+          {polling && (
+            <div className="setting-row setting-stack">
+              <div>
+                <div className="setting-title">Polling rate</div>
+                <div className="setting-note">How often the keyboard reports. Higher is lower latency; the keyboard restarts for a moment to switch.</div>
+              </div>
+              <div className="segmented" role="radiogroup" aria-label="Polling rate">
+                {[...polling.choices].reverse().map((hz) => (
+                  <button
+                    key={hz}
+                    type="button"
+                    role="radio"
+                    aria-checked={hz === polling.hz}
+                    disabled={busy}
+                    onClick={() => hz !== polling.hz && apply({ kind: "polling_rate", value: hz }, `Polling rate set to ${hz} Hz`, { kind: "polling_rate", value: polling.hz })}
+                  >
+                    <span className="mono">{hz >= 1000 ? `${hz / 1000}K` : hz}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="segmented" role="radiogroup" aria-label="Polling rate">
-              {[...polling.choices].reverse().map((hz) => (
-                <button
-                  key={hz}
-                  type="button"
-                  role="radio"
-                  aria-checked={hz === polling.hz}
-                  disabled={busy}
-                  onClick={() => hz !== polling.hz && apply({ kind: "polling_rate", value: hz }, `Polling rate set to ${hz} Hz`, { kind: "polling_rate", value: polling.hz })}
-                >
-                  <span className="mono">{hz >= 1000 ? `${hz / 1000}K` : hz}</span>
-                </button>
-              ))}
+          )}
+          {now && (
+            <div className="setting-row setting-stack">
+              <div>
+                <div className="setting-title">Lights off after</div>
+                <div className="setting-note">How long the keyboard waits, untouched, before its lights go out.</div>
+              </div>
+              <div className="segmented" role="radiogroup" aria-label="Lights off after">
+                {SLEEP.map(([v, name]) => (
+                  <button key={v} type="button" role="radio" aria-checked={v === now.sleep} disabled={busy} onClick={() => v !== now.sleep && set({ sleep: v }, v === 0 ? "Lights stay on" : `Lights off after ${name}`)}>
+                    {name}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
-        {now && (
-          <div className="setting-row setting-stack">
-            <div>
-              <div className="setting-title">Lights off after</div>
-              <div className="setting-note">How long the keyboard waits, untouched, before its lights go out.</div>
-            </div>
-            <div className="segmented" role="radiogroup" aria-label="Lights off after">
-              {SLEEP.map(([v, name]) => (
-                <button key={v} type="button" role="radio" aria-checked={v === now.sleep} disabled={busy} onClick={() => v !== now.sleep && set({ sleep: v }, v === 0 ? "Lights stay on" : `Lights off after ${name}`)}>
-                  {name}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Card>
+          )}
+        </Card>
+      )}
     </>
   );
 }

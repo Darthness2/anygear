@@ -203,6 +203,7 @@ export function DevicePage({
   const keyColors = caps.find((c): c is Extract<CapabilityState, { kind: "key_colors" }> => c.kind === "key_colors");
   const options = caps.find((c): c is Extract<CapabilityState, { kind: "keyboard_options" }> => c.kind === "keyboard_options");
   const polling = caps.find((c): c is Extract<CapabilityState, { kind: "polling_rate" }> => c.kind === "polling_rate");
+  const debounce = caps.find((c): c is Extract<CapabilityState, { kind: "debounce" }> => c.kind === "debounce");
   const liveInput = caps.find((c): c is Extract<CapabilityState, { kind: "live_input" }> => c.kind === "live_input");
   const range = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_range" }> => c.kind === "wheel_range");
   const keyMap = caps.find((c): c is Extract<CapabilityState, { kind: "key_map" }> => c.kind === "key_map");
@@ -397,8 +398,8 @@ export function DevicePage({
           {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
           {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} />}
           {section === "ffb" && caps.some((c) => c.kind === "ffb_lut") && <FfbLutCard device={device} name={controls?.name ?? deviceName(device)} />}
-          {section === "settings" && (options || (polling && controls?.kind === "keyboard")) && (
-            <KeyboardSettingsPanel options={options} polling={polling} busy={busy} apply={apply} />
+          {section === "settings" && (options || debounce || (polling && controls?.kind === "keyboard")) && (
+            <KeyboardSettingsPanel options={options} polling={polling} debounce={debounce} busy={busy} apply={apply} />
           )}
           {caps
             .filter((cap) => sectionOf(cap.kind) === section)

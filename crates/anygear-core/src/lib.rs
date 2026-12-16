@@ -31,6 +31,7 @@ pub mod transport;
 pub mod via;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+pub mod wooting;
 
 pub use capability::{
     ButtonAction, CapabilityState, CapabilityValue, ControlsState, DeviceControls, DksAction,

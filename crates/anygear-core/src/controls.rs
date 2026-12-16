@@ -12,7 +12,7 @@ use crate::hidpp::{self, Hidpp, HidppError};
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
-use crate::{atk, ffb, keycodes, logitech, logitech_wheel, razer, via};
+use crate::{atk, ffb, keycodes, logitech, logitech_wheel, razer, via, wooting};
 
 pub trait Controls: Send + Sync {
     /// The device's controls, or `None` when AnyGear has no definition for it.
@@ -464,6 +464,49 @@ fn apply_razer(
     Ok(Vec::new())
 }
 
+fn open_wooting(device: &PhysicalDevice) -> Result<wooting::Wooting<HidTransport>, String> {
+    HidTransport::open(device, &wooting::COLLECTION)
+        .map(wooting::Wooting::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+/// A Wooting keyboard's keys, from its definition.
+fn wooting_layout(def: &Definition) -> Result<wooting::Layout, String> {
+    let m = def
+        .matrix
+        .as_ref()
+        .ok_or("This keyboard's definition has no key matrix.")?;
+    let pos = |row: u8, col: u8| crate::capability::KeyPos { row, col };
+    let mut keys = Vec::new();
+    for (r, row) in m.layout.iter().enumerate() {
+        for (c, code) in row.iter().enumerate() {
+            if *code != 0 {
+                keys.push((pos(r as u8, c as u8), *code));
+            }
+        }
+    }
+    let linked = def
+        .linked_keys
+        .iter()
+        .flatten()
+        .map(|[r, c, tr, tc]| (pos(*r, *c), pos(*tr, *tc)))
+        .collect();
+    Ok(wooting::Layout { keys, linked })
+}
+
+fn wooting_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let debounce = def.capabilities.iter().any(|c| c == "debounce");
+    let caps = wooting::read_all(&open_wooting(device)?, &wooting_layout(def)?, debounce)
+        .map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps
+            .into_iter()
+            .filter(|c| def.allows_state(c))
+            .map(|c| narrow(def, c))
+            .collect(),
+    })
+}
+
 fn atk_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
     let matrix = atk_matrix(def)?;
     let caps = atk::read_all(&open_atk(device)?, matrix, &atk_features(def))
@@ -526,6 +569,9 @@ impl HidControls {
             }
             Resolved::Wired(def) if def.family == "via" => {
                 Ok(wrap(def, false, via_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "wooting" => {
+                Ok(wrap(def, false, wooting_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
@@ -785,6 +831,10 @@ impl HidControls {
                         .set(&key, &name, stored)
                         .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
                 }
+            }
+            (Resolved::Wired(def), value) if def.family == "wooting" => {
+                wooting::apply(&open_wooting(device)?, &wooting_layout(def)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "atk-he" => {
                 let pair_slots = atk_features(def).pair_slots;

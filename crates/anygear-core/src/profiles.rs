@@ -581,6 +581,7 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 out.push(CapabilityValue::KeyColors(keys.clone()))
             }
             CapabilityState::KeyboardOptions(o) => out.push(CapabilityValue::KeyboardOptions(*o)),
+            CapabilityState::Debounce { enabled } => out.push(CapabilityValue::Debounce(*enabled)),
             CapabilityState::Sidetone { percent } => out.push(CapabilityValue::Sidetone(*percent)),
             CapabilityState::Equalizer { bands, .. } => out.push(CapabilityValue::Equalizer(
                 bands.iter().map(|b| b.db).collect(),
@@ -650,6 +651,7 @@ fn rank(v: &CapabilityValue) -> u8 {
         CapabilityValue::Lighting { .. } => 5,
         CapabilityValue::KeyColors(_) => 6,
         CapabilityValue::KeyboardOptions(_)
+        | CapabilityValue::Debounce(_)
         | CapabilityValue::Sidetone(_)
         | CapabilityValue::Equalizer(_)
         | CapabilityValue::AutoOff(_) => 7,
