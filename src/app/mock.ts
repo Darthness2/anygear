@@ -44,6 +44,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
   { vendor_id: 0x3434, product_id: 0x0100, manufacturer: "Keychron", product: "Keychron Q1", interfaces: [i(0, 0x01, 0x06), i(1, 0xff60, 0x61)] },
+  { vendor_id: 0x31e3, product_id: 0x1322, manufacturer: "Wooting", product: "Wooting 60HE+", interfaces: [i(0, 0x01, 0x06), i(1, 0xff55, 0x01), i(2, 0xff54, 0x01)] },
   { vendor_id: 0x373b, product_id: 0x1220, manufacturer: "ATK", product: "RS7 Air", interfaces: [i(0, 0x01, 0x02), i(0, 0x01, 0x06), i(0, 0x01, 0x06), i(0, 0x01, 0x80), i(0, 0x0c, 0x01), i(1, 0xff60, 0x61)] },
 ];
 
@@ -475,6 +476,43 @@ function q1Controls(): DeviceControls {
   };
 }
 
+/** A Wooting 60HE+: key travel per key and the debounce filter, as the service reads them. */
+const WOOTING_60: number[][] = [
+  [0x29, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x2a],
+  [0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31],
+  [0x39, 0x04, 0x16, 0x07, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x33, 0x34, 0, 0x28],
+  [0xe1, 0, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0, 0xe5],
+  [0xe0, 0xe3, 0xe2, 0, 0, 0, 0x2c, 0, 0, 0, 0xe6, 0x65, 0xe4, 0x5221],
+];
+const wootingKeys = WOOTING_60.flatMap((row, r) => row.flatMap((code, c) => (code ? [{ row: r + 1, col: c, code }] : [])));
+const wooting = {
+  depth: new Map(wootingKeys.map((k) => [`${k.row}:${k.col}`, 2000])),
+  rapid: new Map(wootingKeys.map((k) => [`${k.row}:${k.col}`, { enabled: false, press: 150, release: 150 }])),
+  debounce: false,
+};
+
+function wootingControls(): DeviceControls {
+  const at = (k: { row: number; col: number }) => `${k.row}:${k.col}`;
+  return {
+    name: "Wooting 60HE+",
+    definition: "wooting-60he-plus",
+    kind: "keyboard",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "actuation", keys: wootingKeys.map((k) => ({ ...k, depth: wooting.depth.get(at(k)) ?? 2000 })), min: 100, max: 4000 },
+        { kind: "rapid_trigger", keys: wootingKeys.map((k) => ({ row: k.row, col: k.col, ...wooting.rapid.get(at(k))! })), min: 100, max: 4000 },
+        { kind: "debounce", enabled: wooting.debounce },
+      ],
+    },
+  };
+}
+
 /** A Razer mouse: DPI, polling rate and battery only, as AnyGear reads them. */
 const deathadder = { dpi: 1600, hz: 1000 };
 
@@ -630,6 +668,7 @@ export function mockControls(d: Device, mode: string | null): DeviceControls | n
   if (d.vendor_id === 0x3434 && d.product_id === 0x0100) return q1Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
   if (d.vendor_id === 0x373b && d.product_id === 0x1220) return rs7Controls();
+  if (d.vendor_id === 0x31e3 && d.product_id === 0x1322) return wootingControls();
   if (d.vendor_id !== 0x046d || d.product_id !== 0xc547) return null;
   if (mode === "asleep") return { ...superlightControls(), state: { status: "not_responding" } };
   if (mode === "sleeping") return { ...superlightControls(), asleep: true, pending: sleepingQueue };
@@ -650,6 +689,15 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   }
   noteChange(d);
   if (d.product_id === 0x1220) return rs7Set(value);
+  if (d.vendor_id === 0x31e3) {
+    if (value.kind === "actuation") for (const k of value.value.keys) wooting.depth.set(`${k.row}:${k.col}`, value.value.depth);
+    if (value.kind === "rapid_trigger") {
+      const { keys, ...rest } = value.value;
+      for (const k of keys) wooting.rapid.set(`${k.row}:${k.col}`, rest);
+    }
+    if (value.kind === "debounce") wooting.debounce = value.value;
+    return wootingControls();
+  }
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) {
     if (value.kind === "wheel_range") g920.range = value.value;
     if (value.kind === "ffb_strength") g920.strength = value.value;

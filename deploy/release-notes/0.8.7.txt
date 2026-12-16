@@ -1,0 +1,15 @@
+AnyGear 0.8.7 adds Wooting and Aula keyboards, software macros, a debounce switch, and lighting for Razer and Logitech gear.
+
+New
+- Software macros: record keys and clicks in AnyGear, then play them from any mouse button or keyboard key set to F13-F24 (desktop app on Windows and Linux X11).
+- Wooting keyboards: 60HE, 60HE+, 60HE v2, Two HE, 80HE, 80HE+, UwU and UwU RGB. Actuation point, rapid trigger and the debounce filter.
+- Aula keyboards: F75 lighting, HERO 68 HE family lighting and debounce (also HERO 84, 87, 99 and WIN68HE), MINI60HE MAX lighting. Over the USB cable.
+- Debounce filter switch, on keyboards that have one (Wooting and the Aula HERO family).
+- Razer mouse lighting (off, static, breathing, spectrum per zone), Razer DPI steps, and backlight lighting for 48 Razer keyboards and keypads.
+- Logitech mouse lighting, Logitech headsets (battery, sidetone, equaliser, auto-off) and G keyboards (battery, lighting).
+- Logitech G920 and G923 wheels: rotation range and force feedback strength.
+- AnyGear notices when G HUB or Razer Synapse is running and offers to close it, since two apps changing one device get in each other's way.
+
+All the new devices are Untested: if you have one, Test this device tells us how it went.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

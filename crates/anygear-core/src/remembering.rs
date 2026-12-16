@@ -179,6 +179,7 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         | CapabilityValue::Lighting { .. }
         | CapabilityValue::KeyColors(_)
         | CapabilityValue::KeyboardOptions(_)
+        | CapabilityValue::Debounce(_)
         | CapabilityValue::KeyMap { .. }
         | CapabilityValue::LayoutOptions(_) => {
             // Wired wheels and keyboards never sleep; there is nothing to remember these against.

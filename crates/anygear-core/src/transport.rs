@@ -14,6 +14,9 @@ pub use native::{open_path, HidTransport};
 #[cfg(target_arch = "wasm32")]
 pub use web::HidTransport;
 
+/// The longest input report any driver reads, with its report ID (Wooting's largest).
+pub const READ_MAX: usize = 2048;
+
 pub trait Transport: Send {
     /// Sends one report. The first byte is the report ID.
     fn write(&self, report: &[u8]) -> io::Result<()>;
@@ -35,7 +38,7 @@ mod native {
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
 
-    use super::Transport;
+    use super::{Transport, READ_MAX};
     use crate::device::PhysicalDevice;
 
     /// One hidapi context for the whole process. Creating one lists every HID device (about
@@ -158,7 +161,8 @@ mod native {
         fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
             let deadline = Instant::now() + timeout;
             let slice = (10 / self.handles.len().max(1)).max(1) as i32;
-            let mut buf = [0u8; 64];
+            // Wooting keyboards answer with reports up to 2,047 bytes; everything else fits in 64.
+            let mut buf = [0u8; READ_MAX];
             loop {
                 for (_, handle) in &self.handles {
                     let n = handle
@@ -182,7 +186,7 @@ mod web {
     use std::io;
     use std::time::Duration;
 
-    use super::Transport;
+    use super::{Transport, READ_MAX};
     use crate::device::PhysicalDevice;
 
     pub struct HidTransport {
@@ -280,7 +284,7 @@ mod web {
 
         fn read(&self, timeout: Duration) -> io::Result<Option<Vec<u8>>> {
             let handles: Vec<i32> = self.handles.iter().map(|(_, h)| *h).collect();
-            let mut buf = [0u8; 65];
+            let mut buf = [0u8; READ_MAX];
             // SAFETY: both buffers are valid for their lengths for the duration of the call.
             let n = unsafe {
                 crate::web::hid_read(

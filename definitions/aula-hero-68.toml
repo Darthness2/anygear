@@ -1,0 +1,18 @@
+# Aula's Hall-effect keyboards on Bytech's "v3 wired" protocol, connected by their USB cable:
+# HERO 68 HE (also NEO, JIS, AIR, MINI and XS), WIN68HE Ultra, HERO 84 HE, HERO 87 HE, HERO 99
+# and HERO 99 HE all use this USB ID. Protocol: report 9 on usage page 0xFF60, see
+# crates/anygear-core/src/aula_hero.rs. AnyGear asks the keyboard which model it is first and
+# leaves models it doesn't know alone. Lighting is the main backlight only (brightness 0 to 20,
+# speed 0 to 4, the keyboard's own steps); key travel isn't offered yet.
+id = "aula-hero-68"
+name = "Aula HERO 68 HE"
+kind = "keyboard"
+family = "aula-hero"
+status = "untested"
+
+capabilities = ["lighting", "debounce"]
+light_zones = ["keys"]
+
+[[match]]
+vendor_id = 0x372e
+product_id = 0x103e

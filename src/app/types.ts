@@ -231,6 +231,8 @@ export type CapabilityState =
   | { kind: "lighting"; zones: LightZone[] }
   | { kind: "key_colors"; keys: KeyColor[] }
   | ({ kind: "keyboard_options" } & KeyboardOptions)
+  /** A filter against keys that chatter (one press read as two). */
+  | { kind: "debounce"; enabled: boolean }
   | { kind: "live_input"; pedals: string[] }
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
@@ -274,6 +276,7 @@ export type CapabilityValue =
   | { kind: "lighting"; value: { zone: string; effect: number; brightness: number; speed: number; color: Rgb; colorful: boolean } }
   | { kind: "key_colors"; value: KeyColor[] }
   | { kind: "keyboard_options"; value: KeyboardOptions }
+  | { kind: "debounce"; value: boolean }
   | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } }
   | { kind: "layout_options"; value: number }
   | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
