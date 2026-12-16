@@ -20,6 +20,10 @@ their code. Generated data files say which project they come from.
 | Logitech HID++ command layouts and battery levels | [Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0-or-later |
 | Logitech wheel IDs and commands | [Linux kernel, hid-lg4ff](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c) | GPL-2.0 |
 | ATK keyboard commands | The atk68 and keyboard-protocol projects | MIT, AGPL |
+| Wooting keyboard commands and layouts | [eng1n88r/wooting](https://github.com/eng1n88r/wooting), [WootingKb/wooting-rgb-sdk](https://github.com/WootingKb/wooting-rgb-sdk) | MIT, MPL-2.0 |
+| Aula F75 commands | [Dahuum/aula-studio](https://github.com/Dahuum/aula-studio), [Godera3/aula-f75-linux](https://github.com/Godera3/aula-f75-linux) | MIT |
+| Aula HERO 68 HE commands | [b9rnardo/aula-hero68-webdriver](https://github.com/b9rnardo/aula-hero68-webdriver) | GPL-3.0 |
+| Aula MINI60HE MAX commands | [OpenMouse-Project/keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol) | AGPL-3.0 |
 
 ## Fonts and icons
 
