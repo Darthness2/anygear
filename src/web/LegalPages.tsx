@@ -35,7 +35,10 @@ export function PrivacyPage() {
           It talks to your devices on your computer only. Settings, profiles and the last known settings of sleeping
           wireless devices are kept in AnyGear’s folder: <span className="mono">%APPDATA%\AnyGear</span> on Windows,{" "}
           <span className="mono">~/Library/Application Support/AnyGear</span> on macOS and{" "}
-          <span className="mono">~/.config/anygear</span> on Linux.
+          <span className="mono">~/.config/anygear</span> on Linux. The background service also keeps a small log
+          there (<span className="mono">anygeard.log</span>, under a megabyte) of its own error messages, so you can add
+          it to a bug report if you want; it holds no serial numbers or anything you type, and it never leaves your
+          computer on its own.
         </li>
         <li>
           It has no analytics, no telemetry and no automatic crash reports. The only thing it sends to anygear.app is a
@@ -169,8 +172,10 @@ export function PrivacyPage() {
 
       <h2>Removing your data</h2>
       <p>
-        Uninstall the app and delete the folder above, or clear this site’s data in your browser. AnyGear keeps no copy
-        anywhere else. To remove something you posted on GitHub, edit or delete it there.
+        Uninstall the app and delete the folder above, or clear this site’s data in your browser. The only copy AnyGear
+        keeps elsewhere is a device report you chose to send with Send report, held privately until it has been
+        reviewed and then deleted. To have one deleted sooner, ask through the contacts below with the report ID the
+        app showed when you sent it. To remove something you posted on GitHub, edit or delete it there.
       </p>
 
       <h2>Changes and questions</h2>

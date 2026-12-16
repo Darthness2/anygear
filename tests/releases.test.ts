@@ -34,6 +34,13 @@ test("drafts and releases without installers are skipped", () => {
   assert.equal(pickRelease([]), null);
 });
 
+test("a release marked as a pre-release is passed over while a full one exists", () => {
+  const pulled = { ...release("v0.9.0", ["AnyGear_0.9.0_x64-setup.exe"]), prerelease: true };
+  const good = { ...release("v0.8.7", ["AnyGear_0.8.7_x64-setup.exe"]), prerelease: false };
+  assert.equal(pickRelease([pulled, good])?.tag_name, "v0.8.7");
+  assert.equal(pickRelease([pulled])?.tag_name, "v0.9.0");
+});
+
 test("recommended files come first", () => {
   const list = downloadsFor(release("v0.1.0", ["AnyGear_0.1.0_x64_en-US.msi", "AnyGear_0.1.0_x64-setup.exe"]));
   assert.equal(list[0].fileName, "AnyGear_0.1.0_x64-setup.exe");

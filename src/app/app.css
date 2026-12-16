@@ -3473,6 +3473,14 @@ a.titlebar-brand {
   gap: var(--space-2);
 }
 
+/* The error a crashed screen hit, as it will appear in the bug report. */
+.crash-message {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
 /* A mouse from above: its body, with each lighting zone where it sits on the mouse. */
 .lp-mouse {
   display: grid;
@@ -4179,6 +4187,12 @@ a.titlebar-brand {
 
 /* G HUB or Synapse running: shown above the page. */
 .rivals {
+  max-width: none;
+  margin-bottom: var(--space-5);
+}
+
+/* AnyGear in the browser: says it is the limited version, above every page. */
+.web-notice {
   max-width: none;
   margin-bottom: var(--space-5);
 }
