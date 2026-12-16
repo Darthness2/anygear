@@ -307,6 +307,14 @@ const BUNDLED: &[(&str, &str)] = &[
         "wooting-80he-plus.toml",
         include_str!("../../../definitions/wooting-80he-plus.toml"),
     ),
+    (
+        "wooting-uwu.toml",
+        include_str!("../../../definitions/wooting-uwu.toml"),
+    ),
+    (
+        "wooting-uwu-rgb.toml",
+        include_str!("../../../definitions/wooting-uwu-rgb.toml"),
+    ),
 ];
 
 pub const FAMILIES: &[&str] = &[

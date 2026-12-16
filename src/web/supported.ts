@@ -69,6 +69,8 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "wooting-60he-v2", name: "Wooting 60HE v2", kind: "keyboard", tested: false },
   { id: "wooting-80he", name: "Wooting 80HE", kind: "keyboard", tested: false },
   { id: "wooting-80he-plus", name: "Wooting 80HE+", kind: "keyboard", tested: false },
+  { id: "wooting-uwu", name: "Wooting UwU", kind: "keyboard", tested: false },
+  { id: "wooting-uwu-rgb", name: "Wooting UwU RGB", kind: "keyboard", tested: false },
   { id: "logitech-g29", name: "Logitech G29 Driving Force", kind: "wheel", tested: true },
   { id: "logitech-g920", name: "Logitech G920 Driving Force", kind: "wheel", tested: false },
   { id: "logitech-g923", name: "Logitech G923 (PlayStation and PC)", kind: "wheel", tested: false },
