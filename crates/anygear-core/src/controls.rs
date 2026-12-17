@@ -510,9 +510,7 @@ fn apply_razer(
 }
 
 fn open_aula(device: &PhysicalDevice) -> Result<aula::Aula<HidTransport>, String> {
-    HidTransport::open(device, &aula::COLLECTION)
-        .map(aula::Aula::new)
-        .map_err(|e| format!("Could not open the keyboard: {e}"))
+    aula::find(&device.interfaces, HidTransport::open_one).map_err(|e| capitalise(&e.to_string()))
 }
 
 fn aula_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {

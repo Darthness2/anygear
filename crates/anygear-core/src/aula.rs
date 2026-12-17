@@ -20,8 +20,14 @@
 //!
 //! Source, facts only: Dahuum/aula-studio (MIT), whose author read these blocks from a real
 //! wired F75 and changed its brightness there; effect changes were seen working by one of its
-//! users. Nobody has tried AnyGear with one yet. The 2.4 GHz receiver (3554:FA09) can't change
-//! settings, so only the cable is supported. No firmware, reset or macro commands, on purpose.
+//! users. The 2.4 GHz receiver (3554:FA09) can't change settings, so only the cable is
+//! supported. No firmware, reset or macro commands, on purpose.
+//!
+//! On Windows each collection is its own handle, and interface 1 has three on page 0xFF00. The
+//! first wired F75 tried with AnyGear (December 2026) refused report 6 on the one AnyGear opened
+//! ("HidD_SetFeature: Incorrect function", what Windows says when a collection has no such
+//! report), so AnyGear asks each vendor collection what the keyboard is and keeps the first that
+//! answers.
 
 use std::fmt;
 use std::io;
@@ -29,6 +35,7 @@ use std::time::Duration;
 
 use crate::capability::{CapabilityState, CapabilityValue, LightEffect, LightZone};
 use crate::clock;
+use crate::device::DeviceInterface;
 use crate::transport::Transport;
 
 pub const VENDOR: u16 = 0x258a;
@@ -193,6 +200,50 @@ impl<T: Transport> Aula<T> {
         }
         Ok(block)
     }
+}
+
+/// The keyboard's vendor collections, the documented one (interface 1, usage 1) first, each OS
+/// handle once.
+pub fn candidates(interfaces: &[DeviceInterface]) -> Vec<&DeviceInterface> {
+    let mut out: Vec<&DeviceInterface> = interfaces
+        .iter()
+        .filter(|i| i.usage_page == COLLECTION[0].0)
+        .collect();
+    out.sort_by_key(|i| (i.interface_number != 1, i.usage != COLLECTION[0].1));
+    let mut seen: Vec<&str> = Vec::new();
+    out.retain(|i| {
+        let fresh = !seen.contains(&i.path.as_str());
+        seen.push(&i.path);
+        fresh
+    });
+    out
+}
+
+/// Opens each candidate collection in turn and keeps the first where the keyboard says what it
+/// is (whatever model it says). Only the identity question is sent, which changes nothing.
+pub fn find<T, F>(interfaces: &[DeviceInterface], mut open: F) -> Result<Aula<T>, AulaError>
+where
+    T: Transport,
+    F: FnMut(&DeviceInterface) -> io::Result<T>,
+{
+    let mut last = AulaError::Io(io::Error::new(
+        io::ErrorKind::NotFound,
+        "no configuration interface; plug the keyboard in with its cable",
+    ));
+    for interface in candidates(interfaces) {
+        let kb = match open(interface) {
+            Ok(t) => Aula::new(t),
+            Err(e) => {
+                last = AulaError::Io(e);
+                continue;
+            }
+        };
+        match kb.identity() {
+            Ok(_) => return Ok(kb),
+            Err(e) => last = e,
+        }
+    }
+    Err(last)
 }
 
 fn effect_list() -> Vec<LightEffect> {
@@ -406,6 +457,62 @@ mod tests {
                 vec![answer(ASK_PALETTE, palette)],
             ),
         ]
+    }
+
+    fn collection(usage: u16, path: &str) -> DeviceInterface {
+        DeviceInterface {
+            usage_page: 0xff00,
+            usage,
+            interface_number: 1,
+            path: path.into(),
+        }
+    }
+
+    #[test]
+    fn tries_the_next_vendor_collection_when_one_refuses() {
+        // Windows: three vendor collections on interface 1; only the third carries report 6.
+        let interfaces = vec![
+            DeviceInterface {
+                usage_page: 0x0001,
+                usage: 6,
+                interface_number: 0,
+                path: "kbd".into(),
+            },
+            collection(2, "col06"),
+            collection(1, "col05"),
+            collection(3, "col07"),
+        ];
+        let mut tried = Vec::new();
+        let kb = find(&interfaces, |i| {
+            tried.push(i.path.clone());
+            Ok(if i.path == "col07" {
+                // Asked what it is once to pick the collection, then again before reading.
+                let mut script = vec![(request(ASK_ID, &[]), vec![answer(ASK_ID, &F75)])];
+                script.extend(reads(F75, &config(), &palette()));
+                MockTransport::new(script)
+            } else {
+                MockTransport::new(Vec::new())
+            })
+        })
+        .expect("found");
+        assert_eq!(tried, ["col05", "col06", "col07"]);
+        assert_eq!(read_all(&kb).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn opens_a_shared_handle_once() {
+        // Linux and macOS: one handle carries every collection.
+        let interfaces = vec![collection(1, "hidraw3"), collection(2, "hidraw3")];
+        assert_eq!(candidates(&interfaces).len(), 1);
+    }
+
+    #[test]
+    fn says_why_when_no_collection_answers() {
+        let interfaces = vec![collection(1, "a"), collection(2, "b")];
+        let err = find(&interfaces, |_| Ok(MockTransport::new(Vec::new())))
+            .err()
+            .unwrap();
+        assert!(matches!(err, AulaError::Io(_)));
     }
 
     #[test]
