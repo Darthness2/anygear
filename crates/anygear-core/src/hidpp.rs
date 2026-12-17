@@ -25,6 +25,41 @@ const TIMEOUT: Duration = Duration::from_millis(600);
 pub const COLLECTIONS: [(u16, u16, Option<u8>); 2] =
     [(0xff00, 0x0002, Some(LONG)), (0xff00, 0x0001, Some(SHORT))];
 
+/// The collections to open for HID++ on this device. Mice and receivers use [`COLLECTIONS`].
+/// Headsets and G keyboards put HID++ on another vendor page (which one isn't recorded in any
+/// source AnyGear uses), so there every vendor collection is opened, a usage ending in 2 taking
+/// long reports and one ending in 1 short ones. Not yet tried on a real one.
+pub fn collections(device: &crate::device::PhysicalDevice) -> Vec<(u16, u16, Option<u8>)> {
+    let standard = device
+        .interfaces
+        .iter()
+        .any(|i| i.usage_page == 0xff00 && (i.usage == 1 || i.usage == 2));
+    if standard {
+        return COLLECTIONS.to_vec();
+    }
+    let mut out: Vec<(u16, u16, Option<u8>)> = device
+        .interfaces
+        .iter()
+        .filter(|i| i.usage_page >= 0xff00)
+        .map(|i| {
+            let report = match i.usage & 0xff {
+                2 => Some(LONG),
+                1 => Some(SHORT),
+                _ => None,
+            };
+            (i.usage_page, i.usage, report)
+        })
+        .collect();
+    // Long reports first: requests go out as long reports.
+    out.sort_by_key(|(_, _, r)| match r {
+        Some(LONG) => 0,
+        Some(_) => 1,
+        None => 2,
+    });
+    out.dedup();
+    out
+}
+
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum HidppError {
     #[error("the device isn't responding. It may be asleep or switched off")]

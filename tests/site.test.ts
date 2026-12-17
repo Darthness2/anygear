@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { allDevices, fromToml, matches, type Filter } from "../src/web/deviceList.ts";
 import { browserName, bugReportUrl, deviceReportLink, deviceReportUrl, deviceRequestUrl, osName } from "../src/web/links.ts";
-import { RAZER_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
+import { RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
 
 const toml = readdirSync("definitions")
   .filter((n) => n.endsWith(".toml"))
@@ -12,12 +12,13 @@ const devices = allDevices({
   toml,
   via: readFileSync("definitions/via/keyboards.tsv", "utf8"),
   razer: readFileSync("definitions/razer/mice.tsv", "utf8"),
+  razerKeyboards: readFileSync("definitions/razer/keyboards.tsv", "utf8"),
   evidence: readFileSync("definitions/evidence-status.tsv", "utf8"),
 });
 const all: Filter = { query: "", kind: "all", testedOnly: false, everything: true };
 
 test("the device list has every definition, tested ones first", () => {
-  assert.equal(devices.length, SUPPORTED.length + VIA_KEYBOARDS + RAZER_MICE);
+  assert.equal(devices.length, SUPPORTED.length + VIA_KEYBOARDS + RAZER_MICE + RAZER_KEYBOARDS);
   const tested = SUPPORTED.filter((d) => d.tested).length;
   assert.ok(devices.slice(0, tested).every((d) => d.tested));
   assert.ok(devices.slice(tested).every((d) => !d.tested));

@@ -1,4 +1,4 @@
-import { Bug, ChevronRight, LayoutGrid, Settings } from "lucide-react";
+import { Bug, ChevronRight, LayoutGrid, Settings, Zap } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import type { Art } from "./DeviceArt.tsx";
 import type { GroupId, IconKind } from "./groups.ts";
@@ -91,6 +91,7 @@ export function Sidebar({
   footer,
   extra,
   onReport,
+  macros,
 }: {
   groups: SidebarGroup[];
   selected: string;
@@ -103,6 +104,8 @@ export function Sidebar({
   extra?: React.ReactNode;
   /** Opens a bug report, with the device that's open if there is one. */
   onReport: () => void;
+  /** Shows the Macros page (desktop app only). */
+  macros?: boolean;
 }) {
   const { listRef, innerRef, markRef } = useSelectionMark(selected);
   const nav = (key: string, label: string, icon: React.ReactNode) => (
@@ -204,6 +207,7 @@ export function Sidebar({
 
       <div className="sidebar-foot">
         {extra}
+        {macros && nav("macros", "Macros", <Zap size={16} strokeWidth={1.6} aria-hidden="true" />)}
         {nav("settings", "Settings", <Settings size={16} strokeWidth={1.6} aria-hidden="true" />)}
         <button type="button" className="nav-item" onClick={onReport} title="Opens a short form on GitHub, with the app version and the open device filled in">
           <Bug size={16} strokeWidth={1.6} aria-hidden="true" />

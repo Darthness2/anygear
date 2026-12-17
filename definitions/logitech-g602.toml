@@ -10,7 +10,7 @@ kind = "mouse"
 family = "logitech-hidpp20"
 status = "untested"
 
-capabilities = ["battery", "dpi", "polling_rate"]
+capabilities = ["battery", "dpi", "polling_rate", "lighting"]
 
 [[match]]
 vendor_id = 0x046d

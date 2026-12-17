@@ -1,0 +1,14 @@
+# Logitech G815. Untested: nobody has tried AnyGear with this model yet. The USB ID comes from
+# Solaar's device list (GPL-2.0-or-later, facts only). The driver asks the device which HID++ 2.0
+# features it has, so a setting it lacks is simply not shown.
+id = "logitech-g815"
+name = "Logitech G815"
+kind = "keyboard"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "lighting"]
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc33f

@@ -15,8 +15,9 @@ for Assetto Corsa and BeamNG.drive.
 
 | Devices | Settings |
 | --- | --- |
-| Logitech mice (HID++ 2.0), by cable or receiver | DPI and DPI steps, polling rate, button actions, onboard memory, battery |
-| Razer mice | DPI, polling rate, battery |
+| Logitech mice (HID++ 2.0), by cable or receiver | DPI and DPI steps, polling rate, button actions, onboard memory, battery, lighting |
+| Razer mice | DPI and DPI steps, polling rate, battery, lighting (49 models) |
+| Razer keyboards and keypads (48) | Backlight: off, static, breathing, spectrum, brightness |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
@@ -52,6 +53,13 @@ to a device, AnyGear saves how it was as the "Original" profile.
 In the desktop app a profile can switch on by itself when a game or app comes to the front, even
 with the AnyGear window closed, and other apps can switch back to a profile of your choice. This
 works on Windows, macOS and Linux with X11 (Wayland doesn't let apps see which window is in front).
+
+## Macros
+
+Record keys and clicks once on the Macros page of the desktop app, then play them from a mouse
+button or a key: give the button the macro's key (F13 to F24, keys no keyboard has) on its
+Buttons or Keymap tab. Macros play with the AnyGear window closed, and what you record stays on
+your computer. They work on Windows and on Linux with X11 for now; macOS comes later.
 
 ## Safe by design
 

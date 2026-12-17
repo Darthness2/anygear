@@ -2,6 +2,9 @@
 
 pub mod apps;
 pub mod handlers;
+pub mod input;
+pub mod log;
+pub mod rivals;
 
 use std::io;
 use std::sync::Arc;
@@ -57,7 +60,7 @@ impl Server {
             let stream = match self.listener.accept().await {
                 Ok(stream) => stream,
                 Err(e) => {
-                    eprintln!("anygeard: could not accept a connection: {e}");
+                    log::line(&format!("could not accept a connection: {e}"));
                     continue;
                 }
             };
@@ -82,10 +85,10 @@ pub fn watch_apps(ctx: Arc<Context>) {
                     if let Some(app) = app {
                         for s in ctx.app_in_front(&app) {
                             if let Some(e) = &s.error {
-                                eprintln!(
-                                    "anygeard: couldn't switch {} to {}: {e}",
+                                log::line(&format!(
+                                    "couldn't switch {} to {}: {e}",
                                     s.device, s.profile
-                                );
+                                ));
                             }
                         }
                     }
@@ -95,6 +98,15 @@ pub fn watch_apps(ctx: Arc<Context>) {
             std::thread::sleep(apps::EVERY);
         }
     });
+}
+
+/// Starts watching for macro trigger keys. When that can't work here, macros say why.
+pub fn watch_macro_keys(ctx: Arc<Context>) {
+    let on = Arc::clone(&ctx);
+    if let Err(reason) = input::listen(Arc::clone(&ctx.bound), Box::new(move |key| on.trigger(key)))
+    {
+        *ctx.macro_problem.lock().unwrap_or_else(|e| e.into_inner()) = Some(reason);
+    }
 }
 
 /// Claims the endpoint and serves it. Returns only if the endpoint cannot be claimed.

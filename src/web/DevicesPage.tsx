@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import viaKeyboards from "../../definitions/via/keyboards.tsv?raw";
 import razerMice from "../../definitions/razer/mice.tsv?raw";
+import razerKeyboards from "../../definitions/razer/keyboards.tsv?raw";
 import evidenceStatus from "../../definitions/evidence-status.tsv?raw";
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
 import {
@@ -16,10 +17,11 @@ import {
 } from "./deviceList.ts";
 import { deviceReportUrl, deviceRequestUrl } from "./links.ts";
 import { startMotion } from "./motion.ts";
+import { WEB_CAVEAT } from "./webCaveat.ts";
 
 const ownFiles = import.meta.glob<string>("/definitions/*.toml", { query: "?raw", import: "default", eager: true });
 
-const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, evidence: evidenceStatus });
+const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, razerKeyboards, evidence: evidenceStatus });
 const TESTED = DEVICES.filter((d) => d.tested).length;
 const NICHE = DEVICES.filter((d) => !d.common).length;
 const KINDS: Kind[] = ["mouse", "keyboard", "wheel"];
@@ -166,7 +168,7 @@ export function DevicesPage() {
             <li>
               <strong>Desktop app and browser.</strong> Every device here works in the desktop app. In Chrome or Edge on a
               computer, most work at <a href="/app">anygear.app/app</a> too; Razer mice may only work in the app, because
-              browsers keep some of a mouse’s controls away from web pages.
+              browsers keep some of a mouse’s controls away from web pages. {WEB_CAVEAT}
             </li>
             <li>
               <strong>Wireless.</strong> Logitech mice work by cable or through their USB receiver (Lightspeed, Unifying or

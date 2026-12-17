@@ -3,6 +3,9 @@
 pub mod atk;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod audio;
+pub mod aula;
+pub mod aula_hero;
+pub mod aula_hfd;
 pub mod capability;
 pub mod clock;
 pub mod controls;
@@ -15,8 +18,12 @@ pub mod hidpp;
 pub mod joystick;
 pub mod keycodes;
 pub mod logitech;
+pub mod logitech_headset;
+pub mod logitech_hidpp_wheel;
+pub mod logitech_lights;
 pub mod logitech_onboard;
 pub mod logitech_wheel;
+pub mod macros;
 pub mod profiles;
 pub mod razer;
 pub mod remembering;
@@ -27,6 +34,7 @@ pub mod transport;
 pub mod via;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+pub mod wooting;
 
 pub use capability::{
     ButtonAction, CapabilityState, CapabilityValue, ControlsState, DeviceControls, DksAction,

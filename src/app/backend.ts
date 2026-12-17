@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { onWeb, webBackend } from "./platform.ts";
+import type { Macro, MacroList } from "./macros.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -16,6 +17,7 @@ import type {
   ProfileList,
   RecentApps,
   ServiceStatus,
+  RivalApp,
 } from "./types.ts";
 
 /** True inside the Tauri window. In a plain browser during development, mock data is used instead,
@@ -212,6 +214,33 @@ export async function profileApps(d: Device, method: AppAction, name: string, ap
   if (useMock) return mockProfiles(d, method, name, "", app) as ProfileList;
   return invoke<ProfileList>("profiles_call", { method, vendorId: d.vendor_id, productId: d.product_id, name, app });
 }
+
+/** Lists, saves (`macro`, replacing `replaces`), deletes (`name`) or stops macros. Desktop app only. */
+export async function macros(method: "list" | "save" | "delete" | "stop", params: { macro?: Macro; replaces?: string | null; name?: string } = {}): Promise<MacroList> {
+  if (useMock) return mockMacros(method, params);
+  return invoke<MacroList>("macros_call", { method, params });
+}
+
+/** Other makers' apps running now that fight AnyGear over devices. Desktop app only. */
+export async function rivalApps(): Promise<RivalApp[]> {
+  if (useMock) return mockRivals.filter((r) => !mockClosed.has(r.name));
+  if (onWeb) return [];
+  return (await invoke<{ running: RivalApp[] }>("rivals_call", { method: "list" })).running;
+}
+
+/** Closes one of them; returns the programs of it still running (empty when it closed). */
+export async function closeRival(name: string): Promise<string[]> {
+  if (useMock) {
+    mockClosed.add(name);
+    return [];
+  }
+  return (await invoke<{ left: string[] }>("rivals_call", { method: "close", name })).left;
+}
+
+const mockRivals: RivalApp[] = [
+  { name: "Logitech G HUB", programs: ["lghub", "lghub_agent"], startup: "In G HUB, open Settings and turn off “Start at login”, or uninstall it." },
+];
+const mockClosed = new Set<string>();
 
 /** The app in front and the apps seen lately, to pick one to link. */
 export async function recentApps(): Promise<RecentApps> {

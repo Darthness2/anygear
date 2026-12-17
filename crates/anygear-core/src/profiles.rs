@@ -581,6 +581,15 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 out.push(CapabilityValue::KeyColors(keys.clone()))
             }
             CapabilityState::KeyboardOptions(o) => out.push(CapabilityValue::KeyboardOptions(*o)),
+            CapabilityState::Debounce { enabled } => out.push(CapabilityValue::Debounce(*enabled)),
+            CapabilityState::Sidetone { percent } => out.push(CapabilityValue::Sidetone(*percent)),
+            CapabilityState::Equalizer { bands, .. } => out.push(CapabilityValue::Equalizer(
+                bands.iter().map(|b| b.db).collect(),
+            )),
+            CapabilityState::AutoOff { minutes } => out.push(CapabilityValue::AutoOff(*minutes)),
+            CapabilityState::FfbStrength { percent } => {
+                out.push(CapabilityValue::FfbStrength(*percent))
+            }
             CapabilityState::DpiStages {
                 stages,
                 default,
@@ -641,11 +650,16 @@ fn rank(v: &CapabilityValue) -> u8 {
         | CapabilityValue::DeadZone { .. } => 4,
         CapabilityValue::Lighting { .. } => 5,
         CapabilityValue::KeyColors(_) => 6,
-        CapabilityValue::KeyboardOptions(_) => 7,
+        CapabilityValue::KeyboardOptions(_)
+        | CapabilityValue::Debounce(_)
+        | CapabilityValue::Sidetone(_)
+        | CapabilityValue::Equalizer(_)
+        | CapabilityValue::AutoOff(_) => 7,
         CapabilityValue::Dpi(_)
         | CapabilityValue::DpiStages { .. }
         | CapabilityValue::WheelRange(_)
-        | CapabilityValue::WheelCentering(_) => 8,
+        | CapabilityValue::WheelCentering(_)
+        | CapabilityValue::FfbStrength(_) => 8,
         CapabilityValue::PollingRate(_) => 9,
     }
 }

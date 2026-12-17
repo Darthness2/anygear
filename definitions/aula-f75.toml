@@ -1,0 +1,18 @@
+# Aula F75, a 75% keyboard with a knob, connected by its USB cable.
+# Protocol: Sinowealth's report 6 on usage page 0xFF00, see crates/anygear-core/src/aula.rs.
+# The F87, F108 and H108 (and likely other makers' boards on the same chip) use the same USB ID
+# but keep their settings elsewhere: AnyGear asks the keyboard what it is first and only
+# changes an F75. Over the 2.4 GHz receiver (3554:FA09) settings can't be changed at all, so it
+# isn't listed. Brightness runs 0 to 9 and speed 0 to 4, the keyboard's own steps.
+id = "aula-f75"
+name = "Aula F75"
+kind = "keyboard"
+family = "aula-f75"
+status = "untested"
+
+capabilities = ["lighting"]
+light_zones = ["keys"]
+
+[[match]]
+vendor_id = 0x258a
+product_id = 0x010c

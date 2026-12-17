@@ -212,213 +212,6 @@
   }
 }
 
-.caption {
-  margin-top: var(--space-4);
-  color: var(--fg-faint);
-  font-size: var(--text-sm);
-}
-
-/* Principles: three columns divided by hairlines */
-
-.principles {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.principle {
-  padding: var(--space-7) var(--space-6) var(--space-7) 0;
-}
-
-.principle + .principle {
-  padding-left: var(--space-6);
-  border-left: 1px solid var(--line);
-}
-
-.principle h3 {
-  font-size: var(--text-md);
-}
-
-.principle p {
-  margin-top: var(--space-3);
-  color: var(--fg-muted);
-  font-size: var(--text-sm);
-  line-height: 1.65;
-}
-
-/* Force feedback LUT feature: text beside a drawn curve */
-
-.lut {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: var(--space-8);
-  align-items: center;
-  padding-top: var(--space-9);
-  padding-bottom: var(--space-9);
-}
-
-.lut h2 {
-  margin-top: var(--space-4);
-  font-size: var(--text-xl);
-}
-
-.lut-text > p {
-  margin-top: var(--space-4);
-  max-width: 62ch;
-  color: var(--fg-muted);
-}
-
-.lut-steps {
-  margin: var(--space-5) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.lut-steps li {
-  display: grid;
-  grid-template-columns: 2.5rem 1fr;
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
-  font-size: var(--text-sm);
-}
-
-.lut-steps .step {
-  color: var(--fg-faint);
-}
-
-.lut-text > .lut-note {
-  font-size: var(--text-sm);
-  color: var(--fg-faint);
-}
-
-.lut .actions {
-  margin-top: var(--space-5);
-}
-
-.lut-figure {
-  margin: 0;
-  padding: var(--space-5);
-}
-
-.lut-figure svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  fill: none;
-}
-
-.lut-grid {
-  stroke: var(--line);
-  stroke-width: 0.5;
-}
-
-.lut-axis {
-  stroke: var(--line-strong);
-  stroke-width: 1;
-}
-
-.lut-straight {
-  stroke: var(--fg-faint);
-  stroke-width: 1;
-  stroke-dasharray: 4 4;
-}
-
-.lut-curve {
-  stroke: var(--fg);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-
-.lut-figure figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin-top: var(--space-4);
-  color: var(--fg-muted);
-  font-size: var(--text-xs);
-}
-
-.lut-key {
-  display: inline-block;
-  width: 14px;
-  margin-right: var(--space-1);
-  vertical-align: middle;
-  border-top: 2px solid var(--fg);
-}
-
-.lut-key-straight {
-  border-top: 1px dashed var(--fg-faint);
-}
-
-.lut-figure-note {
-  width: 100%;
-  color: var(--fg-faint);
-}
-
-@media (max-width: 760px) {
-  .lut {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Roadmap */
-
-.road {
-  padding-top: var(--space-9);
-  padding-bottom: var(--space-9);
-}
-
-.road h2 {
-  font-size: var(--text-xl);
-}
-
-.milestones {
-  margin: var(--space-5) 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-.milestones li {
-  display: grid;
-  grid-template-columns: 3.5rem 1fr auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--line);
-  color: var(--fg-muted);
-}
-
-.milestones .step {
-  color: var(--fg-faint);
-  font-size: var(--text-sm);
-}
-
-.milestones li[data-done] {
-  color: var(--fg);
-}
-
-.milestone-state {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--fg-faint);
-  font-size: var(--text-sm);
-}
-
-.milestones li[data-done] .milestone-state {
-  color: var(--fg);
-}
-
-.road-note {
-  margin-top: var(--space-5);
-  color: var(--fg-muted);
-}
-
 /* Footer */
 
 .site-footer {
@@ -463,24 +256,6 @@
   padding: 0 var(--space-3);
 }
 
-/* Narrow screens */
-
-@media (max-width: 760px) {
-  .principles {
-    grid-template-columns: 1fr;
-  }
-
-  .principle,
-  .principle + .principle {
-    padding: var(--space-6) 0;
-    border-left: 0;
-  }
-
-  .principle + .principle {
-    border-top: 1px solid var(--line);
-  }
-}
-
 @media (max-width: 560px) {
   .hero {
     padding-top: var(--space-8);
@@ -520,14 +295,6 @@
 
   .devices .col-id {
     text-align: right;
-  }
-
-  .milestones li {
-    grid-template-columns: 2.5rem 1fr;
-  }
-
-  .milestone-state {
-    grid-column: 2;
   }
 }
 
@@ -748,7 +515,7 @@
   box-shadow: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
-/* Download rows and principles respond to the pointer. */
+/* Download rows respond to the pointer. */
 .files li {
   transition: padding-left var(--dur-med) var(--ease);
 }
@@ -773,22 +540,6 @@
 .platform[data-current] h2 .badge {
   border-color: var(--fg-muted);
   color: var(--fg);
-}
-
-.principle h3 {
-  transition: transform var(--dur-med) var(--ease);
-}
-
-.principle:hover h3 {
-  transform: translateX(3px);
-}
-
-.milestones li {
-  transition: background-color var(--dur-fast) var(--ease);
-}
-
-.milestones li:hover {
-  background: linear-gradient(90deg, var(--bg-hover), transparent 70%);
 }
 
 /* The scan panel's rows can be pointed at like a list. */

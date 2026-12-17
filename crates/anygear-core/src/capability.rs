@@ -27,12 +27,30 @@ pub enum CapabilityState {
     OnboardMemory {
         enabled: bool,
     },
+    /// How loud a headset plays your own voice back to you, 0 to 100.
+    Sidetone {
+        percent: u8,
+    },
+    /// A headset's equaliser: one gain per band, in dB, between `min` and `max`.
+    Equalizer {
+        bands: Vec<EqBand>,
+        min: i8,
+        max: i8,
+    },
+    /// Minutes without use before a headset turns itself off, 0 for never.
+    AutoOff {
+        minutes: u8,
+    },
     /// Lock-to-lock rotation in degrees. `None` until AnyGear has set it, because the wheel
     /// can't report it.
     WheelRange {
         degrees: Option<u16>,
         min: u16,
         max: u16,
+    },
+    /// A wheel's overall force feedback strength, 0 to 100.
+    FfbStrength {
+        percent: u8,
     },
     /// Centring spring strength, 0 (off) to 100. `None` until AnyGear has set it.
     WheelCentering {
@@ -88,6 +106,10 @@ pub enum CapabilityState {
     },
     /// A keyboard's switches: layout, protection against mistakes, sleep.
     KeyboardOptions(KeyboardOptions),
+    /// A filter against keys that chatter: one press read as two. Costs a little delay.
+    Debounce {
+        enabled: bool,
+    },
     /// The device can show its live state (a wheel's steering and pedals): ask with
     /// `device.inputs`. Lists the pedals by name.
     LiveInput {
@@ -208,6 +230,13 @@ pub struct LiveInputs {
 pub struct PedalReading {
     pub name: String,
     pub value: f32,
+}
+
+/// One equaliser band: its centre frequency and gain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EqBand {
+    pub hz: u16,
+    pub db: i8,
 }
 
 /// The lighting of one zone. Brightness and speed run from 0 to their maximum.
@@ -363,8 +392,13 @@ pub enum CapabilityValue {
     Dpi(u16),
     PollingRate(u16),
     OnboardMemory(bool),
+    Sidetone(u8),
+    /// Every band's gain in dB, in the headset's order.
+    Equalizer(Vec<i8>),
+    AutoOff(u8),
     WheelRange(u16),
     WheelCentering(u8),
+    FfbStrength(u8),
     /// Sets the actuation point of these keys.
     Actuation {
         keys: Vec<KeyPos>,
@@ -415,6 +449,8 @@ pub enum CapabilityValue {
     /// Sets these keys' own colours.
     KeyColors(Vec<KeyColor>),
     KeyboardOptions(KeyboardOptions),
+    /// Turns the keyboard's debounce filter on or off.
+    Debounce(bool),
     /// Which of a VIA keyboard's layout choices are in use (split backspace, the bottom row and
     /// so on), packed as VIA packs them. Only changes how the keyboard is drawn.
     LayoutOptions(u32),

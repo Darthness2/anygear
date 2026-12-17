@@ -5,7 +5,7 @@
  * functions, so the tests can feed them the files directly.
  */
 
-export type Kind = "mouse" | "keyboard" | "wheel";
+export type Kind = "mouse" | "keyboard" | "wheel" | "headset";
 
 export type Status = "untested" | "experimental" | "confirmed";
 
@@ -58,15 +58,19 @@ const CAN: [string, string][] = [
   ["onboard_memory", "Onboard memory"],
   ["wheel_range", "Rotation range"],
   ["wheel_centering", "Centring"],
+  ["ffb_strength", "Force feedback strength"],
   ["live_input", "Input test"],
   ["rev_lights", "Rev lights"],
   ["ffb_lut", "Force feedback LUT"],
+  ["equalizer", "Equaliser"],
+  ["sidetone", "Sidetone"],
+  ["auto_off", "Auto-off"],
   ["polling_rate", "Polling rate"],
   ["battery", "Battery"],
 ];
 
-export const KIND_NAMES: Record<Kind, string> = { mouse: "Mice", keyboard: "Keyboards", wheel: "Wheels" };
-export const KIND_ONE: Record<Kind, string> = { mouse: "Mouse", keyboard: "Keyboard", wheel: "Wheel" };
+export const KIND_NAMES: Record<Kind, string> = { mouse: "Mice", keyboard: "Keyboards", wheel: "Wheels", headset: "Headsets" };
+export const KIND_ONE: Record<Kind, string> = { mouse: "Mouse", keyboard: "Keyboard", wheel: "Wheel", headset: "Headset" };
 
 const hex4 = (n: number) => n.toString(16).padStart(4, "0");
 
@@ -140,11 +144,12 @@ export function fromVia(tsv: string): ListedDevice[] {
 /** definitions/razer/mice.tsv: Razer mice, from OpenRazer's facts. */
 export function fromRazer(tsv: string): ListedDevice[] {
   return rows(tsv).map((line) => {
-    const [pid, name, dpi, poll, , battery] = line.split("\t");
+    const [pid, name, dpi, poll, , battery, lighting] = line.split("\t");
     const caps = new Set<string>();
     if (dpi?.trim()) caps.add("dpi");
     if (poll?.trim()) caps.add("polling_rate");
     if (battery?.trim()) caps.add("battery");
+    if (lighting?.trim()) caps.add("lighting");
     return { ...NO_EVIDENCE, id: `razer-${pid}`, name, kind: "mouse", common: true, ids: [`1532:${pid}`], receiver: false, can: plain(caps), source: "razer" };
   });
 }
@@ -201,12 +206,21 @@ const RANK: Record<Status, number> = { confirmed: 2, experimental: 1, untested: 
 const reach = (d: ListedDevice) => (!d.common ? 0 : d.source === "anygear" ? 3 : d.source === "razer" ? 2 : 1);
 
 /** Everything: tested devices first, then devices most people know, then by name. */
-export function allDevices(sources: { toml: string[]; via: string; razer: string; evidence?: string }): ListedDevice[] {
+/** definitions/razer/keyboards.tsv: Razer keyboards and keypads, lighting only. */
+export function fromRazerKeyboards(tsv: string): ListedDevice[] {
+  return rows(tsv).map((line) => {
+    const [pid, name] = line.split("\t");
+    return { ...NO_EVIDENCE, id: `razer-${pid}`, name, kind: "keyboard", common: true, ids: [`1532:${pid}`], receiver: false, can: plain(new Set(["lighting"])), source: "razer" };
+  });
+}
+
+export function allDevices(sources: { toml: string[]; via: string; razer: string; razerKeyboards?: string; evidence?: string }): ListedDevice[] {
   const evidence = parseEvidence(sources.evidence ?? "");
   const all = [
     ...sources.toml.map(fromToml).filter((d): d is ListedDevice => d !== null),
     ...fromVia(sources.via),
     ...fromRazer(sources.razer),
+    ...fromRazerKeyboards(sources.razerKeyboards ?? ""),
   ].map((d) => withEvidence(d, evidence.get(d.id)));
   const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   return all.sort(

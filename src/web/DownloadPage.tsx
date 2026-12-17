@@ -14,7 +14,8 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
-import { KIND_NAMES, NEED_TESTERS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
+import { KIND_NAMES, NEED_TESTERS, RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
+import { WEB_CAVEAT } from "./webCaveat.ts";
 
 type Load =
   | { state: "loading" }
@@ -105,7 +106,7 @@ export function DownloadPage() {
 
             <p className="quiet-line">
               Rather not install anything? <a href="/app">Use AnyGear in your browser</a> (Chrome or Edge on a
-              computer).
+              computer). {WEB_CAVEAT}
             </p>
           </div>
         </section>
@@ -218,15 +219,18 @@ function CodeSigningPolicy() {
 
 /** What AnyGear can set up, by kind, with the way to the full list (/devices). */
 function SupportedList() {
-  const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel"];
+  const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel", "headset"];
   const ours = (k: SupportedDevice["kind"]) => SUPPORTED.filter((d) => d.kind === k);
   const lines: Record<SupportedDevice["kind"], string[]> = {
-    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, polling rate, battery`],
+    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, DPI steps, polling rate, battery, lighting`],
     keyboard: [
       "ATK RS7 Air: key travel, rapid trigger, snap tap, keymap, lighting",
       `${VIA_KEYBOARDS.toLocaleString("en")} keyboards with VIA or Vial: keymap on every layer, lighting`,
+      `${RAZER_KEYBOARDS} Razer keyboards and keypads: lighting`,
+      `${ours("keyboard").filter((d) => d.name.startsWith("Logitech")).length} Logitech G keyboards: lighting, battery`,
     ],
-    wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring, pedal and button test`],
+    wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring or force feedback strength, pedal and button test`],
+    headset: [`${ours("headset").length} Logitech headsets: battery, equaliser, sidetone, auto-off, lighting`],
   };
   return (
     <section className="wrap supported" aria-labelledby="supported-title">

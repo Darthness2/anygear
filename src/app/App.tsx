@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RivalsNotice } from "./Rivals.tsx";
+import { WebNotice } from "./WebNotice.tsx";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
-import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, serviceStatus } from "./backend.ts";
+import { MacrosPage } from "./MacrosPage.tsx";
+import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, perAppProfiles, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { Welcome } from "./Welcome.tsx";
 import { deviceKind } from "./deviceKind.ts";
@@ -265,7 +268,7 @@ export function App() {
   const currentAudio = selected.startsWith("audio:") ? units.find((u) => u.key === selected) ?? null : null;
   const currentDevice = devices.find((d) => deviceKey(d) === selected) ?? null;
   // A device that was unplugged while open falls back to the overview.
-  const page = selected === "settings" ? "settings" : currentAudio ? "audio" : currentDevice ? "device" : "overview";
+  const page = selected === "settings" ? "settings" : selected === "macros" && perAppProfiles ? "macros" : currentAudio ? "audio" : currentDevice ? "device" : "overview";
   const currentKey = currentDevice ? deviceKey(currentDevice) : null;
   const onControls = useCallback(
     (c: DeviceControls | null) => {
@@ -391,10 +394,13 @@ export function App() {
           searching={searching}
           footer={footer}
           extra={hiddenToggle}
+          macros={perAppProfiles}
           onReport={() => reportBug({ version, device: currentDevice ? reportDevice(currentDevice, known[deviceKey(currentDevice)]) : null })}
         />
 
         <main className="content" ref={contentRef}>
+          {!onWeb && <RivalsNotice />}
+          {onWeb && <WebNotice />}
           {addError && (
             <div className="notice panel" role="alert">
               <h2>The device couldn’t be added</h2>
@@ -455,6 +461,7 @@ export function App() {
               onAdd={onWeb ? () => void addDevice() : undefined}
             />
           )}
+          {page === "macros" && <MacrosPage />}
           {page === "settings" && <SettingsPage prefs={prefs} onPrefs={updatePrefs} version={version} />}
           {page === "audio" && currentAudio && (
             <AudioPage

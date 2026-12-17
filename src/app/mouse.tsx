@@ -1,6 +1,8 @@
 import { Keyboard, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { macros as loadMacros, perAppProfiles } from "./backend.ts";
 import { Card, type Apply } from "./cards.tsx";
+import type { Macro } from "./macros.ts";
 import { MODS, codeFromEvent } from "./keycodes.ts";
 import { PLAIN_KEYS, keyName } from "./keys.ts";
 import {
@@ -48,13 +50,17 @@ export function DpiStagesCard({
   cap,
   current,
   onboard,
+  shift = true,
   busy,
   apply,
 }: {
   cap: Cap<"dpi_stages">;
   /** The DPI the mouse is at now, to mark its step. */
   current: number | null;
+  /** Logitech: the steps live in onboard memory and only count while it's on. */
   onboard: boolean;
+  /** Whether the mouse has a shift step (Razer mice don't). */
+  shift?: boolean;
   busy: boolean;
   apply: Apply;
 }) {
@@ -98,21 +104,22 @@ export function DpiStagesCard({
   return (
     <Card title="DPI steps" wide>
       <p className="card-note">
-        The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is
-        held. Give one of your buttons a DPI action on the Buttons tab.
+        {shift
+          ? "The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is held. Give one of your buttons a DPI action on the Buttons tab."
+          : "The mouse moves through these with its DPI button. Start is the step it uses now."}
       </p>
       {!onboard && <OffNote what="steps" busy={busy} apply={apply} />}
 
       <div className="ds-table" role="group" aria-label="DPI steps">
-        <div className="ds-row ds-head" aria-hidden="true">
+        <div className="ds-row ds-head" data-no-shift={!shift || undefined} aria-hidden="true">
           <span>Step</span>
           <span>DPI</span>
           <span>Start</span>
-          <span>Shift</span>
+          {shift && <span>Shift</span>}
           <span />
         </div>
         {draft.stages.map((dpi, i) => (
-          <div className="ds-row" key={i} data-now={i === nowAt || undefined}>
+          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined}>
             <span className="ds-index mono">{i + 1}</span>
             <span className="ds-value">
               <input
@@ -140,15 +147,17 @@ export function DpiStagesCard({
               disabled={busy}
               onChange={() => setDraft((d) => ({ ...d, default: i }))}
             />
-            <input
-              type="radio"
-              name="ds-shift"
-              className="ds-radio"
-              aria-label={`Shift to step ${i + 1}`}
-              checked={draft.shift === i}
-              disabled={busy}
-              onChange={() => setDraft((d) => ({ ...d, shift: i }))}
-            />
+            {shift && (
+              <input
+                type="radio"
+                name="ds-shift"
+                className="ds-radio"
+                aria-label={`Shift to step ${i + 1}`}
+                checked={draft.shift === i}
+                disabled={busy}
+                onChange={() => setDraft((d) => ({ ...d, shift: i }))}
+              />
+            )}
             <button
               type="button"
               className="btn btn-ghost btn-small icon-only"
@@ -214,28 +223,57 @@ function MouseMap({ names, selected, onPick }: { names: string[]; selected: numb
   );
 }
 
-type Group = "mouse" | "keyboard" | "media" | "dpi" | "off";
-const GROUPS: { id: Group; title: string }[] = [
+type Group = "mouse" | "keyboard" | "macro" | "media" | "dpi" | "off";
+const ALL_GROUPS: { id: Group; title: string }[] = [
   { id: "mouse", title: "Mouse" },
   { id: "keyboard", title: "Keyboard" },
+  { id: "macro", title: "Macro" },
   { id: "media", title: "Media" },
   { id: "dpi", title: "DPI" },
   { id: "off", title: "Off" },
 ];
+// Macros need the desktop app's service to play them.
+const GROUPS = ALL_GROUPS.filter((g) => g.id !== "macro" || perAppProfiles);
 
-const groupOf = (a: ButtonAction): Group => (a.kind === "key" ? "keyboard" : a.kind === "other" ? "mouse" : a.kind);
+/** The macro a button plays: a key action sending a macro's trigger key, with no modifiers. */
+const macroOf = (a: ButtonAction, macros: Macro[]): Macro | undefined =>
+  a.kind === "key" && a.modifiers === 0 ? macros.find((m) => m.trigger === a.key) : undefined;
+
+const groupOf = (a: ButtonAction, macros: Macro[]): Group =>
+  macroOf(a, macros) ? "macro" : a.kind === "key" ? "keyboard" : a.kind === "other" ? "mouse" : a.kind;
 
 /** What each mouse button does, saved in the mouse. */
 export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_buttons">; onboard: boolean; busy: boolean; apply: Apply }) {
   const [selected, setSelected] = useState(0);
   const button = cap.buttons[selected] ?? cap.buttons[0];
-  const [group, setGroup] = useState<Group>(groupOf(button.action));
+  const [macroList, setMacroList] = useState<Macro[]>([]);
+  const [group, setGroup] = useState<Group>(groupOf(button.action, []));
+  const named = (a: ButtonAction) => {
+    const m = macroOf(a, macroList);
+    return m ? `Macro: ${m.name}` : actionName(a);
+  };
+
+  useEffect(() => {
+    if (!perAppProfiles) return;
+    let live = true;
+    loadMacros("list")
+      .then((l) => {
+        if (!live) return;
+        setMacroList(l.macros);
+        setGroup((g) => (g === "keyboard" ? groupOf(button.action, l.macros) : g));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [capturing, setCapturing] = useState(false);
   const [mods, setMods] = useState(0x01);
   const [key, setKey] = useState(0x06);
 
   useEffect(() => {
-    setGroup(groupOf(cap.buttons[selected]?.action ?? { kind: "off" }));
+    setGroup(groupOf(cap.buttons[selected]?.action ?? { kind: "off" }, macroList));
     setCapturing(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected]);
@@ -243,7 +281,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
   const set = (action: ButtonAction) => {
     if (sameAction(action, button.action) || !actionAllowed(action) || !keepsLeftClick(cap.buttons, selected, action)) return;
     const undo = button.action.kind === "other" ? undefined : { kind: "mouse_button" as const, value: { button: selected, action: button.action } };
-    apply({ kind: "mouse_button", value: { button: selected, action } }, `${button.name} button: ${actionName(action)}`, undo);
+    apply({ kind: "mouse_button", value: { button: selected, action } }, `${button.name} button: ${named(action)}`, undo);
   };
   const lastLeft = !keepsLeftClick(cap.buttons, selected, { kind: "off" });
 
@@ -315,7 +353,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
             {cap.buttons.map((b, i) => (
               <button key={b.name} type="button" role="radio" className="mb-row" aria-checked={i === selected} onClick={() => setSelected(i)}>
                 <span className="mb-name">{b.name}</span>
-                <span className="mb-does">{actionName(b.action)}</span>
+                <span className="mb-does">{named(b.action)}</span>
               </button>
             ))}
           </div>
@@ -328,7 +366,7 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
           <div className="km-editor">
             <p className="km-now">
               <span className="quality-label">Does now</span>
-              <span className="km-now-value">{actionName(button.action)}</span>
+              <span className="km-now-value">{named(button.action)}</span>
             </p>
             {lastLeft && <p className="card-hint">This is the only left click, so it can’t be changed until another button clicks left.</p>}
 
@@ -390,7 +428,15 @@ export function ButtonsCard({ cap, onboard, busy, apply }: { cap: Cap<"mouse_but
                 {group === "media" && MEDIA_KEYS.map((m) => choice({ kind: "media", usage: m.usage }, m.name))}
                 {group === "dpi" && DPI_ACTIONS.map((d) => choice({ kind: "dpi", action: d.action }, d.name))}
                 {group === "off" && choice({ kind: "off" }, "Nothing")}
+                {group === "macro" && macroList.filter((m) => m.trigger !== null).map((m) => choice({ kind: "key", modifiers: 0, key: m.trigger! }, m.name))}
               </div>
+            )}
+            {group === "macro" && (
+              <p className="card-hint">
+                {macroList.some((m) => m.trigger !== null)
+                  ? "The button sends the macro’s key (F13 to F24) and AnyGear plays the macro, so it needs AnyGear running on this computer."
+                  : "No macros yet. Make one on the Macros page in the sidebar, then pick it here."}
+              </p>
             )}
             {group === "dpi" && <p className="card-hint">The steps themselves are on the Sensitivity tab.</p>}
             {button.action.kind === "other" && (

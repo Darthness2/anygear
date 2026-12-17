@@ -16,6 +16,9 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::apps::AppState;
+use crate::input::{self, Bound};
+use anygear_core::macros::{self, Macro, Macros};
+use std::sync::atomic::AtomicBool;
 
 /// What the service works with. Tests swap in mocks.
 pub struct Context {
@@ -31,10 +34,38 @@ pub struct Context {
     pub profiles: Profiles,
     /// The app in front and the apps seen lately, for per-app profiles.
     pub apps: Mutex<AppState>,
+    /// Saved macros.
+    pub macros: Macros,
+    /// The trigger keys macros use now, for the key watcher.
+    pub bound: Bound,
+    /// Why macros can't be triggered here, when they can't.
+    pub macro_problem: Mutex<Option<String>>,
+    /// The macro playing now: its trigger and the switch that stops it.
+    playing: Mutex<Option<(u8, Arc<AtomicBool>)>>,
 }
 
-/// A profile directory of its own for each test context.
-fn temp_profiles() -> Profiles {
+/// Macro requests' params.
+#[derive(Deserialize, Default)]
+struct MacroParams {
+    #[serde(default)]
+    name: String,
+    #[serde(default, rename = "macro")]
+    the_macro: Option<Macro>,
+    /// The name of the macro being edited, when it is renamed.
+    #[serde(default)]
+    replaces: Option<String>,
+}
+
+/// What `macros.list` returns.
+#[derive(serde::Serialize)]
+struct MacroList {
+    macros: Vec<Macro>,
+    /// Why macros can't be triggered here; `None` when they can.
+    problem: Option<String>,
+}
+
+/// A directory of its own for each test context.
+fn temp_profiles_dir() -> std::path::PathBuf {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!(
@@ -43,7 +74,11 @@ fn temp_profiles() -> Profiles {
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     let _ = std::fs::remove_dir_all(&dir);
-    Profiles::new(dir)
+    dir
+}
+
+fn temp_profiles() -> Profiles {
+    Profiles::new(temp_profiles_dir())
 }
 
 impl Context {
@@ -71,6 +106,10 @@ impl Context {
             shutdown,
             profiles: temp_profiles(),
             apps: Mutex::new(AppState::default()),
+            macros: Macros::new(temp_profiles_dir().join("macros.json")),
+            bound: Bound::default(),
+            macro_problem: Mutex::new(None),
+            playing: Mutex::new(None),
         })
     }
 
@@ -79,6 +118,89 @@ impl Context {
         let mut ctx = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("context already shared"));
         ctx.profiles = profiles;
         Arc::new(ctx)
+    }
+
+    /// Keeps macros in `macros` instead of a temporary file.
+    pub fn with_macros(self: Arc<Self>, macros: Macros) -> Arc<Self> {
+        let mut ctx = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("context already shared"));
+        ctx.macros = macros;
+        ctx.bound
+            .store(ctx.macros.triggers(), std::sync::atomic::Ordering::Relaxed);
+        Arc::new(ctx)
+    }
+
+    /// A trigger key arrived: plays its macro on a thread of its own. The same key again while
+    /// it plays stops it; other keys wait until it's done.
+    pub fn trigger(self: &Arc<Self>, key: u8) {
+        let mut playing = self.playing.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((current, stop)) = playing.as_ref() {
+            if *current == key {
+                stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            return;
+        }
+        let Some(m) = self.macros.for_trigger(key) else {
+            return;
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        *playing = Some((key, Arc::clone(&stop)));
+        let ctx = Arc::clone(self);
+        std::thread::spawn(move || {
+            let result = input::injector().and_then(|mut out| {
+                macros::play(&m, out.as_mut(), &stop, &|d| std::thread::sleep(d))
+            });
+            if let Err(e) = result {
+                crate::log::line(&format!("macro {} stopped: {e}", m.name));
+            }
+            *ctx.playing.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        });
+    }
+
+    /// Answers `macros.*`.
+    fn macros_call(self: &Arc<Self>, method: &str, p: MacroParams) -> Result<Value, Failure> {
+        let saved = |r: std::io::Result<Vec<Macro>>| {
+            let list = r.map_err(|e| {
+                if e.kind() == std::io::ErrorKind::InvalidInput {
+                    (DEVICE_ERROR, e.to_string())
+                } else {
+                    (DEVICE_ERROR, format!("AnyGear couldn't save macros: {e}"))
+                }
+            })?;
+            self.bound
+                .store(self.macros.triggers(), std::sync::atomic::Ordering::Relaxed);
+            Ok(list)
+        };
+        let macros = match method {
+            "macros.list" => self.macros.list(),
+            "macros.save" => {
+                let m = p
+                    .the_macro
+                    .ok_or((INVALID_PARAMS, "expected a macro".to_string()))?;
+                saved(self.macros.save(m, p.replaces.as_deref()))?
+            }
+            "macros.delete" => saved(self.macros.delete(&p.name))?,
+            "macros.stop" => {
+                if let Some((_, stop)) = self
+                    .playing
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .as_ref()
+                {
+                    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+                }
+                self.macros.list()
+            }
+            _ => {
+                return Err((METHOD_NOT_FOUND, format!("unknown method: {method}")));
+            }
+        };
+        let problem = self
+            .macro_problem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        serde_json::to_value(MacroList { macros, problem })
+            .map_err(|e| (INTERNAL_ERROR, e.to_string()))
     }
 }
 
@@ -245,6 +367,40 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             .await
         }
         "apps.recent" => reply(id, &*ctx.apps()),
+        // Other makers' apps (G HUB, Synapse) that fight AnyGear over devices.
+        "rivals.list" => {
+            blocking(id, ctx, |_| {
+                Ok(serde_json::json!({ "running": crate::rivals::running() }))
+            })
+            .await
+        }
+        "rivals.close" => {
+            let Some(name) = request.params.get("name").and_then(Value::as_str) else {
+                return Response::err(Some(id), INVALID_PARAMS, "expected name");
+            };
+            let name = name.to_string();
+            blocking(id, ctx, move |_| {
+                let left = crate::rivals::close(&name).map_err(|e| (INVALID_PARAMS, e))?;
+                Ok(serde_json::json!({ "left": left, "running": crate::rivals::running() }))
+            })
+            .await
+        }
+        method if method.starts_with("macros.") => {
+            let params = if request.params.is_null() {
+                MacroParams::default()
+            } else {
+                match serde_json::from_value::<MacroParams>(request.params) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        return Response::err(Some(id), INVALID_PARAMS, format!("bad macro: {e}"))
+                    }
+                }
+            };
+            match ctx.macros_call(method, params) {
+                Ok(v) => Response::ok(id, v),
+                Err((code, message)) => Response::err(Some(id), code, message),
+            }
+        }
         METHOD_AUDIO_LIST => {
             blocking(id, ctx, |ctx| {
                 ctx.audio.list().map_err(|e| (DEVICE_ERROR, e))

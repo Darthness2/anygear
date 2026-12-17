@@ -11,7 +11,7 @@ family = "logitech-hidpp20"
 # Experimental until several people confirm it works.
 status = "experimental"
 
-capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons"]
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "dpi_stages", "mouse_buttons", "lighting"]
 
 # In the order the mouse numbers them.
 buttons = ["Left", "Right", "Middle", "Back", "Forward"]
