@@ -1,0 +1,357 @@
+/* The homepage (src/web/Home.tsx). Shared tokens and components live in src/styles. */
+
+/* The screenshots are of the app in its dark theme, so they sit on a dark stage in both
+ * themes, as the app's own pictures of lit hardware do (DESIGN.md, Dark stage). */
+.home {
+  --stage-bg: #000000;
+  --shot-radius: 12px;
+}
+
+/* Hero: words, the download, then the app itself */
+
+.home-hero {
+  padding-bottom: 0;
+}
+
+.home-hero h1 {
+  max-width: 13ch;
+}
+
+.home-badge {
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.home-badge:hover {
+  border-color: var(--line-strong);
+  color: var(--fg);
+}
+
+.home .btn-primary svg {
+  margin-right: var(--space-1);
+}
+
+.home-meta {
+  max-width: 40rem;
+  margin-top: var(--space-4);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.home-meta a {
+  color: var(--fg-muted);
+}
+
+.home-shot-wrap {
+  margin-top: var(--space-8);
+}
+
+/* The app window floats above the page, so it is the one place here with a shadow. */
+.home-shot {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--shot-radius);
+  background: var(--stage-bg);
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--fg) 4%, transparent),
+    0 40px 120px -40px rgb(0 0 0 / 0.6);
+}
+
+.home figure {
+  margin: 0;
+}
+
+/* A hairline above a section, as wide as the text (the .wrap's padding stays clear). */
+.home-ruled {
+  position: relative;
+}
+
+.home-ruled::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: var(--space-5);
+  left: var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.home-shot img,
+.home-feature-shot img,
+.home-desktop-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Makers, as plain words */
+
+.home-makers {
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-8);
+}
+
+.home-makers-title {
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.home-makers-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.home-makers-note {
+  margin-top: var(--space-5);
+  color: var(--fg-faint);
+  font-size: var(--text-sm);
+}
+
+.home-makers-note a {
+  color: var(--fg-muted);
+}
+
+/* One row per kind of device: words beside the real screen */
+
+.home-feature {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-8) 0;
+  border-top: 1px solid var(--line);
+}
+
+.home-feature[data-flip] {
+  grid-template-columns: 7fr 5fr;
+}
+
+.home-feature[data-flip] .home-feature-text {
+  order: 2;
+}
+
+.home-feature h2,
+.home-desktop h2,
+.home-trust h2,
+.home-testers h2 {
+  font-size: var(--text-2xl);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.home-feature-text > p,
+.home-desktop-head > p,
+.home-trust-text > p,
+.home-testers > p {
+  max-width: 34rem;
+  margin-top: var(--space-4);
+  color: var(--fg-muted);
+  line-height: 1.6;
+}
+
+.home-points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-points li {
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: 26px;
+}
+
+.home-feature-shot,
+.home-desktop-shot {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--stage-bg);
+}
+
+/* What only the download does */
+
+.home-desktop {
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.home-desktop h2 {
+  margin-top: var(--space-4);
+}
+
+.home-desktop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: var(--space-7);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.home-desktop-item {
+  padding: var(--space-6) var(--space-5) var(--space-6) 0;
+}
+
+.home-desktop-item + .home-desktop-item {
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--line);
+}
+
+.home-desktop-item h3 {
+  font-size: var(--text-md);
+}
+
+.home-desktop-item p {
+  margin-top: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.home-desktop-shot {
+  max-width: 720px;
+  margin-top: var(--space-7);
+}
+
+/* Open source, beside the real device list */
+
+.home-trust {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-8);
+  align-items: center;
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.home-trust-cta {
+  margin-top: var(--space-6);
+}
+
+.home-trust-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.home-trust-card {
+  padding: var(--space-5);
+}
+
+.home-trust-list dt {
+  font-weight: 600;
+}
+
+.home-trust-list dd {
+  margin: var(--space-1) 0 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* Testers */
+
+.home-testers {
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.home-testers > a {
+  display: inline-block;
+  margin-top: var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+/* Last word: the download again */
+
+.home-final {
+  border-top: 1px solid var(--line);
+  background: var(--bg-raised);
+}
+
+.home-final-inner {
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.home-final h2 {
+  max-width: 16ch;
+  font-size: clamp(2.25rem, 4vw + 1rem, 3.5rem);
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+/* Narrow screens */
+
+@media (max-width: 860px) {
+  .home-feature,
+  .home-feature[data-flip],
+  .home-trust {
+    grid-template-columns: 1fr;
+    gap: var(--space-6);
+  }
+
+  .home-feature[data-flip] .home-feature-text {
+    order: 0;
+  }
+
+  .home-desktop-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .home-desktop-item,
+  .home-desktop-item + .home-desktop-item {
+    padding: var(--space-5) 0;
+    border-left: 0;
+  }
+
+  .home-desktop-item + .home-desktop-item {
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 560px) {
+  .home-shot-wrap {
+    margin-top: var(--space-7);
+  }
+
+  .home-feature,
+  .home-desktop,
+  .home-trust,
+  .home-testers,
+  .home-final-inner {
+    padding-top: var(--space-8);
+    padding-bottom: var(--space-8);
+  }
+
+  .home-feature h2,
+  .home-desktop h2,
+  .home-trust h2,
+  .home-testers h2 {
+    font-size: var(--text-xl);
+  }
+
+  .home-makers-list {
+    font-size: var(--text-lg);
+  }
+
+  .home .actions .btn {
+    flex: 1 1 100%;
+  }
+}
