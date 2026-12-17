@@ -39,7 +39,7 @@ jobs:
             os: ubuntu-22.04
             args: ""
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
