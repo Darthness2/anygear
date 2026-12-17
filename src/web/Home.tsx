@@ -176,7 +176,7 @@ export function Home() {
                 src="/home/app.webp"
                 width={2000}
                 height={1250}
-                alt="The AnyGear desktop app: a sidebar of devices and cards for two keyboards and three mice, each with its lighting, DPI or battery"
+                alt="The AnyGear desktop app with a typical setup: an ATK RS7 Air keyboard, a Logitech G Pro X Superlight mouse, a Logitech G29 wheel, IEMs and a Shure MV7+ microphone"
                 fetchPriority="high"
               />
             </figure>
