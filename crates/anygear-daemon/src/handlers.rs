@@ -150,7 +150,7 @@ impl Context {
                 macros::play(&m, out.as_mut(), &stop, &|d| std::thread::sleep(d))
             });
             if let Err(e) = result {
-                eprintln!("anygeard: macro {} stopped: {e}", m.name);
+                crate::log::line(&format!("macro {} stopped: {e}", m.name));
             }
             *ctx.playing.lock().unwrap_or_else(|e| e.into_inner()) = None;
         });

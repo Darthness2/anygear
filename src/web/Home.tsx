@@ -1,9 +1,7 @@
-import type { CSSProperties } from "react";
 import { useEffect, useState } from "react";
 import { Download as DownloadIcon } from "lucide-react";
 import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { startMotion } from "./motion.ts";
-import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
 import {
   PLATFORM_NAMES,
   RELEASES_API,
@@ -131,7 +129,6 @@ function DownloadButton({ platform, best, large }: { platform: Platform | null; 
 export function Home() {
   const [platform] = useState<Platform | null>(visitorPlatform);
   const best = useBestDownload(platform);
-  const makers = makerCount(FOUND_ON_ONE_DESK);
   useEffect(startMotion, []);
 
   return (
@@ -255,49 +252,19 @@ export function Home() {
               trust them. AnyGear is open source: every line that talks to your mouse or keyboard is
               public, so you can read it yourself.
             </p>
-            <dl className="home-trust-list">
-              {TRUST.map((t) => (
-                <div key={t.title}>
-                  <dt>{t.title}</dt>
-                  <dd>{t.text}</dd>
-                </div>
-              ))}
-            </dl>
-            <a className="btn btn-secondary" href={REPO}>
+            <a className="btn btn-secondary home-trust-cta" href={REPO}>
               Read the code on GitHub
             </a>
           </div>
+          <dl className="home-trust-list">
+            {TRUST.map((t) => (
+              <div key={t.title} className="panel home-trust-card">
+                <dt>{t.title}</dt>
+                <dd>{t.text}</dd>
+              </div>
+            ))}
+          </dl>
 
-          <div className="panel panel-marked scan" aria-labelledby="scan-title">
-            <div className="scan-bar">
-              <h3 id="scan-title" className="scan-title">
-                <span className="status-dot" data-state="ok" />
-                {FOUND_ON_ONE_DESK.length} devices from {makers} makers
-              </h3>
-              <span className="mono scan-command">anygear list</span>
-            </div>
-            <table className="devices">
-              <thead>
-                <tr>
-                  <th scope="col">Device</th>
-                  <th scope="col">Made by</th>
-                  <th scope="col" className="col-id">ID</th>
-                </tr>
-              </thead>
-              <tbody>
-                {FOUND_ON_ONE_DESK.map((d, i) => (
-                  <tr key={formatId(d.vendorId, d.productId)} style={{ "--row": i } as CSSProperties}>
-                    <td className="name">{d.name}</td>
-                    <td className="maker">{d.maker}</td>
-                    <td className="mono id col-id">{formatId(d.vendorId, d.productId)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <span className="scan-clip" aria-hidden="true">
-              <span className="scan-line" />
-            </span>
-          </div>
         </section>
 
         <section className="wrap home-ruled home-testers reveal" aria-labelledby="testers-title">

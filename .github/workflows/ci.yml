@@ -47,6 +47,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # Fails on any known high or critical vulnerability in a package the site or app ships.
+      - name: Audit npm packages
+        run: npm audit --omit=dev --audit-level=high
       - run: npm test
       # Every device report in evidence/ is valid, and each status follows from them.
       - name: Check the evidence library
@@ -55,3 +58,22 @@ jobs:
       - name: Lint the browser build
         run: cargo clippy -p anygear-web -p anygear-core --target wasm32-unknown-unknown -- -D warnings
       - run: npm run build
+      # Opens every page of the built site in Chromium with vercel.json's headers (CSP included) and
+      # fails on a page that doesn't draw, throws or logs an error.
+      - name: Install Chromium for the smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test the website in a browser
+        run: npm run smoke
+
+  audit:
+    name: Rust dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # Fails on a crate with a published vulnerability (RustSec). Unmaintained-crate notices are
+      # only warnings: most come from Tauri's Linux toolkit and can't be changed here.
+      - name: Audit Rust crates
+        run: cargo audit

@@ -15,6 +15,7 @@ import {
   type Release,
 } from "./releases.ts";
 import { KIND_NAMES, NEED_TESTERS, RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
+import { WEB_CAVEAT } from "./webCaveat.ts";
 
 type Load =
   | { state: "loading" }
@@ -105,7 +106,7 @@ export function DownloadPage() {
 
             <p className="quiet-line">
               Rather not install anything? <a href="/app">Use AnyGear in your browser</a> (Chrome or Edge on a
-              computer).
+              computer). {WEB_CAVEAT}
             </p>
           </div>
         </section>

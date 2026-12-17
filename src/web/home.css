@@ -240,10 +240,18 @@
   padding-bottom: var(--space-9);
 }
 
+.home-trust-cta {
+  margin-top: var(--space-6);
+}
+
 .home-trust-list {
   display: grid;
-  gap: var(--space-4);
-  margin: var(--space-6) 0;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.home-trust-card {
+  padding: var(--space-5);
 }
 
 .home-trust-list dt {

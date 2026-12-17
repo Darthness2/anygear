@@ -8,7 +8,7 @@ use anygear_core::profiles::Profiles;
 use anygear_core::remembering::Remembering;
 use anygear_core::store::{self, Store};
 use anygear_core::{HidControls, HidDiscovery};
-use anygear_daemon::{serve, watch_apps, watch_macro_keys, Context, ServeError};
+use anygear_daemon::{log, serve, watch_apps, watch_macro_keys, Context, ServeError};
 use anygear_ipc::Endpoint;
 
 #[tokio::main]
@@ -25,6 +25,8 @@ async fn main() -> ExitCode {
         eprintln!("anygeard: could not work out where to keep settings");
         return ExitCode::from(1);
     };
+    log::init(log::path_for(&settings));
+    log::line(&format!("started, version {}", env!("CARGO_PKG_VERSION")));
     let profiles_dir = settings
         .parent()
         .map(|dir| dir.join("profiles"))
@@ -51,7 +53,7 @@ async fn main() -> ExitCode {
             ExitCode::from(2)
         }
         Err(e) => {
-            eprintln!("anygeard: {e}");
+            log::line(&format!("stopped: {e}"));
             ExitCode::from(1)
         }
     }
