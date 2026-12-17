@@ -1,0 +1,12 @@
+AnyGear 0.8.8 gets the Aula F75 talking on Windows and adds a way out when something goes wrong.
+
+Fixed
+- Aula F75 on Windows: AnyGear found the keyboard but couldn't change it ("HidD_SetFeature: Incorrect function"). It now tries each of the keyboard's settings channels until one answers.
+
+New
+- If a screen crashes, AnyGear shows "Something went wrong" with Report a bug and Restart, instead of a blank window.
+- The background service keeps a small log file on your computer (never sent anywhere), so problems can be traced.
+
+The F75 fix hasn't been tried on a real keyboard yet: if you have one, Test this device tells us how it went.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
