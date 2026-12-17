@@ -68,7 +68,7 @@ jobs:
 
       - name: Keep the test build's installers
         if: github.event_name == 'workflow_dispatch' && !inputs.publish
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AnyGear test build, ${{ matrix.name }}
           path: |
