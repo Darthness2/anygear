@@ -8,12 +8,15 @@ import "./app.css";
 import "./home.css";
 import "./device.css";
 import { App } from "./App.tsx";
+import { Crashed } from "./Crashed.tsx";
 
 /** Shows the app in the page's #root. */
 export function start() {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <App />
+      <Crashed>
+        <App />
+      </Crashed>
     </StrictMode>,
   );
 }

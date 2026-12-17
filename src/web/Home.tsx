@@ -4,6 +4,7 @@ import { REPO, SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { startMotion } from "./motion.ts";
 import { FOUND_ON_ONE_DESK, formatId, makerCount } from "./devices.ts";
 import { CLAIM } from "./supported.ts";
+import { WEB_CAVEAT } from "./webCaveat.ts";
 
 
 const PRINCIPLES = [
@@ -68,6 +69,7 @@ export function Home() {
                 Use it in your browser
               </a>
             </div>
+            <p className="quiet-line">{WEB_CAVEAT} Download it for the full AnyGear.</p>
           </div>
         </section>
 
@@ -149,6 +151,7 @@ export function Home() {
                 Try it in your browser
               </a>
             </div>
+            <p className="lut-note">{WEB_CAVEAT}</p>
           </div>
           <figure className="panel lut-figure">
             <svg viewBox="0 0 200 200" role="img" aria-labelledby="lut-fig-title">
@@ -202,7 +205,7 @@ export function Home() {
           </ol>
           <p className="road-note">
             The preview is <a href="/download">ready to download</a>, or{" "}
-            <a href="/app">use it in your browser</a>.{" "}
+            <a href="/app">use it in your browser</a>. {WEB_CAVEAT}{" "}
             <a href={REPO}>Follow the project on GitHub</a> to see the rest come together.
           </p>
         </section>

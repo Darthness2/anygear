@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RivalsNotice } from "./Rivals.tsx";
+import { WebNotice } from "./WebNotice.tsx";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
 import { MacrosPage } from "./MacrosPage.tsx";
 import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, perAppProfiles, serviceStatus } from "./backend.ts";
@@ -399,6 +400,7 @@ export function App() {
 
         <main className="content" ref={contentRef}>
           {!onWeb && <RivalsNotice />}
+          {onWeb && <WebNotice />}
           {addError && (
             <div className="notice panel" role="alert">
               <h2>The device couldn’t be added</h2>

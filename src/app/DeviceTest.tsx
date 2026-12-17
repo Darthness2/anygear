@@ -196,7 +196,7 @@ export function DeviceTest({
     setBusy(false);
     if (result.ok) {
       setSent(json);
-      setSaid("Sent. Thank you! The maintainer reads every report; once it’s added, this device’s status on anygear.app/devices changes.");
+      setSaid(`Sent as report ${result.id}. Thank you! The maintainer reads every report; once it’s added, this device’s status on anygear.app/devices changes.`);
     } else {
       setSaid(`${result.message} Your report is still here, so you can try again, send it on GitHub or save it.`);
     }

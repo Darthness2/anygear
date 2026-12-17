@@ -47,4 +47,4 @@ body:
     id: more
     attributes:
       label: Anything else
-      description: Screenshots, or other software that talks to the device (its maker's app, for example).
+      description: "Screenshots, other software that talks to the device (its maker's app, for example), or the last lines of the desktop app's log: anygeard.log in %APPDATA%\\AnyGear (Windows), ~/Library/Application Support/AnyGear (macOS) or ~/.config/anygear (Linux)."

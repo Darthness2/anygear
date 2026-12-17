@@ -55,11 +55,14 @@ export function classifyAsset(asset: ReleaseAsset): Download | null {
   };
 }
 
-/** The newest published release that has at least one installer. Drafts are never shown. */
+/**
+ * The newest published release that has at least one installer. Drafts are never shown, and a
+ * release marked as a pre-release is passed over while a full one exists: that is how a bad
+ * release is pulled back (RELEASING.md), since the app's updater skips pre-releases too.
+ */
 export function pickRelease(releases: Release[]): Release | null {
-  return (
-    releases.find((r) => !r.draft && r.assets.some((a) => classifyAsset(a) !== null)) ?? null
-  );
+  const usable = releases.filter((r) => !r.draft && r.assets.some((a) => classifyAsset(a) !== null));
+  return usable.find((r) => !r.prerelease) ?? usable[0] ?? null;
 }
 
 export function downloadsFor(release: Release): Download[] {
