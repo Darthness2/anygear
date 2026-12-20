@@ -1,5 +1,5 @@
 import { deviceKind } from "./deviceKind.ts";
-import type { AudioDevice, Device, DeviceControls } from "./types.ts";
+import { deviceKey, type AudioDevice, type Device, type DeviceControls } from "./types.ts";
 
 /** Sidebar groups, in display order. */
 export type GroupId = "input" | "racing" | "output" | "mic" | "other";
@@ -108,4 +108,33 @@ export function audioUnits(list: AudioDevice[]): AudioUnit[] {
   }
   for (const a of list) if (!merged.has(a.id)) units.push({ key: `audio:${a.id}`, endpoints: [a] });
   return units;
+}
+
+/**
+ * A wireless mouse charging by cable shows up twice: once by its cable and once through its
+ * receiver, which then says it is asleep. Both are the same mouse, so only one is listed: the
+ * cable one, unless the cable one isn't answering and the receiver one is. `twins` maps each
+ * device left out to the one listed in its place, so an open page can follow it.
+ */
+export function withoutReceiverTwins(
+  devices: Device[],
+  known: Record<string, DeviceControls | null | undefined>,
+): { devices: Device[]; twins: Map<string, string> } {
+  const awake = (c: DeviceControls) => !c.asleep && c.state.status === "ready";
+  const byCable = new Map<string, Device>();
+  for (const d of devices) {
+    const c = known[deviceKey(d)];
+    if (c && !c.through_receiver && !byCable.has(c.definition)) byCable.set(c.definition, d);
+  }
+  const twins = new Map<string, string>();
+  for (const d of devices) {
+    const c = known[deviceKey(d)];
+    if (!c?.through_receiver) continue;
+    const cable = byCable.get(c.definition);
+    if (!cable) continue;
+    const cableControls = known[deviceKey(cable)]!;
+    if (awake(c) && !awake(cableControls)) twins.set(deviceKey(cable), deviceKey(d));
+    else twins.set(deviceKey(d), deviceKey(cable));
+  }
+  return { devices: devices.filter((d) => !twins.has(deviceKey(d))), twins };
 }
