@@ -1,0 +1,6 @@
+AnyGear 0.8.9 stops a wireless mouse showing up twice while it charges.
+
+Fixed
+- Plugging a wireless mouse in to charge (for example the G Pro X Superlight) listed it twice: once by its cable and once, "sleeping", through its receiver. It is now listed once. If the mouse's page was open, it stays open when the cable goes in or comes out.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.

@@ -65,3 +65,36 @@ test("a device that plays and records becomes one entry; monitors stay apart", a
   assert.ok(units.some((u) => u.key === "audio:cam") && units.some((u) => u.key === "audio:loose"));
   assert.equal(units.length, 5);
 });
+
+test("a wireless mouse charging by cable is listed once", async () => {
+  const { withoutReceiverTwins } = await import("../src/app/groups.ts");
+  const dev = (product_id: number): Device => ({ vendor_id: 0x046d, product_id, manufacturer: null, product: null, interfaces: [] });
+  const controls = (through_receiver: boolean, asleep: boolean, definition = "logitech-g-pro-x-superlight") =>
+    ({ definition, through_receiver, asleep, state: asleep ? { status: "not_responding" } : { status: "ready", capabilities: [] } }) as never;
+  const receiver = dev(0xc539), cable = dev(0xc094), wheel = dev(0xc24f);
+  const key = (d: Device) => `${d.vendor_id}:${d.product_id}`;
+
+  // Charging: the receiver says asleep, the cable answers. Only the cable one is listed.
+  let r = withoutReceiverTwins([receiver, cable, wheel], {
+    [key(receiver)]: controls(true, true), [key(cable)]: controls(false, false), [key(wheel)]: controls(false, false, "logitech-g29"),
+  });
+  assert.deepEqual(r.devices, [cable, wheel]);
+  assert.equal(r.twins.get(key(receiver)), key(cable));
+
+  // Both answering: still one, the cable one.
+  r = withoutReceiverTwins([receiver, cable], { [key(receiver)]: controls(true, false), [key(cable)]: controls(false, false) });
+  assert.deepEqual(r.devices, [cable]);
+
+  // Only the receiver answers: keep that one instead.
+  r = withoutReceiverTwins([receiver, cable], { [key(receiver)]: controls(true, false), [key(cable)]: controls(false, true) });
+  assert.deepEqual(r.devices, [receiver]);
+  assert.equal(r.twins.get(key(cable)), key(receiver));
+
+  // Cable out, or a different mouse on the receiver, or not asked yet: nothing is left out.
+  assert.deepEqual(withoutReceiverTwins([receiver], { [key(receiver)]: controls(true, true) }).devices, [receiver]);
+  assert.deepEqual(
+    withoutReceiverTwins([receiver, cable], { [key(receiver)]: controls(true, false, "logitech-g502-x"), [key(cable)]: controls(false, false) }).devices,
+    [receiver, cable],
+  );
+  assert.deepEqual(withoutReceiverTwins([receiver, cable], {}).devices, [receiver, cable]);
+});

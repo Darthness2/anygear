@@ -11,7 +11,7 @@ import { Download, Eye, EyeOff, Plus } from "lucide-react";
 import { artFor } from "./DeviceArt.tsx";
 import { deviceFacts } from "./facts.ts";
 import { installSegmentedThumbs } from "./motion.ts";
-import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, type GroupId, type Visibility } from "./groups.ts";
+import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, withoutReceiverTwins, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
 import { onWeb, webBackend } from "./platform.ts";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
@@ -166,11 +166,11 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [traySignature]);
 
-  const devices = load.state === "ready" ? load.devices : [];
+  const allDevices = load.state === "ready" ? load.devices : [];
 
   // Ask once about each newly seen device, so the sidebar can show real names and live values.
   useEffect(() => {
-    for (const d of devices) {
+    for (const d of allDevices) {
       const key = deviceKey(d);
       if (key in known || asking.current.has(key)) continue;
       asking.current.add(key);
@@ -179,13 +179,32 @@ export function App() {
         .catch(() => setKnown((k) => ({ ...k, [key]: null })))
         .finally(() => asking.current.delete(key));
     }
-  }, [devices, known]);
+  }, [allDevices, known]);
+
+  // A wireless mouse charging by cable is listed once, not once by cable and once by receiver.
+  const { devices, twins } = withoutReceiverTwins(allDevices, known);
+  /** Each listed device's twin, so the open page follows the mouse when the cable comes out. */
+  const lastTwins = useRef(new Map<string, string>());
+  const twinOfSelected = twins.get(selected);
+  const listedKeys = devices.map(deviceKey).join("|");
+  useEffect(() => {
+    if (twinOfSelected) {
+      setSelected(twinOfSelected);
+    } else if (load.state === "ready" && !listedKeys.split("|").includes(selected)) {
+      // The listed one went away (cable out): open its twin if that is still here.
+      for (const [hidden, shown] of lastTwins.current) {
+        if (shown === selected && listedKeys.split("|").includes(hidden)) setSelected(hidden);
+      }
+    }
+    lastTwins.current = twins;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [twinOfSelected, listedKeys, selected]);
 
   const now = Date.now();
   for (const a of audio) if (a.active) lastActive.current.set(audioKey(a), now);
   const units = audioUnits(audio);
   if (load.state === "ready" && readyAt.current === null) readyAt.current = now;
-  for (const k of [...devices.map(deviceKey), ...units.map((u) => u.key)]) {
+  for (const k of [...allDevices.map(deviceKey), ...units.map((u) => u.key)]) {
     if (!firstSeen.current.has(k)) firstSeen.current.set(k, now);
   }
   const fresh = (key: string) => {
