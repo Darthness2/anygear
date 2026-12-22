@@ -16,6 +16,8 @@ on:
 permissions:
   contents: write
 
+# Actions are pinned to exact commits, so a moved tag can't change what runs here, next
+# to the update signing key. Dependabot updates the pins; keep the version comment beside each one.
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -39,7 +41,7 @@ jobs:
             os: ubuntu-22.04
             args: ""
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
@@ -49,7 +51,7 @@ jobs:
         if: matrix.rust_target
         run: rustup target add ${{ matrix.rust_target }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -58,7 +60,7 @@ jobs:
 
       - name: Build a test build (not published)
         if: github.event_name == 'workflow_dispatch' && !inputs.publish
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           # Signs the update files so installed apps can check they came from this project.
           # The key has no password, so no password variable is passed.
@@ -68,7 +70,7 @@ jobs:
 
       - name: Keep the test build's installers
         if: github.event_name == 'workflow_dispatch' && !inputs.publish
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: AnyGear test build, ${{ matrix.name }}
           path: |
@@ -101,7 +103,7 @@ jobs:
 
       - name: Build and publish the release
         if: github.event_name == 'push' || inputs.publish
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
