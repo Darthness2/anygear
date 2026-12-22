@@ -1,5 +1,5 @@
 import { deviceKind } from "./deviceKind.ts";
-import { deviceKey, type AudioDevice, type Device, type DeviceControls } from "./types.ts";
+import { deviceKey, splitAudioName, type AudioDevice, type Device, type DeviceControls } from "./types.ts";
 
 /** Sidebar groups, in display order. */
 export type GroupId = "input" | "racing" | "output" | "mic" | "other";
@@ -90,24 +90,64 @@ export interface AudioUnit {
 }
 
 /**
+ * Windows puts everything it counts as part of the computer in one container: built-in sound,
+ * monitors, virtual devices and any USB port the mainboard calls fixed. An all-zero ID is no ID.
+ */
+const COMPUTER_CONTAINER = "00000000-0000-0000-ffff-ffffffffffff";
+const NO_CONTAINER = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Which physical device an endpoint belongs to, or null when nothing says. Inside the computer's
+ * own container the hardware name tells devices apart; a headset's game and voice (or chat)
+ * halves count as one.
+ */
+function physicalDevice(a: AudioDevice): string | null {
+  const container = a.container?.replace(/[{}]/g, "").toLowerCase();
+  if (!container || container === NO_CONTAINER) return null;
+  if (container !== COMPUTER_CONTAINER) return a.container;
+  const hardware = /\((.+)\)$/.exec(a.name.trim())?.[1];
+  return hardware ? `${container}:${hardware.replace(/ (game|voice|chat)$/i, "").toLowerCase()}` : null;
+}
+
+/**
  * Groups endpoints that belong to the same physical device when it has both an output and an
  * input (a headset, IEMs on a DAC with a mic), so one page controls both. Devices with several
  * outputs and no input (two monitors on one graphics card) stay separate.
  */
 export function audioUnits(list: AudioDevice[]): AudioUnit[] {
-  const byContainer = new Map<string, AudioDevice[]>();
-  for (const a of list) if (a.container) byContainer.set(a.container, [...(byContainer.get(a.container) ?? []), a]);
+  const byDevice = new Map<string, AudioDevice[]>();
+  for (const a of list) {
+    const device = physicalDevice(a);
+    if (device) byDevice.set(device, [...(byDevice.get(device) ?? []), a]);
+  }
   const merged = new Set<string>();
   const units: AudioUnit[] = [];
-  for (const [container, members] of byContainer) {
+  for (const [device, members] of byDevice) {
     if (members.some((m) => m.direction === "output") && members.some((m) => m.direction === "input")) {
       members.forEach((m) => merged.add(m.id));
       const endpoints = [...members].sort((a, b) => Number(a.direction === "input") - Number(b.direction === "input"));
-      units.push({ key: `audio:dev:${container}`, endpoints });
+      units.push({ key: `audio:dev:${device}`, endpoints });
     }
   }
   for (const a of list) if (!merged.has(a.id)) units.push({ key: `audio:${a.id}`, endpoints: [a] });
   return units;
+}
+
+/** The endpoint that stands for a device: its default output, or its first; a microphone only without outputs. */
+export function mainEndpoint(endpoints: AudioDevice[]): AudioDevice {
+  const same = endpoints.filter((e) => e.direction === endpoints[0].direction);
+  return same.find((e) => e.is_default) ?? same[0];
+}
+
+/** Names for choosing between endpoints of one device, no two the same. */
+export function endpointLabels(endpoints: AudioDevice[]): string[] {
+  const unique = (names: string[]) => new Set(names).size === names.length;
+  const labels = endpoints.map((e) => splitAudioName(e.name).label);
+  if (unique(labels)) return labels;
+  // The same hardware twice: what differs is the part before the brackets.
+  const chosen = endpoints.map((e) => e.name.replace(/\s*\(.*\)$/, "") || e.name);
+  if (unique(chosen)) return chosen;
+  return chosen.map((name, i) => (chosen.indexOf(name) === chosen.lastIndexOf(name) ? name : `${name} ${chosen.slice(0, i + 1).filter((n) => n === name).length}`));
 }
 
 /**

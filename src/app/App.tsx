@@ -11,7 +11,7 @@ import { Download, Eye, EyeOff, Plus } from "lucide-react";
 import { artFor } from "./DeviceArt.tsx";
 import { deviceFacts } from "./facts.ts";
 import { installSegmentedThumbs } from "./motion.ts";
-import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, matches, visibility, withoutReceiverTwins, type GroupId, type Visibility } from "./groups.ts";
+import { GROUPS, RECENT_MS, audioGroup, audioIcon, audioUnits, type AudioUnit, hidGroup, hidIcon, mainEndpoint, matches, visibility, withoutReceiverTwins, type GroupId, type Visibility } from "./groups.ts";
 import { Overview } from "./Overview.tsx";
 import { onWeb, webBackend } from "./platform.ts";
 import { applyTheme, loadPrefs, savePrefs, type Prefs } from "./prefs.ts";
@@ -258,7 +258,7 @@ export function App() {
       if (placed && matches(query, name, item.sub, d.manufacturer)) items[hidGroup(d, c)].push(placed);
     }
     for (const u of units) {
-      const a = u.endpoints[0];
+      const a = mainEndpoint(u.endpoints);
       const both = u.endpoints.length > 1;
       const { label, hardware } = splitAudioName(a.name);
       const item: SidebarItem = {
@@ -333,7 +333,8 @@ export function App() {
     });
 
   const muteFromTile = (key: string) => {
-    const a = units.find((x) => x.key === key)?.endpoints[0];
+    const u = units.find((x) => x.key === key);
+    const a = u && mainEndpoint(u.endpoints);
     if (a) void audioSet(a.id, { kind: "muted", value: !a.muted }).then(setAudio).catch(() => {});
   };
 
@@ -471,7 +472,10 @@ export function App() {
               groups={groups}
               onOpen={open}
               onMute={muteFromTile}
-              muted={(k) => units.find((u) => u.key === k)?.endpoints[0].muted ?? null}
+              muted={(k) => {
+                const u = units.find((x) => x.key === k);
+                return u ? mainEndpoint(u.endpoints).muted : null;
+              }}
               facts={(k) => deviceFacts(known[k])}
               searching={searching}
               onClearSearch={() => setQuery("")}
