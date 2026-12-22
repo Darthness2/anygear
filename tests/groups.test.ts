@@ -66,6 +66,62 @@ test("a device that plays and records becomes one entry; monitors stay apart", a
   assert.equal(units.length, 5);
 });
 
+/** An endpoint as Windows lists it. */
+const named = (id: string, direction: "output" | "input", name: string, container: string | null, is_default = false): AudioDevice => ({
+  ...audio(direction, null), id, name, container, is_default,
+});
+/** The ID Windows gives everything it counts as part of the computer itself. */
+const COMPUTER = "00000000-0000-0000-FFFF-FFFFFFFFFFFF";
+
+test("a headset in the computer's own container isn't merged with the computer's other sound devices", async () => {
+  const { audioUnits } = await import("../src/app/groups.ts");
+  const units = audioUnits([
+    named("voice", "output", "Headphones (Astro A20 Voice)", COMPUTER, true),
+    named("game", "output", "Speakers (Astro A20 Game)", COMPUTER),
+    named("monitor", "output", "X27U X2 (NVIDIA High Definition Audio)", COMPUTER),
+    named("speakers", "output", "Speakers (Realtek(R) Audio)", COMPUTER),
+    named("voice-mic", "input", "Headset Microphone (Astro A20 Voice)", COMPUTER, true),
+    named("line-in", "input", "Line In (Realtek(R) Audio)", COMPUTER),
+    named("steam-mic", "input", "Microphone (Steam Streaming Microphone)", COMPUTER),
+  ]);
+  const ids = units.map((u) => u.endpoints.map((e) => e.id));
+  assert.deepEqual(ids, [["voice", "game", "voice-mic"], ["speakers", "line-in"], ["monitor"], ["steam-mic"]]);
+  assert.equal(new Set(units.map((u) => u.key)).size, units.length, "every entry has its own key");
+});
+
+test("an empty container ID says nothing about which device it is", async () => {
+  const { audioUnits } = await import("../src/app/groups.ts");
+  const none = "00000000-0000-0000-0000-000000000000";
+  const units = audioUnits([named("a", "output", "Speakers (One)", none), named("b", "input", "Microphone (Two)", none)]);
+  assert.equal(units.length, 2);
+});
+
+test("a device's entry shows the output that is in use by default", async () => {
+  const { mainEndpoint } = await import("../src/app/groups.ts");
+  const voice = named("voice", "output", "Headphones (Astro A20 Voice)", "a20");
+  const game = named("game", "output", "Speakers (Astro A20 Game)", "a20", true);
+  const mic = named("mic", "input", "Microphone (Astro A20 Voice)", "a20", true);
+  assert.equal(mainEndpoint([voice, game, mic]).id, "game");
+  assert.equal(mainEndpoint([voice, { ...game, is_default: false }, mic]).id, "voice", "never the microphone when there is an output");
+  assert.equal(mainEndpoint([mic]).id, "mic");
+});
+
+test("choices on one page never share a name", async () => {
+  const { endpointLabels } = await import("../src/app/groups.ts");
+  assert.deepEqual(
+    endpointLabels([named("a", "output", "Headphones (Astro A20 Voice)", null), named("b", "output", "Speakers (Astro A20 Game)", null)]),
+    ["Astro A20 Voice", "Astro A20 Game"],
+  );
+  assert.deepEqual(
+    endpointLabels([named("a", "output", "Speakers (Realtek(R) Audio)", null), named("b", "output", "Headphones (Realtek(R) Audio)", null)]),
+    ["Speakers", "Headphones"],
+  );
+  assert.deepEqual(
+    endpointLabels([named("a", "output", "Speakers (X)", null), named("b", "output", "Speakers (2- X)", null)]),
+    ["Speakers 1", "Speakers 2"],
+  );
+});
+
 test("a wireless mouse charging by cable is listed once", async () => {
   const { withoutReceiverTwins } = await import("../src/app/groups.ts");
   const dev = (product_id: number): Device => ({ vendor_id: 0x046d, product_id, manufacturer: null, product: null, interfaces: [] });
