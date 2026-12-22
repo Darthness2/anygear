@@ -59,7 +59,7 @@ export function DpiStagesCard({
   current: number | null;
   /** Logitech: the steps live in onboard memory and only count while it's on. */
   onboard: boolean;
-  /** Whether the mouse has a shift step (Razer mice don't). */
+  /** Whether the mouse has a shift step (Razer and Glorious mice don't). */
   shift?: boolean;
   busy: boolean;
   apply: Apply;

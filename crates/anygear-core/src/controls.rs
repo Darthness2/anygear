@@ -9,11 +9,14 @@ use crate::capability::{
 use crate::definitions::{self, Definition, Status};
 use crate::device::PhysicalDevice;
 use crate::hidpp::{self, Hidpp, HidppError};
+#[cfg(not(target_arch = "wasm32"))]
+use crate::moza;
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, ffb, keycodes, logitech, logitech_wheel, razer, via, wooting,
+    atk, aula, aula_hero, aula_hfd, ffb, glorious, keycodes, logitech, logitech_wheel, razer,
+    royuan, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -548,6 +551,76 @@ fn aula_hfd_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsS
     })
 }
 
+fn open_glorious(device: &PhysicalDevice) -> Result<glorious::Glorious<HidTransport>, String> {
+    glorious::find(&device.interfaces, HidTransport::open_one)
+        .map_err(|e| capitalise(&e.to_string()))
+}
+
+fn glorious_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let caps =
+        glorious::read_all(&open_glorious(device)?).map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+    })
+}
+
+fn open_royuan(device: &PhysicalDevice) -> Result<royuan::Royuan<HidTransport>, String> {
+    let Some(interface) = royuan::collection(&device.interfaces) else {
+        return Err(if cfg!(target_arch = "wasm32") {
+            NEEDS_APP.into()
+        } else {
+            "Could not find the keyboard's settings; plug it in with its cable.".into()
+        });
+    };
+    HidTransport::open_one(interface)
+        .map(royuan::Royuan::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+fn royuan_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let caps = royuan::read_all(&open_royuan(device)?).map_err(|e| capitalise(&e.to_string()))?;
+    Ok(ControlsState::Ready {
+        capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+    })
+}
+
+const NEEDS_APP: &str = "Websites can't reach this device's settings. Use the AnyGear app instead, from anygear.app/download.";
+
+#[cfg(not(target_arch = "wasm32"))]
+fn moza_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    let mut capabilities = moza::open(device.vendor_id, device.product_id)
+        .and_then(|mut base| moza::read_all(&mut base))
+        .map_err(|e| capitalise(&e.to_string()))?;
+    if let Some(live) = &def.live_input {
+        capabilities.push(CapabilityState::LiveInput {
+            pedals: live.pedals.iter().map(|p| p.name.clone()).collect(),
+        });
+    }
+    Ok(ControlsState::Ready {
+        capabilities: capabilities
+            .into_iter()
+            .filter(|c| def.allows_state(c))
+            .collect(),
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn apply_moza(device: &PhysicalDevice, value: &CapabilityValue) -> Result<(), String> {
+    moza::open(device.vendor_id, device.product_id)
+        .and_then(|mut base| moza::apply(&mut base, value))
+        .map_err(|e| capitalise(&e.to_string()))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn moza_state(_: &Definition, _: &PhysicalDevice) -> Result<ControlsState, String> {
+    Err(NEEDS_APP.into())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn apply_moza(_: &PhysicalDevice, _: &CapabilityValue) -> Result<(), String> {
+    Err(NEEDS_APP.into())
+}
+
 fn open_wooting(device: &PhysicalDevice) -> Result<wooting::Wooting<HidTransport>, String> {
     HidTransport::open(device, &wooting::COLLECTION)
         .map(wooting::Wooting::new)
@@ -665,6 +738,15 @@ impl HidControls {
             }
             Resolved::Wired(def) if def.family == "aula-hfd" => {
                 Ok(wrap(def, false, aula_hfd_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "glorious" => {
+                Ok(wrap(def, false, glorious_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "royuan" => {
+                Ok(wrap(def, false, royuan_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "moza" => {
+                Ok(wrap(def, false, moza_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
@@ -935,6 +1017,17 @@ impl HidControls {
             (Resolved::Wired(def), value) if def.family == "aula-hfd" => {
                 aula_hfd::apply(&open_aula_hfd(device)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "glorious" => {
+                glorious::apply(&open_glorious(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "royuan" => {
+                royuan::apply(&open_royuan(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "moza" => {
+                apply_moza(device, &value)?;
             }
             (Resolved::Wired(def), value) if def.family == "wooting" => {
                 wooting::apply(&open_wooting(device)?, &wooting_layout(def)?, &value)

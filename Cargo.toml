@@ -14,6 +14,7 @@ anygear-ipc = { path = "crates/anygear-ipc" }
 clap = { version = "4", features = ["derive"] }
 hidapi = "2"
 interprocess = { version = "2", features = ["tokio"] }
+serialport = { version = "4", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

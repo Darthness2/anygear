@@ -218,7 +218,8 @@ export function DevicePage({
 
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
-  const razer = controls?.definition?.startsWith("razer-") ?? false;
+  // Razer and Glorious mice always use their own DPI steps, and have no shift step.
+  const ownSteps = /^(razer|glorious)-/.test(controls?.definition ?? "");
   const storeKey = `anygear.section.${device.vendor_id}:${device.product_id}`;
   const [picked, setPicked] = useState<SectionId | null>(() => {
     try {
@@ -421,10 +422,9 @@ export function DevicePage({
               switch (cap.kind) {
                 case "dpi":
                   // With onboard memory on, the mouse's own DPI steps set it; that card replaces this one.
-                  return onboard && stages && !razer ? null : <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                  return onboard && stages && !ownSteps ? null : <DpiCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "dpi_stages":
-                  // Razer mice keep their steps without onboard memory, and have no shift step.
-                  return razer ? (
+                  return ownSteps ? (
                     <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard shift={false} busy={busy} apply={apply} />
                   ) : (
                     <DpiStagesCard key={cap.kind} cap={cap} current={dpi?.value ?? null} onboard={onboard} busy={busy} apply={apply} />
