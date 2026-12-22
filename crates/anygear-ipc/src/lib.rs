@@ -6,6 +6,7 @@
 pub mod client;
 pub mod endpoint;
 pub mod launch;
+mod owner;
 pub mod protocol;
 
 pub use client::{Client, ClientError};

@@ -27,8 +27,10 @@ pub struct Client {
 }
 
 impl Client {
+    /// Connects to the service. Fails if another account on the computer holds the endpoint.
     pub async fn connect(endpoint: &Endpoint) -> std::io::Result<Client> {
         let stream = Stream::connect(endpoint.to_name()?).await?;
+        crate::owner::check(&stream)?;
         Ok(Client {
             stream,
             pending: Vec::new(),

@@ -25,8 +25,11 @@ pub async fn connect_or_start(
     endpoint: &Endpoint,
     daemon: Option<PathBuf>,
 ) -> Result<Client, ConnectError> {
-    if let Ok(client) = Client::connect(endpoint).await {
-        return Ok(client);
+    match Client::connect(endpoint).await {
+        Ok(client) => return Ok(client),
+        // Starting the service wouldn't help: the name it needs is taken.
+        Err(e) if crate::owner::is_not_ours(&e) => return Err(ConnectError::Io(e)),
+        Err(_) => {}
     }
     let daemon = daemon.ok_or(ConnectError::DaemonNotFound)?;
     spawn_detached(&daemon)?;
