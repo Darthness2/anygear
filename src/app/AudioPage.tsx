@@ -2,7 +2,7 @@ import { Check, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioFormats, audioLevels, audioSet, errorText } from "./backend.ts";
 import { Card, Readout, Ruler } from "./cards.tsx";
-import { audioIcon } from "./groups.ts";
+import { audioIcon, endpointLabels, mainEndpoint } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
 import { Toast, type ToastMessage } from "./Toast.tsx";
@@ -152,6 +152,8 @@ function EndpointSection({
   notify,
   peak,
   titled,
+  siblings,
+  onPick,
 }: {
   device: AudioDevice;
   devices: AudioDevice[];
@@ -160,9 +162,13 @@ function EndpointSection({
   peak: number;
   /** Show a section heading (when one page holds both an output and a microphone). */
   titled: boolean;
+  /** The device's endpoints of this direction; more than one gets a picker. */
+  siblings: AudioDevice[];
+  onPick: (id: string) => void;
 }) {
   const output = device.direction === "output";
   const { label } = splitAudioName(device.name);
+  const names = endpointLabels(siblings);
 
   const send = useCallback(
     async (value: AudioValue, done?: string, undo?: () => void) => {
@@ -182,10 +188,10 @@ function EndpointSection({
   const dragging = useRef(false);
   useEffect(() => {
     if (!dragging.current) setVolume(device.volume);
-  }, [device.volume]);
+  }, [device.id, device.volume]);
   useEffect(() => {
     if (!dragging.current) setBalance(device.balance ?? 0);
-  }, [device.balance]);
+  }, [device.id, device.balance]);
   const sendVolume = useLiveSend(useCallback((v: number) => void send({ kind: "volume", value: v }), [send]));
   const sendBalance = useLiveSend(useCallback((v: number) => void send({ kind: "balance", value: v }), [send]));
   const nudge = (delta: number) => {
@@ -240,6 +246,16 @@ function EndpointSection({
         )}
         {defaultControl}
       </header>
+
+      {siblings.length > 1 && (
+        <div className="segmented" role="radiogroup" aria-label={output ? "Which sound output" : "Which microphone"}>
+          {siblings.map((s, i) => (
+            <button key={s.id} type="button" role="radio" aria-checked={s.id === device.id} onClick={() => onPick(s.id)}>
+              {names[i]}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="cards">
         <Card title={output ? "Volume" : "Input level"} wide>
@@ -304,7 +320,7 @@ function EndpointSection({
           </p>
         </Card>
 
-        <QualityCard device={device} onPick={setQuality} />
+        <QualityCard key={device.id} device={device} onPick={setQuality} />
 
         {device.balance !== null && (
           <Card title="Balance" wide>
@@ -357,6 +373,25 @@ function EndpointSection({
 /** How often the level meters update while an audio page is open. */
 const LEVELS_EVERY_MS = 80;
 
+/** One direction of a device: a single section, with a picker when the device has several endpoints. */
+function DirectionSection({
+  endpoints,
+  peaks,
+  ...rest
+}: {
+  endpoints: AudioDevice[];
+  devices: AudioDevice[];
+  onDevices: (d: AudioDevice[]) => void;
+  notify: Notify;
+  peaks: Record<string, number>;
+  titled: boolean;
+}) {
+  // Stays on the one first shown when the default changes, so sliders don't swap under the hand.
+  const [picked, setPicked] = useState(() => mainEndpoint(endpoints).id);
+  const device = endpoints.find((e) => e.id === picked) ?? mainEndpoint(endpoints);
+  return <EndpointSection device={device} peak={peaks[device.id] ?? 0} siblings={endpoints} onPick={setPicked} {...rest} />;
+}
+
 /** One audio device: a single endpoint, or a headset's output and microphone together. */
 export function AudioPage({
   endpoints,
@@ -373,8 +408,9 @@ export function AudioPage({
   const toastId = useRef(0);
   const closeToast = useCallback(() => setToast(null), []);
   const notify = useCallback<Notify>((t) => setToast({ ...t, id: ++toastId.current }), []);
-  const primary = endpoints[0];
-  const both = endpoints.some((e) => e.direction === "output") && endpoints.some((e) => e.direction === "input");
+  const primary = mainEndpoint(endpoints);
+  const directions = [endpoints.filter((e) => e.direction === "output"), endpoints.filter((e) => e.direction === "input")].filter((l) => l.length > 0);
+  const both = directions.length > 1;
   const { label, hardware } = splitAudioName(primary.name);
 
   // Live levels for this page's endpoints, only while it's open and visible.
@@ -437,14 +473,14 @@ export function AudioPage({
         </div>
       </header>
 
-      {endpoints.map((e) => (
-        <EndpointSection
-          key={e.id}
-          device={e}
+      {directions.map((list) => (
+        <DirectionSection
+          key={list[0].direction}
+          endpoints={list}
           devices={devices}
           onDevices={onDevices}
           notify={notify}
-          peak={peaks[e.id] ?? 0}
+          peaks={peaks}
           titled={both}
         />
       ))}
