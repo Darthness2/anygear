@@ -341,7 +341,7 @@ export function RangeCard({ cap, busy, apply }: { cap: Cap<"wheel_range">; busy:
         </div>
         <div className="gauge-side">
           <p className="card-note">
-            How far the wheel turns from lock to lock. Most racing games use {cap.max}°; formula cars feel right at 270° to 360°.
+            How far the wheel turns from lock to lock. Most racing games use {Math.min(cap.max, 900)}°; formula cars feel right at 270° to 360°.
           </p>
           <div className="chips" role="group" aria-label="Rotation presets">
             {RANGE_PRESETS.filter((p) => p >= cap.min && p <= cap.max).map((p) => (

@@ -1,0 +1,27 @@
+# MOZA R5 wheel base. USB IDs from the Linux kernel's hid-ids.h (two versions of the base).
+# Settings go over the base's own serial port, see crates/anygear-core/src/moza.rs, so MOZA Pit
+# House has to be closed on Windows and websites can't change them. The range is boxflat's, 90 to
+# 2700 degrees. Steering is the X axis; pedals plugged into the base aren't mapped, since what
+# they are depends on the set.
+id = "moza-r5"
+name = "MOZA R5"
+kind = "wheel"
+family = "moza"
+status = "untested"
+
+capabilities = ["wheel_range", "ffb_strength", "live_input"]
+
+[[match]]
+vendor_id = 0x346e
+product_id = 0x0004
+
+[[match]]
+vendor_id = 0x346e
+product_id = 0x0014
+
+[wheel_range]
+min = 90
+max = 2700
+
+[live_input]
+steering = "x"

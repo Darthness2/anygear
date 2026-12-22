@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{open_path, HidTransport};
+pub use native::{open_path, HidTransport, LINUX_PERMISSION};
 #[cfg(target_arch = "wasm32")]
 pub use web::HidTransport;
 

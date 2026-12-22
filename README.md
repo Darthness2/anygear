@@ -20,6 +20,9 @@ for Assetto Corsa and BeamNG.drive.
 | Razer keyboards and keypads (48) | Backlight: off, static, breathing, spectrum, brightness |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
+| Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
+| GamaKay LK67 | Lighting |
+| MOZA R5 (desktop app) | Rotation range, force feedback strength |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 

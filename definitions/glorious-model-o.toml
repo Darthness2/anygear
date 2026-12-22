@@ -1,0 +1,21 @@
+# Glorious Model O and Model O Minus, the wired ones, which name themselves "Wired Gaming Mouse".
+# Protocol: SinoWealth's mouse firmware, see crates/anygear-core/src/glorious.rs. AnyGear asks for
+# the firmware version first and only changes V103. The two mice can't be told apart over USB.
+# The Model D (258A:0033) and the wireless ones speak other versions and aren't listed.
+# DPI in steps of 100, up to the PMW3360 sensor's 12,000. No buttons, macros or debounce time yet.
+id = "glorious-model-o"
+name = "Glorious Model O / O-"
+kind = "mouse"
+family = "glorious"
+status = "untested"
+
+capabilities = ["dpi", "dpi_stages", "polling_rate", "lighting"]
+light_zones = ["combined"]
+
+[dpi]
+min = 100
+max = 12000
+
+[[match]]
+vendor_id = 0x258a
+product_id = 0x0036
