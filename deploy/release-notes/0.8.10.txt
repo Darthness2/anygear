@@ -1,0 +1,17 @@
+AnyGear 0.8.10 adds three new devices and stops a headset's page repeating itself.
+
+New devices, all marked Untested because nobody has tried them on real hardware yet
+- Glorious Model O and Model O Minus (wired): DPI and DPI steps, polling rate and lighting.
+- GamaKay LK67 keyboard: lighting. Needs the desktop app.
+- MOZA R5 wheel base: rotation range, force feedback strength and live steering. Needs the desktop app. On Windows, close MOZA Pit House first.
+
+If you have one of these, Test this device tells us how it went.
+
+Fixed
+- A headset's page (seen with an Astro A20) could show several identical Sound output and Microphone sections. It now shows one of each, with a list to pick from when there are several.
+
+Safer
+- On a Windows PC with more than one account, AnyGear now checks that the background service it talks to belongs to you.
+- Many of the open source libraries AnyGear is built on are updated.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
