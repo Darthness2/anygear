@@ -1,8 +1,7 @@
 # MOZA R12 wheel base (V1 and V2). USB IDs from the Linux kernel's hid-ids.h (two versions). Takes
 # the same serial commands as the R5, see crates/anygear-core/src/moza.rs, as boxflat drives every
 # MOZA base with one set. MOZA's own R12 page gives 90 to 2700 degrees. MOZA Pit House has to be
-# closed on Windows and websites can't change the settings. Steering is the X axis; pedals plugged
-# into the base aren't mapped, since what they are depends on the set.
+# closed on Windows and websites can't change the settings.
 id = "moza-r12"
 name = "MOZA R12"
 kind = "wheel"
@@ -23,5 +22,13 @@ product_id = 0x0016
 min = 90
 max = 2700
 
+# As the R5's, see moza-r5.toml. boxflat reads every MOZA base with one axis table; no recording
+# of this base was found, so its pedals are inferred.
 [live_input]
 steering = "x"
+streamed = true
+pedals = [
+  { name = "Clutch", axis = "slider" },
+  { name = "Brake", axis = "rz" },
+  { name = "Gas", axis = "z" },
+]

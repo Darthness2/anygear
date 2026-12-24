@@ -461,6 +461,7 @@ mod tests {
                 asleep: false,
                 pending: vec![],
                 evidence: None,
+                notice: None,
                 state,
             }
         }

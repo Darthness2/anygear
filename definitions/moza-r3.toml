@@ -2,8 +2,7 @@
 # (two versions of the base). Takes the same serial commands as the R5, see
 # crates/anygear-core/src/moza.rs: boxflat drives both with one set, and names the R3 in its
 # detection. MOZA's own R3 page gives 90 to 2700 degrees. MOZA Pit House has to be closed on
-# Windows and websites can't change the settings. Steering is the X axis; pedals plugged into the
-# base aren't mapped, since what they are depends on the set.
+# Windows and websites can't change the settings.
 id = "moza-r3"
 name = "MOZA R3"
 kind = "wheel"
@@ -24,5 +23,13 @@ product_id = 0x0015
 min = 90
 max = 2700
 
+# As the R5's, see moza-r5.toml. boxflat reads every MOZA base with one axis table; no recording
+# of this base was found, so its pedals are inferred.
 [live_input]
 steering = "x"
+streamed = true
+pedals = [
+  { name = "Clutch", axis = "slider" },
+  { name = "Brake", axis = "rz" },
+  { name = "Gas", axis = "z" },
+]

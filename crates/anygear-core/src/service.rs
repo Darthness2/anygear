@@ -618,6 +618,7 @@ mod tests {
             asleep: false,
             pending: Vec::new(),
             evidence: None,
+            notice: None,
             state: ControlsState::Ready {
                 capabilities: Vec::new(),
             },

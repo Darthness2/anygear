@@ -498,6 +498,10 @@ pub struct LiveInputDef {
     pub steering: Option<String>,
     #[serde(default)]
     pub pedals: Vec<PedalDef>,
+    /// The controller keeps sending its state, and that is listened to instead of asking for it:
+    /// not every controller answers when asked (MOZA wheel bases).
+    #[serde(default)]
+    pub streamed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1538,6 +1542,33 @@ mod tests {
                 assert!(!def.allows_value(&CapabilityValue::FfbStrength(101)));
                 assert!(!def.allows_ffb(), "the LUT is measured on the G29 only");
             }
+        }
+    }
+
+    /// The first real R5 had a still wheel and no pedals because its definition lacked these.
+    #[test]
+    fn every_moza_base_is_listened_to_and_has_its_pedals() {
+        let bases: Vec<_> = all().into_iter().filter(|d| d.family == "moza").collect();
+        assert_eq!(bases.len(), 5);
+        for def in bases {
+            let live = def.live_input.as_ref().expect(&def.id);
+            assert_eq!(live.steering.as_deref(), Some("x"), "{}", def.id);
+            assert!(live.streamed, "{} must be listened to, not asked", def.id);
+            let pedals: Vec<_> = live
+                .pedals
+                .iter()
+                .map(|p| (p.name.as_str(), p.axis.as_str(), p.inverted))
+                .collect();
+            assert_eq!(
+                pedals,
+                [
+                    ("Clutch", "slider", false),
+                    ("Brake", "rz", false),
+                    ("Gas", "z", false)
+                ],
+                "{}",
+                def.id
+            );
         }
     }
 

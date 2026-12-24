@@ -7,9 +7,10 @@ import { type Arm, type Reach, fullTravel, hatArms, lightsForGas, widen } from "
 /** How often the live view asks the wheel for its state. */
 const EVERY_MS = 60;
 
-/** The wheel's live state while `on`; null until the first reading, or when it can't be read. */
-export function useLiveInputs(device: Device, on: boolean): LiveInputs | null {
+/** The wheel's live state while `on`, null until the first reading; and why it can't be read, if it can't. */
+export function useLiveInputs(device: Device, on: boolean): { live: LiveInputs | null; problem: string | null } {
   const [live, setLive] = useState<LiveInputs | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     if (!on) return;
     let stopped = false;
@@ -19,9 +20,16 @@ export function useLiveInputs(device: Device, on: boolean): LiveInputs | null {
       busy = true;
       try {
         const next = await deviceInputs(device);
-        if (!stopped) setLive(next);
-      } catch {
-        // The live view is a nicety; the next tick tries again.
+        if (!stopped) {
+          setLive(next);
+          setProblem(null);
+        }
+      } catch (e) {
+        // The next tick tries again; meanwhile a frozen picture would look like a broken wheel.
+        if (!stopped) {
+          setLive(null);
+          setProblem(errorText(e));
+        }
       } finally {
         busy = false;
       }
@@ -33,15 +41,19 @@ export function useLiveInputs(device: Device, on: boolean): LiveInputs | null {
       window.clearInterval(timer);
     };
   }, [device, on]);
-  return live;
+  return { live, problem };
 }
 
 const HAT = ["Up", "Up right", "Right", "Down right", "Down", "Down left", "Left", "Up left"];
 
-/** The wheel drawn turning with yours, with the angle and the buttons held. */
-export function WheelLiveCard({ live, range }: { live: LiveInputs | null; range: number }) {
+/**
+ * The wheel drawn turning with yours, with the angle and the buttons held. Without a known rotation
+ * range it says how far the wheel is from the middle in percent, as the angle would be a guess.
+ */
+export function WheelLiveCard({ live, problem, range }: { live: LiveInputs | null; problem: string | null; range: number | null }) {
   const steering = live?.steering ?? 0;
-  const degrees = Math.round((steering * range) / 2);
+  const degrees = Math.round((steering * (range ?? 900)) / 2);
+  const shown = range === null ? Math.round(steering * 100) : degrees;
   return (
     <Card title="Live" wide>
       <div className="live-wheel">
@@ -53,11 +65,11 @@ export function WheelLiveCard({ live, range }: { live: LiveInputs | null; range:
         </svg>
         <div className="live-wheel-side">
           <div className="readout" aria-live="off">
-            <span className="mono readout-value">{live ? `${degrees > 0 ? "+" : ""}${degrees}` : "–"}</span>
-            <span className="readout-unit">°</span>
+            <span className="mono readout-value">{live ? `${shown > 0 ? "+" : ""}${shown}` : "–"}</span>
+            <span className="readout-unit">{range === null ? "%" : "°"}</span>
           </div>
           <p className="card-note">
-            {live ? "Turn the wheel: the picture follows it, within the rotation range you set." : "Waiting for the wheel…"}
+            {live ? "Turn the wheel: the picture follows it, within the rotation range you set." : (problem ?? "Waiting for the wheel…")}
           </p>
           {live && (
             <div className="live-buttons" aria-label="Buttons held">
@@ -82,7 +94,7 @@ export function WheelLiveCard({ live, range }: { live: LiveInputs | null; range:
 const pct = (v: number) => Math.round(v * 100);
 
 /** Each pedal as a bar that fills as it's pressed, with how far it has gone since the tab opened. */
-export function PedalsCard({ live, names }: { live: LiveInputs | null; names: string[] }) {
+export function PedalsCard({ live, problem, names }: { live: LiveInputs | null; problem: string | null; names: string[] }) {
   const [reach, setReach] = useState<Record<string, Reach>>({});
   useEffect(() => {
     if (live) setReach((r) => widen(r, live.pedals));
@@ -104,6 +116,7 @@ export function PedalsCard({ live, names }: { live: LiveInputs | null; names: st
         Press each pedal all the way down and let it go. The bar follows the pedal; the line marks the furthest it has
         gone. A pedal that stops short of 100% or doesn’t come back to 0% will feel the same way in games.
       </p>
+      {problem && <p className="card-hint">{problem}</p>}
       <div className="pedals">
         {names.map((name) => {
           const value = live?.pedals.find((p) => p.name === name)?.value ?? 0;
@@ -137,7 +150,7 @@ const ARMS: { arm: Arm; d: string }[] = [
 ];
 
 /** Every button on the wheel, lit while held and marked once it has worked, beside the D-pad. */
-export function WheelButtonsCard({ live }: { live: LiveInputs | null }) {
+export function WheelButtonsCard({ live, problem }: { live: LiveInputs | null; problem: string | null }) {
   const count = live?.button_count ?? 0;
   const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
   const [armsSeen, setArmsSeen] = useState<ReadonlySet<Arm>>(new Set());
@@ -174,7 +187,7 @@ export function WheelButtonsCard({ live }: { live: LiveInputs | null }) {
         buttons by these numbers.
       </p>
       {!live ? (
-        <p className="card-hint">Waiting for the wheel…</p>
+        <p className="card-hint">{problem ?? "Waiting for the wheel…"}</p>
       ) : (
         <div className="wheel-test">
           <svg className="dpad" viewBox="0 0 100 100" role="img" aria-label={arms.length ? `D-pad: ${arms.join(" and ")}` : "D-pad"}>

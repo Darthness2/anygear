@@ -1,8 +1,7 @@
 # MOZA R5 wheel base. USB IDs from the Linux kernel's hid-ids.h (two versions of the base).
 # Settings go over the base's own serial port, see crates/anygear-core/src/moza.rs, so MOZA Pit
 # House has to be closed on Windows and websites can't change them. The range is boxflat's, 90 to
-# 2700 degrees. Steering is the X axis; pedals plugged into the base aren't mapped, since what
-# they are depends on the set.
+# 2700 degrees.
 id = "moza-r5"
 name = "MOZA R5"
 kind = "wheel"
@@ -23,5 +22,16 @@ product_id = 0x0014
 min = 90
 max = 2700
 
+# Pedals plugged into the base come through its own joystick report: gas on Z, brake on Rz, clutch
+# on the slider, lowest when up. boxflat, AZOM and a real R5's evtest output (berarma/oversteer
+# issue 218) agree, and OpenRacing's recordings of a real R5 on Windows show the gas and brake.
+# The base sends that report all the time, so it is listened to; asking for it is what failed on
+# the first real R5 (0.8.10). Listed left to right, like the G29's.
 [live_input]
 steering = "x"
+streamed = true
+pedals = [
+  { name = "Clutch", axis = "slider" },
+  { name = "Brake", axis = "rz" },
+  { name = "Gas", axis = "z" },
+]
