@@ -116,7 +116,7 @@ export function DpiStagesCard({
       {!onboard && <OffNote what="steps" busy={busy} apply={apply} />}
 
       <div className="ds-table" role="group" aria-label="DPI steps">
-        <div className="ds-row ds-head" data-no-shift={!shift || undefined} aria-hidden="true">
+        <div className="ds-row ds-head" data-no-shift={!shift || undefined} data-fixed={cap.fixed || undefined} aria-hidden="true">
           <span>Step</span>
           <span>DPI</span>
           {!cap.fixed && <span>Start</span>}
@@ -124,7 +124,7 @@ export function DpiStagesCard({
           <span />
         </div>
         {draft.stages.map((dpi, i) => (
-          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined}>
+          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined} data-fixed={cap.fixed || undefined}>
             <span className="ds-index mono">{i + 1}</span>
             <span className="ds-value">
               <input

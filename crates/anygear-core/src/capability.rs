@@ -268,6 +268,18 @@ pub struct PedalReading {
     pub value: f32,
 }
 
+/// The level a percentage stands for on a device with `max` levels above off. Anything above 0%
+/// is at least the first level, so it never turns off by rounding.
+pub fn level_of(percent: u8, max: u8) -> u8 {
+    let level = (u16::from(percent.min(100)) * u16::from(max) + 50) / 100;
+    (level as u8).max(u8::from(percent > 0 && max > 0))
+}
+
+/// The percentage a level is shown as.
+pub fn percent_of(level: u8, max: u8) -> u8 {
+    ((u16::from(level.min(max)) * 100 + u16::from(max) / 2) / u16::from(max.max(1))) as u8
+}
+
 fn is_zero(n: &u8) -> bool {
     *n == 0
 }

@@ -15,8 +15,8 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, ffb, glorious, keycodes, logitech, logitech_buttons,
-    logitech_wheel, razer, royuan, via, wooting,
+    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, keycodes, logitech,
+    logitech_buttons, logitech_wheel, razer, royuan, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -524,6 +524,24 @@ fn apply_razer(
     Ok(Vec::new())
 }
 
+fn open_blackshark(
+    device: &PhysicalDevice,
+) -> Result<blackshark::Blackshark<HidTransport>, String> {
+    HidTransport::open(device, &blackshark::COLLECTION)
+        .map(blackshark::Blackshark::new)
+        .map_err(|e| format!("Could not open the headset: {e}"))
+}
+
+fn blackshark_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    match blackshark::read_all(&open_blackshark(device)?) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(blackshark::BlacksharkError::NoReply) => Ok(ControlsState::NotResponding),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
 fn open_aula(device: &PhysicalDevice) -> Result<aula::Aula<HidTransport>, String> {
     aula::find(&device.interfaces, HidTransport::open_one).map_err(|e| capitalise(&e.to_string()))
 }
@@ -759,6 +777,9 @@ impl HidControls {
             }
             Resolved::Wired(def) if def.family == "moza" => {
                 Ok(wrap(def, false, moza_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "razer-headset" => {
+                Ok(wrap(def, false, blackshark_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
@@ -1019,6 +1040,10 @@ impl HidControls {
                         .set(&key, &name, stored)
                         .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
                 }
+            }
+            (Resolved::Wired(def), value) if def.family == "razer-headset" => {
+                blackshark::apply(&open_blackshark(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "aula-f75" => {
                 aula::apply(&open_aula(device)?, &value).map_err(|e| capitalise(&e.to_string()))?;

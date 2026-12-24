@@ -90,6 +90,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g733", name: "Logitech G733", kind: "headset", tested: false },
   { id: "logitech-g935", name: "Logitech G935", kind: "headset", tested: false },
   { id: "logitech-pro-x-wireless-headset", name: "Logitech PRO X Wireless Headset", kind: "headset", tested: false },
+  { id: "razer-blackshark-v2-pro", name: "Razer BlackShark V2 Pro (2023)", kind: "headset", tested: false },
   { id: "logitech-driving-force-gt", name: "Logitech Driving Force GT", kind: "wheel", tested: false },
   { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
   { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
