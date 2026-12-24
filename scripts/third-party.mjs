@@ -88,6 +88,7 @@ their code. Generated data files say which project they come from.
 | Glorious Model O commands | [libratbag/libratbag](https://github.com/libratbag/libratbag), [enkore/gloriousctl](https://github.com/enkore/gloriousctl), [steimerbyte/glorious-rs](https://github.com/steimerbyte/glorious-rs), [hex-dump/perihub](https://github.com/hex-dump/perihub) | MIT, EUPL-1.2, MIT, MIT |
 | GamaKay LK67 commands | [dniminenn/sharkfin](https://github.com/dniminenn/sharkfin), the maker's own software | GPL-3.0-or-later, not stated |
 | MOZA wheel base commands | [Lawstorant/boxflat](https://github.com/Lawstorant/boxflat) | GPL-3.0 |
+| MOZA pedal axes and a real R5's recorded reports | [giantorth/AZOM](https://github.com/giantorth/AZOM), [EffortlessMetrics/OpenRacing](https://github.com/EffortlessMetrics/OpenRacing) | GPL-3.0, MIT or Apache-2.0 |
 | Wooting keyboard commands and layouts | [eng1n88r/wooting](https://github.com/eng1n88r/wooting), [WootingKb/wooting-rgb-sdk](https://github.com/WootingKb/wooting-rgb-sdk) | MIT, MPL-2.0 |
 | Aula F75 commands | [Dahuum/aula-studio](https://github.com/Dahuum/aula-studio), [Godera3/aula-f75-linux](https://github.com/Godera3/aula-f75-linux) | MIT |
 | Aula HERO 68 HE commands | [b9rnardo/aula-hero68-webdriver](https://github.com/b9rnardo/aula-hero68-webdriver) | GPL-3.0 |
