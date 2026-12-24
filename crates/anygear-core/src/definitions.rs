@@ -300,8 +300,24 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/glorious-model-o.toml"),
     ),
     (
+        "moza-r3.toml",
+        include_str!("../../../definitions/moza-r3.toml"),
+    ),
+    (
         "moza-r5.toml",
         include_str!("../../../definitions/moza-r5.toml"),
+    ),
+    (
+        "moza-r9.toml",
+        include_str!("../../../definitions/moza-r9.toml"),
+    ),
+    (
+        "moza-r12.toml",
+        include_str!("../../../definitions/moza-r12.toml"),
+    ),
+    (
+        "moza-r16-r21.toml",
+        include_str!("../../../definitions/moza-r16-r21.toml"),
     ),
     (
         "wooting-two-he-arm.toml",
@@ -1503,6 +1519,57 @@ mod tests {
         assert!(def.allows_ffb(), "the G29's force feedback can be measured");
         let mouse = for_wireless(0x046d, 0x4093).unwrap();
         assert!(!mouse.allows_lights(0), "no rev lights");
+    }
+
+    #[test]
+    fn moza_bases_match_both_versions_and_limit_range_and_strength() {
+        for (id, products) in [
+            ("moza-r3", [0x0005, 0x0015]),
+            ("moza-r5", [0x0004, 0x0014]),
+            ("moza-r9", [0x0002, 0x0012]),
+            ("moza-r12", [0x0006, 0x0016]),
+            ("moza-r16-r21", [0x0000, 0x0010]),
+        ] {
+            for product in products {
+                let def = for_wired(0x346e, product)
+                    .unwrap_or_else(|| panic!("no definition for 346e:{product:04x}"));
+                assert_eq!((def.id.as_str(), def.family.as_str()), (id, "moza"));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(90)));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(2700)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(80)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(2710)));
+                assert!(def.allows_value(&CapabilityValue::FfbStrength(100)));
+                assert!(!def.allows_value(&CapabilityValue::FfbStrength(101)));
+                assert!(!def.allows_ffb(), "the LUT is measured on the G29 only");
+            }
+        }
+    }
+
+    /// The first real R5 had a still wheel and no pedals because its definition lacked these.
+    #[test]
+    fn every_moza_base_is_listened_to_and_has_its_pedals() {
+        let bases: Vec<_> = all().into_iter().filter(|d| d.family == "moza").collect();
+        assert_eq!(bases.len(), 5);
+        for def in bases {
+            let live = def.live_input.as_ref().expect(&def.id);
+            assert_eq!(live.steering.as_deref(), Some("x"), "{}", def.id);
+            assert!(live.streamed, "{} must be listened to, not asked", def.id);
+            let pedals: Vec<_> = live
+                .pedals
+                .iter()
+                .map(|p| (p.name.as_str(), p.axis.as_str(), p.inverted))
+                .collect();
+            assert_eq!(
+                pedals,
+                [
+                    ("Clutch", "slider", false),
+                    ("Brake", "rz", false),
+                    ("Gas", "z", false)
+                ],
+                "{}",
+                def.id
+            );
+        }
     }
 
     #[test]
