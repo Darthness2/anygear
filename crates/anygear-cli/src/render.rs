@@ -242,6 +242,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::FfbLut => {
                         "Force feedback   can be measured to make a LUT (in the app)".to_string()
                     }
+                    CapabilityState::Screen { width, height } => {
+                        format!("Screen           {width} x {height} dots (draw on it in the app)")
+                    }
                     CapabilityState::DpiStages {
                         stages,
                         default,

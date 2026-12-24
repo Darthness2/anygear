@@ -124,6 +124,12 @@ pub enum CapabilityState {
     /// for racing games: `device.ffb_begin`, a `device.ffb_step` per force level,
     /// `device.ffb_end`, then `ffb.lut`.
     FfbLut,
+    /// A small screen that shows a picture, one bit per dot: `device.screen`. The device can't
+    /// say what it shows.
+    Screen {
+        width: u16,
+        height: u16,
+    },
     /// What every key does on each layer. Codes follow QMK's numbering (see `keycodes`).
     KeyMap {
         layers: Vec<KeyLayer>,

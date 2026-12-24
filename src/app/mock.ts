@@ -45,6 +45,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
   { vendor_id: 0x3434, product_id: 0x0100, manufacturer: "Keychron", product: "Keychron Q1", interfaces: [i(0, 0x01, 0x06), i(1, 0xff60, 0x61)] },
   { vendor_id: 0x31e3, product_id: 0x1322, manufacturer: "Wooting", product: "Wooting 60HE+", interfaces: [i(0, 0x01, 0x06), i(1, 0xff55, 0x01), i(2, 0xff54, 0x01)] },
+  { vendor_id: 0x1038, product_id: 0x1610, manufacturer: "SteelSeries", product: "SteelSeries Apex Pro", interfaces: [i(0, 0x01, 0x06), i(1, 0xffc0, 0x01)] },
   { vendor_id: 0x373b, product_id: 0x1220, manufacturer: "ATK", product: "RS7 Air", interfaces: [i(0, 0x01, 0x02), i(0, 0x01, 0x06), i(0, 0x01, 0x06), i(0, 0x01, 0x80), i(0, 0x0c, 0x01), i(1, 0xff60, 0x61)] },
 ];
 
@@ -612,6 +613,20 @@ function blackwidowControls(): DeviceControls {
   };
 }
 
+function apexControls(): DeviceControls {
+  return {
+    name: "SteelSeries Apex Pro",
+    definition: "steelseries-apex-pro",
+    kind: "keyboard",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: { status: "ready", capabilities: [{ kind: "screen", width: 128, height: 40 }] },
+  };
+}
+
 const g920 = { range: 900, strength: 100 };
 
 function g920Controls(): DeviceControls {
@@ -662,6 +677,7 @@ function g535Controls(): DeviceControls {
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
+  if (d.vendor_id === 0x1038 && d.product_id === 0x1610) return apexControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();

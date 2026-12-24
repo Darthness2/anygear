@@ -10,6 +10,7 @@ export type SectionId =
   | "keymap"
   | "lighting"
   | "advanced"
+  | "screen"
   | "sensitivity"
   | "buttons"
   | "steering"
@@ -29,6 +30,8 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "keymap", title: "Keymap", kinds: ["key_map"] },
   { id: "lighting", title: "Lighting", kinds: ["lighting", "key_colors"] },
   { id: "advanced", title: "Advanced keys", kinds: ["tap_hold", "dks", "key_pairs"] },
+  // A picture on the keyboard's own small screen.
+  { id: "screen", title: "Screen", kinds: ["screen"] },
   { id: "sensitivity", title: "Sensitivity", kinds: ["dpi", "dpi_stages"] },
   { id: "buttons", title: "Buttons", kinds: ["mouse_buttons"] },
   { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering", "ffb_strength"] },
