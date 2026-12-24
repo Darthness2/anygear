@@ -318,6 +318,8 @@ export interface DeviceControls {
   untested?: boolean;
   /** What people's reports in the evidence library say about this model. */
   evidence?: Evidence;
+  /** Why some of the device's settings are missing, and what to do about it. */
+  notice?: string;
   through_receiver: boolean;
   /** Last known settings of a sleeping wireless device (still editable). */
   asleep: boolean;

@@ -44,7 +44,10 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
 
 /** The sections for these capability kinds, in page order. Battery has none: it's in the header. */
 export function sectionsFor(kinds: string[]): Section[] {
-  return ORDER.filter((s) => s.kinds.some((k) => kinds.includes(k))).map(({ id, title }) => ({
+  // A wheel turning on screen sits under Steering, even while its settings can't be reached.
+  const shown = (s: (typeof ORDER)[number]) =>
+    s.kinds.some((k) => kinds.includes(k)) || (s.id === "steering" && kinds.includes("live_input"));
+  return ORDER.filter(shown).map(({ id, title }) => ({
     id,
     title: id === "wheel_buttons" && kinds.includes("rev_lights") ? "Buttons and lights" : title,
   }));

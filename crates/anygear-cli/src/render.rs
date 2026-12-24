@@ -85,6 +85,9 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
     if controls.experimental {
         lines.push("Support for this device is experimental.".to_string());
     }
+    if let Some(notice) = &controls.notice {
+        lines.push(notice.clone());
+    }
     lines.push(String::new());
     match &controls.state {
         ControlsState::NotResponding => {

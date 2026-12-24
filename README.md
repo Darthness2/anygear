@@ -26,7 +26,7 @@ for Assetto Corsa and BeamNG.drive.
 | Logitech wireless headsets | Battery, sidetone, equaliser, auto-off, lighting |
 | Razer BlackShark V2 Pro (2023) | Battery, sidetone, equaliser, auto-off |
 | SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets | Battery, sidetone, equaliser, auto-off (which ones depends on the headset) |
-| MOZA R5 (desktop app) | Rotation range, force feedback strength |
+| MOZA R5 (desktop app) | Rotation range, force feedback strength, live wheel, pedal and button test |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 

@@ -38,6 +38,8 @@ test("gives a mouse sensitivity and settings, and a wheel steering", () => {
     sectionsFor(["wheel_range", "wheel_centering", "live_input", "rev_lights"]).map((s) => s.title),
     ["Steering", "Pedals", "Buttons and lights"],
   );
+  // A MOZA base whose settings port is taken still shows the turning wheel.
+  assert.deepEqual(sectionsFor(["live_input"]).map((s) => s.title), ["Steering", "Pedals", "Buttons"]);
   assert.equal(sectionOf("live_input"), "pedals");
   assert.equal(sectionOf("rev_lights"), "wheel_buttons");
   assert.deepEqual(

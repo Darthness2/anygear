@@ -559,6 +559,9 @@ pub struct DeviceControls {
     /// What people's reports in the evidence library say about this model, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<Evidence>,
+    /// Why some of the device's settings are missing, and what to do about it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notice: Option<String>,
     pub state: ControlsState,
 }
 

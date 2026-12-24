@@ -198,6 +198,7 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
         asleep: false,
         pending: Vec::new(),
         evidence: def.evidence.clone(),
+        notice: None,
         state,
     }
 }
@@ -685,21 +686,37 @@ fn royuan_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsSta
 const NEEDS_APP: &str = "Websites can't reach this device's settings. Use the AnyGear app instead, from anygear.app/download.";
 
 #[cfg(not(target_arch = "wasm32"))]
-fn moza_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
-    let mut capabilities = moza::open(device.vendor_id, device.product_id)
+fn moza_settings(device: &PhysicalDevice) -> Result<Vec<CapabilityState>, String> {
+    moza::open(device.vendor_id, device.product_id)
         .and_then(|mut base| moza::read_all(&mut base))
-        .map_err(|e| capitalise(&e.to_string()))?;
+        .map_err(|e| capitalise(&e.to_string()))
+}
+
+/// The settings need the serial port, which MOZA Pit House keeps to itself while it's open. The
+/// live view doesn't, so the wheel still shows without them, with a notice saying why.
+fn moza_controls(
+    def: &Definition,
+    settings: Result<Vec<CapabilityState>, String>,
+) -> DeviceControls {
+    let (mut capabilities, notice) = match settings {
+        Ok(caps) => (caps, None),
+        Err(e) => (Vec::new(), Some(e)),
+    };
     if let Some(live) = &def.live_input {
         capabilities.push(CapabilityState::LiveInput {
             pedals: live.pedals.iter().map(|p| p.name.clone()).collect(),
         });
     }
-    Ok(ControlsState::Ready {
+    let state = ControlsState::Ready {
         capabilities: capabilities
             .into_iter()
             .filter(|c| def.allows_state(c))
             .collect(),
-    })
+    };
+    DeviceControls {
+        notice,
+        ..wrap(def, false, state)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -710,7 +727,7 @@ fn apply_moza(device: &PhysicalDevice, value: &CapabilityValue) -> Result<(), St
 }
 
 #[cfg(target_arch = "wasm32")]
-fn moza_state(_: &Definition, _: &PhysicalDevice) -> Result<ControlsState, String> {
+fn moza_settings(_: &PhysicalDevice) -> Result<Vec<CapabilityState>, String> {
     Err(NEEDS_APP.into())
 }
 
@@ -844,7 +861,7 @@ impl HidControls {
                 Ok(wrap(def, false, royuan_state(def, device)?))
             }
             Resolved::Wired(def) if def.family == "moza" => {
-                Ok(wrap(def, false, moza_state(def, device)?))
+                Ok(moza_controls(def, moza_settings(device)))
             }
             Resolved::Wired(def) if def.family == "razer-headset" => {
                 Ok(wrap(def, false, blackshark_state(def, device)?))
@@ -1317,5 +1334,34 @@ impl Controls for MockControls {
         _value: CapabilityValue,
     ) -> Result<DeviceControls, String> {
         self.set_result.clone()
+    }
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+
+    fn kinds(c: &DeviceControls) -> Vec<bool> {
+        let ControlsState::Ready { capabilities } = &c.state else {
+            panic!("not ready");
+        };
+        capabilities
+            .iter()
+            .map(|c| matches!(c, CapabilityState::LiveInput { pedals } if pedals.len() == 3))
+            .collect()
+    }
+
+    #[test]
+    fn a_moza_base_shows_its_live_view_when_its_settings_cannot_be_reached() {
+        let def = definitions::by_id("moza-r5").unwrap();
+        let busy = capitalise(&moza::MozaError::Busy.to_string());
+        let c = moza_controls(&def, Err(busy));
+        assert_eq!(kinds(&c), [true]);
+        assert!(c.notice.unwrap().contains("close MOZA Pit House"));
+
+        let strength = CapabilityState::FfbStrength { percent: 70 };
+        let c = moza_controls(&def, Ok(vec![strength]));
+        assert_eq!(kinds(&c), [false, true]);
+        assert_eq!(c.notice, None);
     }
 }
