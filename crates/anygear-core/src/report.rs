@@ -171,6 +171,10 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
     let mut checks = Vec::new();
     let mouse = def.kind == "mouse";
     let spare = spare_key(state);
+    // Where AnyGear can only show what it last set, reading "back" proves nothing.
+    let state = state
+        .iter()
+        .filter(|c| !def.write_only() || matches!(c, CapabilityState::Battery { .. }));
     for cap in state {
         match cap {
             CapabilityState::Battery { percent, .. } => checks.push(read(
@@ -213,7 +217,7 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
                 }
             }
             CapabilityState::PollingRate {
-                hz,
+                hz: Some(hz),
                 choices,
                 changeable,
             } => {
@@ -592,7 +596,9 @@ fn other_dpi(value: u16, choices: &[u16]) -> Option<u16> {
 pub fn read_back(value: &CapabilityValue, state: &[CapabilityState]) -> bool {
     state.iter().any(|cap| match (value, cap) {
         (CapabilityValue::Dpi(v), CapabilityState::Dpi { value, .. }) => v == value,
-        (CapabilityValue::PollingRate(v), CapabilityState::PollingRate { hz, .. }) => v == hz,
+        (CapabilityValue::PollingRate(v), CapabilityState::PollingRate { hz, .. }) => {
+            *hz == Some(*v)
+        }
         (CapabilityValue::OnboardMemory(v), CapabilityState::OnboardMemory { enabled }) => {
             v == enabled
         }
@@ -957,7 +963,7 @@ mod tests {
                 changeable: true,
             },
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 choices: vec![125, 250, 500, 1000],
                 changeable: true,
             },
@@ -969,6 +975,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             },
             CapabilityState::MouseButtons {
                 buttons: ["Left", "Right", "Middle", "Back", "Forward"]
@@ -1103,7 +1111,7 @@ mod tests {
                 max: 3300,
             },
             CapabilityState::PollingRate {
-                hz: 8000,
+                hz: Some(8000),
                 choices: vec![1000, 2000, 4000, 8000],
                 changeable: true,
             },

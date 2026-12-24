@@ -484,8 +484,9 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 changeable: true,
                 ..
             } => out.push(CapabilityValue::Dpi(*value)),
+            // What a device can't report and AnyGear never set is left out.
             CapabilityState::PollingRate {
-                hz,
+                hz: Some(hz),
                 changeable: true,
                 ..
             } => out.push(CapabilityValue::PollingRate(*hz)),
@@ -582,11 +583,19 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
             }
             CapabilityState::KeyboardOptions(o) => out.push(CapabilityValue::KeyboardOptions(*o)),
             CapabilityState::Debounce { enabled } => out.push(CapabilityValue::Debounce(*enabled)),
-            CapabilityState::Sidetone { percent } => out.push(CapabilityValue::Sidetone(*percent)),
-            CapabilityState::Equalizer { bands, .. } => out.push(CapabilityValue::Equalizer(
-                bands.iter().map(|b| b.db).collect(),
-            )),
-            CapabilityState::AutoOff { minutes } => out.push(CapabilityValue::AutoOff(*minutes)),
+            CapabilityState::Sidetone {
+                percent: Some(percent),
+                ..
+            } => out.push(CapabilityValue::Sidetone(*percent)),
+            CapabilityState::Equalizer { bands, .. } => {
+                if let Some(gains) = bands.iter().map(|b| b.db).collect() {
+                    out.push(CapabilityValue::Equalizer(gains));
+                }
+            }
+            CapabilityState::AutoOff {
+                minutes: Some(minutes),
+                ..
+            } => out.push(CapabilityValue::AutoOff(*minutes)),
             CapabilityState::FfbStrength { percent } => {
                 out.push(CapabilityValue::FfbStrength(*percent))
             }
@@ -595,7 +604,7 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 default,
                 shift,
                 ..
-            } => out.push(CapabilityValue::DpiStages {
+            } if !stages.is_empty() => out.push(CapabilityValue::DpiStages {
                 stages: stages.clone(),
                 default: *default,
                 shift: *shift,
@@ -847,7 +856,7 @@ mod tests {
     fn keyboard(depth_esc: u16, esc: u16, f1_fn: u16) -> Vec<CapabilityState> {
         vec![
             CapabilityState::PollingRate {
-                hz: 8000,
+                hz: Some(8000),
                 choices: vec![1000, 8000],
                 changeable: true,
             },
@@ -957,7 +966,7 @@ mod tests {
     fn a_mouse_snapshot_leaves_out_buttons_anygear_does_not_change() {
         let caps = vec![
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 choices: vec![500, 1000],
                 changeable: true,
             },
@@ -969,6 +978,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             },
             CapabilityState::MouseButtons {
                 buttons: vec![

@@ -371,12 +371,14 @@ pub fn read_all<T: Transport>(mouse: &Glorious<T>) -> Result<Vec<CapabilityState
                 min: DPI_MIN,
                 max: DPI_MAX,
                 step: DPI_STEP,
+                choices: Vec::new(),
+                fixed: false,
             });
         }
     }
     if let Some((_, hz)) = RATES.iter().find(|(raw, _)| *raw == block[RATE] & 0x0f) {
         out.push(CapabilityState::PollingRate {
-            hz: *hz,
+            hz: Some(*hz),
             choices: RATES.iter().map(|(_, hz)| *hz).collect(),
             changeable: true,
         });
@@ -668,7 +670,7 @@ mod tests {
         );
         assert!(matches!(
             &caps[2],
-            CapabilityState::PollingRate { hz: 1000, .. }
+            CapabilityState::PollingRate { hz: Some(1000), .. }
         ));
         let CapabilityState::Lighting { zones } = &caps[3] else {
             panic!()

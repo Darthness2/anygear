@@ -75,6 +75,9 @@ fn most_common(sorted: &[u16]) -> u16 {
     best.0
 }
 
+/// For a setting the device can't report.
+const UNSET: &str = "not set by AnyGear yet";
+
 /// A device's settings as plain text.
 pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
     use anygear_core::{CapabilityState, ControlsState};
@@ -114,7 +117,8 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         choices,
                         changeable,
                     } => format!(
-                        "Polling rate     {hz} Hz  ({}{})",
+                        "Polling rate     {}  ({}{})",
+                        hz.map_or(UNSET.to_string(), |hz| format!("{hz} Hz")),
                         choices
                             .iter()
                             .map(|c| c.to_string())
@@ -131,28 +135,35 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     }
                     CapabilityState::WheelRange { degrees, min, max } => format!(
                         "Rotation range   {}  ({min}° to {max}°)",
-                        degrees.map_or("not set by AnyGear yet".to_string(), |d| format!("{d}°"))
+                        degrees.map_or(UNSET.to_string(), |d| format!("{d}°"))
                     ),
                     CapabilityState::FfbStrength { percent } => {
                         format!("Force feedback   {percent}%")
                     }
-                    CapabilityState::Sidetone { percent } => format!("Sidetone         {percent}%"),
+                    CapabilityState::Sidetone { percent, .. } => format!(
+                        "Sidetone         {}",
+                        percent.map_or(UNSET.to_string(), |p| format!("{p}%"))
+                    ),
                     CapabilityState::Equalizer { bands, .. } => format!(
                         "Equaliser        {}",
                         bands
                             .iter()
-                            .map(|b| format!("{} Hz {:+} dB", b.hz, b.db))
+                            .map(|b| match b.db {
+                                Some(db) => format!("{} Hz {db:+} dB", b.hz),
+                                None => format!("{} Hz {UNSET}", b.hz),
+                            })
                             .collect::<Vec<_>>()
                             .join(", ")
                     ),
-                    CapabilityState::AutoOff { minutes } => match minutes {
-                        0 => "Turns off        never".to_string(),
-                        m => format!("Turns off        after {m} minutes idle"),
+                    CapabilityState::AutoOff { minutes, .. } => match minutes {
+                        None => format!("Turns off        {UNSET}"),
+                        Some(0) => "Turns off        never".to_string(),
+                        Some(m) => format!("Turns off        after {m} minutes idle"),
                     },
                     CapabilityState::WheelCentering { percent } => format!(
                         "Centring spring  {}",
                         match percent {
-                            None => "not set by AnyGear yet".to_string(),
+                            None => UNSET.to_string(),
                             Some(0) => "off".to_string(),
                             Some(p) => format!("{p}%"),
                         }
@@ -242,6 +253,21 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::FfbLut => {
                         "Force feedback   can be measured to make a LUT (in the app)".to_string()
                     }
+                    CapabilityState::DpiStages { stages, .. } if stages.is_empty() => {
+                        format!("DPI steps        {UNSET}")
+                    }
+                    CapabilityState::DpiStages {
+                        stages,
+                        fixed: true,
+                        ..
+                    } => format!(
+                        "DPI steps        {}",
+                        stages
+                            .iter()
+                            .map(|s| s.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
                     CapabilityState::DpiStages {
                         stages,
                         default,

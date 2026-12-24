@@ -251,6 +251,8 @@ fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
             min,
             max,
             step,
+            choices,
+            fixed,
         } => {
             let (min, max) = clamp(min, max, &def.dpi);
             CapabilityState::DpiStages {
@@ -260,6 +262,8 @@ fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
                 min,
                 max,
                 step,
+                choices,
+                fixed,
             }
         }
         // Only the buttons the definition names, by those names.
@@ -903,7 +907,8 @@ impl Controls for HidControls {
         if values.is_empty() {
             return self.state(&resolved, device);
         }
-        if original.is_none() {
+        // What a write-only device had before can't be known, so there is no original to keep.
+        if original.is_none() && !def.write_only() {
             self.keep_original(&resolved, device);
         }
         let total = values.len();

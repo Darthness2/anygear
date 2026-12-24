@@ -85,7 +85,7 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
             if !choices.contains(&rate) {
                 return Err(refused());
             }
-            *hz = rate;
+            *hz = Some(rate);
         }
         CapabilityValue::OnboardMemory(on) => {
             // With onboard memory on, the polling rate is changed in the saved profile, when
@@ -120,6 +120,7 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
                 min,
                 max,
                 step,
+                ..
             }) = caps
                 .iter_mut()
                 .find(|c| matches!(c, CapabilityState::DpiStages { .. }))
@@ -393,6 +394,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             },
             CapabilityState::MouseButtons {
                 buttons: vec![button("Left", 1), button("Right", 2)],

@@ -20,16 +20,21 @@ pub enum CapabilityState {
         changeable: bool,
     },
     PollingRate {
-        hz: u16,
+        /// `None` when the device can't report it and AnyGear hasn't set it.
+        hz: Option<u16>,
         choices: Vec<u16>,
         changeable: bool,
     },
     OnboardMemory {
         enabled: bool,
     },
-    /// How loud a headset plays your own voice back to you, 0 to 100.
+    /// How loud a headset plays your own voice back to you, 0 to 100. `None` when the headset
+    /// can't report it and AnyGear hasn't set it.
     Sidetone {
-        percent: u8,
+        percent: Option<u8>,
+        /// How many levels above off the headset has, evenly spread; 0 when it takes any percent.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        levels: u8,
     },
     /// A headset's equaliser: one gain per band, in dB, between `min` and `max`.
     Equalizer {
@@ -39,7 +44,11 @@ pub enum CapabilityState {
     },
     /// Minutes without use before a headset turns itself off, 0 for never.
     AutoOff {
-        minutes: u8,
+        /// `None` when the headset can't report it and AnyGear hasn't set it.
+        minutes: Option<u8>,
+        /// The only values the headset takes; empty when it takes any.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        choices: Vec<u8>,
     },
     /// Lock-to-lock rotation in degrees. `None` until AnyGear has set it, because the wheel
     /// can't report it.
@@ -136,6 +145,7 @@ pub enum CapabilityState {
     },
     /// The DPI steps a mouse moves through, saved in its onboard memory: the one it starts at,
     /// and the one it drops to while a DPI shift button is held. Used while onboard memory is on.
+    /// No steps: the mouse can't report them and AnyGear hasn't set them.
     DpiStages {
         stages: Vec<u16>,
         /// Index into `stages`.
@@ -145,6 +155,12 @@ pub enum CapabilityState {
         min: u16,
         max: u16,
         step: u16,
+        /// The only DPIs the mouse takes, when they aren't evenly spaced; else empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        choices: Vec<u16>,
+        /// The number of steps can't change, and which one is in use is up to the mouse.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fixed: bool,
     },
     /// What each mouse button does, saved in its onboard memory. Used while onboard memory is on.
     MouseButtons {
@@ -252,11 +268,16 @@ pub struct PedalReading {
     pub value: f32,
 }
 
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
 /// One equaliser band: its centre frequency and gain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EqBand {
     pub hz: u16,
-    pub db: i8,
+    /// `None` when the headset can't report it and AnyGear hasn't set it.
+    pub db: Option<i8>,
 }
 
 /// The lighting of one zone. Brightness and speed run from 0 to their maximum.

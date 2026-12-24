@@ -404,6 +404,9 @@ pub const CAPABILITIES: &[&str] = &[
     "click_feel",
 ];
 
+/// Families whose devices take settings but can't report them.
+const WRITE_ONLY: &[&str] = &["steelseries-mouse", "arctis", "hyperx", "audeze"];
+
 /// Capabilities that address single keys, so need the key matrix.
 const PER_KEY: &[&str] = &[
     "actuation",
@@ -551,6 +554,12 @@ pub struct Definition {
 impl Definition {
     pub fn allows_name(&self, name: &str) -> bool {
         self.capabilities.iter().any(|c| c == name)
+    }
+
+    /// Whether the device takes settings but can't report them (all but its battery): AnyGear
+    /// shows what it last set, and nothing it sets can be read back.
+    pub fn write_only(&self) -> bool {
+        WRITE_ONLY.contains(&self.family.as_str())
     }
 
     /// Whether this definition lets the given state be shown.

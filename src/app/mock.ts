@@ -837,7 +837,7 @@ export function mockReportPlan(d: Device): Plan {
     if (c.kind === "polling_rate") {
       checks.push({ capability: "polling_rate", kind: "read", question: `Polling rate ${c.hz} Hz`, plausible: true });
       const to = c.choices.find((hz) => hz !== c.hz && hz >= 500) ?? c.choices.find((hz) => hz !== c.hz);
-      if (c.changeable && to && controls?.kind === "mouse") {
+      if (c.hz !== null && c.changeable && to && controls?.kind === "mouse") {
         checks.push({
           capability: "polling_rate",
           kind: "write",
