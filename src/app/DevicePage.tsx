@@ -230,7 +230,7 @@ export function DevicePage({
   });
   const section: SectionId | null = sections.find((s) => s.id === picked)?.id ?? sections[0]?.id ?? null;
   // A wheel's live state, read only while one of its own tabs is open.
-  const live = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals" || section === "wheel_buttons"));
+  const { live, problem: liveProblem } = useLiveInputs(device, !!liveInput && (section === "steering" || section === "pedals" || section === "wheel_buttons"));
   // The first section fades in with the page; later tab switches swap at once, without replaying it.
   const [switched, setSwitched] = useState(false);
   const chooseSection = (id: SectionId) => {
@@ -381,6 +381,16 @@ export function DevicePage({
         </div>
       )}
 
+      {!testing && controls?.notice && controls.state.status === "ready" && (
+        <div className="notice panel" role="status">
+          <h2>Some settings can’t be reached</h2>
+          <p>{controls.notice}</p>
+          <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
+            Try again
+          </button>
+        </div>
+      )}
+
       {!testing && sections.length > 1 && (
         <nav className="segmented section-tabs" role="tablist" aria-label={`${controls?.name ?? deviceName(device)} settings`}>
           {sections.map((sec) => (
@@ -409,9 +419,9 @@ export function DevicePage({
             <LightingPanel kind={controls?.kind} lighting={lighting} keyColors={keyColors} keys={builtKeys} board={viaBoard} bindings={bindings} busy={busy} apply={apply} />
           )}
           {section === "keymap" && keyMap && <KeymapCard definition={controls?.definition} keymap={keyMap} bindings={bindings} original={original} busy={busy} apply={apply} />}
-          {section === "steering" && liveInput && <WheelLiveCard live={live} range={range?.degrees ?? range?.max ?? 900} />}
-          {section === "pedals" && liveInput && <PedalsCard live={live} names={liveInput.pedals} />}
-          {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} />}
+          {section === "steering" && liveInput && <WheelLiveCard live={live} problem={liveProblem} range={range ? (range.degrees ?? range.max) : null} />}
+          {section === "pedals" && liveInput && <PedalsCard live={live} problem={liveProblem} names={liveInput.pedals} />}
+          {section === "wheel_buttons" && liveInput && <WheelButtonsCard live={live} problem={liveProblem} />}
           {section === "ffb" && caps.some((c) => c.kind === "ffb_lut") && <FfbLutCard device={device} name={controls?.name ?? deviceName(device)} />}
           {section === "settings" && (options || debounce || (polling && controls?.kind === "keyboard")) && (
             <KeyboardSettingsPanel options={options} polling={polling} debounce={debounce} busy={busy} apply={apply} />

@@ -482,6 +482,10 @@ pub struct LiveInputDef {
     pub steering: Option<String>,
     #[serde(default)]
     pub pedals: Vec<PedalDef>,
+    /// The controller keeps sending its state, and that is listened to instead of asking for it:
+    /// not every controller answers when asked (MOZA wheel bases).
+    #[serde(default)]
+    pub streamed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

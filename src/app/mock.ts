@@ -39,6 +39,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x0b05, product_id: 0x19af, manufacturer: "AsusTek Computer Inc.", product: "AURA LED Controller", interfaces: [i(2, 0xff72, 0xa1)] },
   { vendor_id: 0x1532, product_id: 0x024e, manufacturer: "Razer", product: "Razer BlackWidow V3", interfaces: [i(0, 0x01, 0x06), i(2, 0x01, 0x02)] },
   { vendor_id: 0x046d, product_id: 0xc262, manufacturer: "Logitech", product: "G920 Driving Force Racing Wheel", interfaces: [i(0, 0x01, 0x04), i(1, 0xff43, 0x0602)] },
+  { vendor_id: 0x346e, product_id: 0x0004, manufacturer: "Gudsen", product: "MOZA R5 Base", interfaces: [i(2, 0x01, 0x04)] },
   { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
@@ -634,6 +635,37 @@ function g920Controls(): DeviceControls {
   };
 }
 
+const r5 = { range: 900, strength: 70 };
+
+/** `?mock=pit-house` is the base while MOZA Pit House holds its settings port. */
+function r5Controls(pitHouse = false): DeviceControls {
+  return {
+    name: "MOZA R5",
+    definition: "moza-r5",
+    kind: "wheel",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    notice: pitHouse
+      ? "Another program is using the wheel base's settings port; close MOZA Pit House and try again"
+      : undefined,
+    state: {
+      status: "ready",
+      capabilities: [
+        ...(pitHouse
+          ? []
+          : [
+              { kind: "wheel_range", degrees: r5.range, min: 90, max: 2700 } as const,
+              { kind: "ffb_strength", percent: r5.strength } as const,
+            ]),
+        { kind: "live_input", pedals: ["Clutch", "Brake", "Gas"] },
+      ],
+    },
+  };
+}
+
 const g535 = { sidetone: 30, eq: [0, 2, 0, -1, 3], off: 30 };
 const G535_HZ = [80, 240, 750, 2200, 6600];
 
@@ -662,6 +694,7 @@ function g535Controls(): DeviceControls {
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
+  if (d.vendor_id === 0x346e) return r5Controls(mode === "pit-house");
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
@@ -702,6 +735,11 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "wheel_range") g920.range = value.value;
     if (value.kind === "ffb_strength") g920.strength = value.value;
     return g920Controls();
+  }
+  if (d.vendor_id === 0x346e) {
+    if (value.kind === "wheel_range") r5.range = value.value;
+    if (value.kind === "ffb_strength") r5.strength = value.value;
+    return r5Controls();
   }
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) {
     if (value.kind === "sidetone") g535.sidetone = value.value;
@@ -866,7 +904,8 @@ export function mockAudioLevels(): { id: string; peak: number }[] {
 
 /** A wheel being driven gently: steering sways, gas and brake take turns. */
 export function mockInputs(d: Device): LiveInputs | null {
-  if (d.product_id !== 0xc24f) return null;
+  const moza = d.vendor_id === 0x346e;
+  if (d.product_id !== 0xc24f && !moza) return null;
   const t = performance.now() / 1000;
   const gas = Math.max(0, Math.sin(t * 0.9));
   const brake = Math.max(0, -Math.sin(t * 0.9)) * 0.7;
@@ -879,7 +918,7 @@ export function mockInputs(d: Device): LiveInputs | null {
     ],
     // Every so often one button is pressed, a different one each time, then the D-pad goes round.
     buttons: Math.sin(t * 2) > 0.6 ? [(Math.floor(t / Math.PI) % 25) + 1] : [],
-    button_count: 25,
+    button_count: moza ? 128 : 25,
     hat: Math.sin(t * 0.7) > 0.8 ? Math.floor(t * 2) % 8 : null,
   };
 }
