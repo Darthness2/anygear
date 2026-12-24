@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import viaKeyboards from "../../definitions/via/keyboards.tsv?raw";
 import razerMice from "../../definitions/razer/mice.tsv?raw";
 import razerKeyboards from "../../definitions/razer/keyboards.tsv?raw";
+import steelseries from "../../definitions/steelseries/mice.tsv?raw";
 import evidenceStatus from "../../definitions/evidence-status.tsv?raw";
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
 import {
@@ -21,7 +22,7 @@ import { WEB_CAVEAT } from "./webCaveat.ts";
 
 const ownFiles = import.meta.glob<string>("/definitions/*.toml", { query: "?raw", import: "default", eager: true });
 
-const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, razerKeyboards, evidence: evidenceStatus });
+const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, razerKeyboards, steelseries, evidence: evidenceStatus });
 const TESTED = DEVICES.filter((d) => d.tested).length;
 const NICHE = DEVICES.filter((d) => !d.common).length;
 const KINDS: Kind[] = ["mouse", "keyboard", "wheel"];

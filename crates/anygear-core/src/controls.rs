@@ -16,7 +16,7 @@ use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
     atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, keycodes, logitech,
-    logitech_buttons, logitech_wheel, razer, royuan, via, wooting,
+    logitech_buttons, logitech_wheel, razer, royuan, steelseries_mouse, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -542,6 +542,36 @@ fn blackshark_state(def: &Definition, device: &PhysicalDevice) -> Result<Control
     }
 }
 
+fn open_steelseries(
+    device: &PhysicalDevice,
+    protocol: &steelseries_mouse::Protocol,
+) -> Result<HidTransport, String> {
+    let Some(interface) = steelseries_mouse::collection(&device.interfaces, protocol) else {
+        return Err(if cfg!(target_arch = "wasm32") {
+            NEEDS_APP.into()
+        } else {
+            "Could not find the mouse's settings. Unplug it and plug it back in.".into()
+        });
+    };
+    HidTransport::open_one(interface).map_err(|e| format!("Could not open the mouse: {e}"))
+}
+
+fn steelseries_state(
+    def: &Definition,
+    device: &PhysicalDevice,
+    remembered: &store::Remembered,
+) -> Result<ControlsState, String> {
+    let protocol = def.steelseries.ok_or(NOT_ALLOWED)?;
+    let t = open_steelseries(device, protocol)?;
+    match steelseries_mouse::read_all(&t, protocol, remembered) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(steelseries_mouse::MouseError::NoReply) => Ok(ControlsState::NotResponding),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
 fn open_aula(device: &PhysicalDevice) -> Result<aula::Aula<HidTransport>, String> {
     aula::find(&device.interfaces, HidTransport::open_one).map_err(|e| capitalise(&e.to_string()))
 }
@@ -781,6 +811,16 @@ impl HidControls {
             Resolved::Wired(def) if def.family == "razer-headset" => {
                 Ok(wrap(def, false, blackshark_state(def, device)?))
             }
+            Resolved::Wired(def) if def.family == "steelseries-mouse" => {
+                let remembered = self
+                    .store
+                    .get(&store::device_key(device.vendor_id, device.product_id));
+                Ok(wrap(
+                    def,
+                    false,
+                    steelseries_state(def, device, &remembered)?,
+                ))
+            }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
                     .store
@@ -987,6 +1027,17 @@ impl HidControls {
         }
     }
 
+    /// Remembers settings the device can't report.
+    fn remember(&self, device: &PhysicalDevice, values: Vec<(String, u16)>) -> Result<(), String> {
+        let key = store::device_key(device.vendor_id, device.product_id);
+        for (name, stored) in values {
+            self.store
+                .set(&key, &name, stored)
+                .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
+        }
+        Ok(())
+    }
+
     fn wait_for_restart(
         &self,
         resolved: &Resolved,
@@ -1034,16 +1085,18 @@ impl HidControls {
                 self.apply_via(def, device, value)?;
             }
             (Resolved::Wired(def), value) if def.family == "razer" => {
-                let key = store::device_key(device.vendor_id, device.product_id);
-                for (name, stored) in apply_razer(def, device, value)? {
-                    self.store
-                        .set(&key, &name, stored)
-                        .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
-                }
+                self.remember(device, apply_razer(def, device, value)?)?;
             }
             (Resolved::Wired(def), value) if def.family == "razer-headset" => {
                 blackshark::apply(&open_blackshark(device)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "steelseries-mouse" => {
+                let protocol = def.steelseries.ok_or(NOT_ALLOWED)?;
+                let t = open_steelseries(device, protocol)?;
+                let changed = steelseries_mouse::apply(&t, protocol, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+                self.remember(device, changed)?;
             }
             (Resolved::Wired(def), value) if def.family == "aula-f75" => {
                 aula::apply(&open_aula(device)?, &value).map_err(|e| capitalise(&e.to_string()))?;

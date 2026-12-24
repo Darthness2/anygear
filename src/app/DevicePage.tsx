@@ -220,7 +220,7 @@ export function DevicePage({
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
   // Razer and Glorious mice always use their own DPI steps, and have no shift step.
-  const ownSteps = /^(razer|glorious)-/.test(controls?.definition ?? "");
+  const ownSteps = /^(razer|glorious|steelseries)-/.test(controls?.definition ?? "");
   const storeKey = `anygear.section.${device.vendor_id}:${device.product_id}`;
   const [picked, setPicked] = useState<SectionId | null>(() => {
     try {

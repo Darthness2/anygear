@@ -41,6 +41,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0xc262, manufacturer: "Logitech", product: "G920 Driving Force Racing Wheel", interfaces: [i(0, 0x01, 0x04), i(1, 0xff43, 0x0602)] },
   { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
   { vendor_id: 0x046d, product_id: 0xc0a8, manufacturer: "Logitech", product: "PRO X2 SUPERSTRIKE", interfaces: [i(0, 0x01, 0x02), i(2, 0xff00, 0x02)] },
+  { vendor_id: 0x1038, product_id: 0x1838, manufacturer: "SteelSeries", product: "SteelSeries Aerox 3 Wireless", interfaces: [i(0, 0x01, 0x02), i(3, 0xffc0, 0x01)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -688,7 +689,32 @@ function superstrikeControls(): DeviceControls {
   };
 }
 
+const aerox: { stages: { stages: number[]; default: number; shift: number }; hz: number | null } = { stages: { stages: [], default: 0, shift: 0 }, hz: null };
+
+/** A mouse that can't report its settings: nothing is shown until AnyGear sets it. */
+function aeroxControls(): DeviceControls {
+  return {
+    name: "SteelSeries Aerox 3 Wireless (dongle)",
+    definition: "steelseries-1838",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 65, charging: false },
+        { kind: "dpi_stages", ...aerox.stages, min: 100, max: 18000, step: 100 },
+        { kind: "polling_rate", hz: aerox.hz, choices: [125, 250, 500, 1000], changeable: true },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x1038) return aeroxControls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) return superstrikeControls();
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
@@ -732,6 +758,11 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "wheel_range") g920.range = value.value;
     if (value.kind === "ffb_strength") g920.strength = value.value;
     return g920Controls();
+  }
+  if (d.vendor_id === 0x1038) {
+    if (value.kind === "dpi_stages") aerox.stages = value.value;
+    if (value.kind === "polling_rate") aerox.hz = value.value;
+    return aeroxControls();
   }
   if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) {
     if (value.kind === "dpi") superstrike.dpi = value.value;

@@ -151,7 +151,10 @@ export function parseToml(text, file) {
 
 const rows = (tsv) => tsv.split("\n").filter((l) => l.trim() && !l.startsWith("#"));
 
-/** Every definition AnyGear bundles, by id: the TOML files, VIA's keyboards and Razer's mice. */
+/** The SteelSeries protocols that ask for the battery (steelseries_mouse.rs). */
+const STEELSERIES_BATTERY = /wireless|wired|^rival-650/;
+
+/** Every definition AnyGear bundles, by id: the TOML files, VIA's keyboards, Razer's and SteelSeries' mice. */
 export function loadDefinitions(root = ROOT) {
   const defs = new Map();
   const dir = join(root, "definitions");
@@ -174,6 +177,12 @@ export function loadDefinitions(root = ROOT) {
     if (poll?.trim()) caps.add("polling_rate");
     if (battery?.trim()) caps.add("battery");
     defs.set(`razer-${pid}`, { id: `razer-${pid}`, status: "untested", capabilities: caps, matches: [{ vendor_id: "1532", product_id: pid }] });
+  }
+  for (const line of rows(readFileSync(join(dir, "steelseries/mice.tsv"), "utf8"))) {
+    const [pid, , protocol] = line.split("\t");
+    const caps = new Set(["dpi_stages", "polling_rate"]);
+    if (STEELSERIES_BATTERY.test(protocol)) caps.add("battery");
+    defs.set(`steelseries-${pid}`, { id: `steelseries-${pid}`, status: "untested", capabilities: caps, matches: [{ vendor_id: "1038", product_id: pid }] });
   }
   return defs;
 }

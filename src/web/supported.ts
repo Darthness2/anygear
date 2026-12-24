@@ -114,10 +114,16 @@ export const RAZER_MICE = 117;
  */
 export const RAZER_KEYBOARDS = 48;
 
-/** Every device AnyGear has a definition for: its own files, Razer's mice and keyboards, and VIA keyboards. */
-export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + RAZER_KEYBOARDS + VIA_KEYBOARDS;
+/**
+ * How many SteelSeries mice AnyGear knows (definitions/steelseries/mice.tsv, from rivalcfg's data):
+ * their DPI steps, polling rate and battery. A test keeps this in step.
+ */
+export const STEELSERIES_MICE = 76;
 
-/** Devices verified on real hardware. VIA and Razer devices have none yet (all are untested). */
+/** Every device AnyGear has a definition for: its own files, Razer's and SteelSeries' lists, and VIA keyboards. */
+export const TOTAL_DEVICES = SUPPORTED.length + RAZER_MICE + RAZER_KEYBOARDS + STEELSERIES_MICE + VIA_KEYBOARDS;
+
+/** Devices verified on real hardware. VIA, Razer and SteelSeries devices have none yet (all are untested). */
 export const VERIFIED_DEVICES = SUPPORTED.filter((d) => d.tested).length;
 
 /** The rest, which were added from public facts and need someone to test them. */

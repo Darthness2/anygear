@@ -1,0 +1,186 @@
+# What rivalcfg 4.17.0 sends for each protocol: protocol, setting, value (DPI steps and the
+# selected one, or Hz), reports separated by commas. Checked by steelseries_mouse.rs.
+aerox-3	interface	3	
+aerox-3	dpi	800,1600,3200/1	00 2d 03 02 12 24 49
+aerox-3	dpi	1600/0	00 2d 01 01 24
+aerox-3	dpi	200,400,800,6400,7200/4	00 2d 05 05 04 08 12 94 a7
+aerox-3	rate	125	00 2b 04
+aerox-3	rate	250	00 2b 03
+aerox-3	rate	500	00 2b 02
+aerox-3	rate	1000	00 2b 01
+aerox-3	save		00 11 00
+aerox-wireless	interface	3	
+aerox-wireless	dpi	800,1600,3200/1	00 6d 03 01 09 12 26
+aerox-wireless	dpi	1600/0	00 6d 01 00 12
+aerox-wireless	dpi	200,400,800,6400,7200/4	00 6d 05 04 02 04 09 4c 56
+aerox-wireless	rate	125	00 6b 03
+aerox-wireless	rate	250	00 6b 02
+aerox-wireless	rate	500	00 6b 01
+aerox-wireless	rate	1000	00 6b 00
+aerox-wireless	save		00 51 00
+aerox-wireless	battery		00 d2
+aerox-wired	interface	3	
+aerox-wired	dpi	800,1600,3200/1	00 2d 03 01 09 12 26
+aerox-wired	dpi	1600/0	00 2d 01 00 12
+aerox-wired	dpi	200,400,800,6400,7200/4	00 2d 05 04 02 04 09 4c 56
+aerox-wired	rate	125	00 2b 03
+aerox-wired	rate	250	00 2b 02
+aerox-wired	rate	500	00 2b 01
+aerox-wired	rate	1000	00 2b 00
+aerox-wired	save		00 11 00
+aerox-wired	battery		00 92
+aerox-5	interface	3	
+aerox-5	dpi	800,1600,3200/1	00 2d 03 01 09 12 26
+aerox-5	dpi	1600/0	00 2d 01 00 12
+aerox-5	dpi	200,400,800,6400,7200/4	00 2d 05 04 02 04 09 4c 56
+aerox-5	rate	125	00 2b 04
+aerox-5	rate	250	00 2b 03
+aerox-5	rate	500	00 2b 02
+aerox-5	rate	1000	00 2b 01
+aerox-5	save		00 11 00
+kana-v2	interface	0	
+kana-v2	dpi	800,1600/0	00 03 01 07,00 03 02 05
+kana-v2	rate	125	00 04 00 04
+kana-v2	rate	250	00 04 00 03
+kana-v2	rate	500	00 04 00 02
+kana-v2	rate	1000	00 04 00 01
+kana-v2	save		00 09 00
+kinzu-v2	interface	0	
+kinzu-v2	dpi	1600,3200/0	00 03 01 02,00 03 02 01
+kinzu-v2	rate	125	00 04 00 04
+kinzu-v2	rate	250	00 04 00 03
+kinzu-v2	rate	500	00 04 00 02
+kinzu-v2	rate	1000	00 04 00 01
+kinzu-v2	save		00 09 00
+prime	interface	0	
+prime	dpi	800,1600,3200/1	00 61 03 01 10 00 20 00 40 00
+prime	dpi	1600/0	00 61 01 00 20 00
+prime	dpi	200,400,800,6400,7200/4	00 61 05 04 04 00 08 00 10 00 80 00 90 00
+prime	rate	125	00 5d 04
+prime	rate	250	00 5d 03
+prime	rate	500	00 5d 02
+prime	rate	1000	00 5d 01
+prime	save		00 59
+prime-mini	interface	3	
+prime-mini	dpi	800,1600,3200/1	00 2d 03 01 10 00 20 00 40 00
+prime-mini	dpi	1600/0	00 2d 01 00 20 00
+prime-mini	dpi	200,400,800,6400,7200/4	00 2d 05 04 04 00 08 00 10 00 80 00 90 00
+prime-mini	rate	125	00 2b 04
+prime-mini	rate	250	00 2b 03
+prime-mini	rate	500	00 2b 02
+prime-mini	rate	1000	00 2b 01
+prime-mini	save		00 11 00
+rival-300	interface	0	
+rival-300	dpi	1000,2000/0	00 03 01 14,00 03 02 28
+rival-300	rate	125	00 04 00 04
+rival-300	rate	250	00 04 00 03
+rival-300	rate	500	00 04 00 02
+rival-300	rate	1000	00 04 00 01
+rival-300	save		00 09 00
+rival-100	interface	0	
+rival-100	dpi	1000,2000/0	00 03 01 06,00 03 02 02
+rival-100	rate	125	00 04 00 04
+rival-100	rate	250	00 04 00 03
+rival-100	rate	500	00 04 00 02
+rival-100	rate	1000	00 04 00 01
+rival-100	save		00 09 00
+rival-110	interface	0	
+rival-110	dpi	1000,2000/0	00 03 01 16 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00,00 03 02 2e 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-110	rate	125	00 04 00 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-110	rate	250	00 04 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-110	rate	500	00 04 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-110	rate	1000	00 04 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-110	save		00 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+rival-3	interface	3	
+rival-3	dpi	800,1600,3200/1	00 0b 00 03 02 12 24 49
+rival-3	dpi	1600/0	00 0b 00 01 01 24
+rival-3	dpi	200,400,800,6400,7200/4	00 0b 00 05 05 04 08 12 94 a7
+rival-3	rate	125	00 04 00 04
+rival-3	rate	250	00 04 00 03
+rival-3	rate	500	00 04 00 02
+rival-3	rate	1000	00 04 00 01
+rival-3	save		00 09 00
+rival-3-gen-2	interface	3	
+rival-3-gen-2	dpi	800,1600,3200/1	00 34 03 02 12 12 24 24 49 49
+rival-3-gen-2	dpi	1600/0	00 34 01 01 24 24
+rival-3-gen-2	dpi	200,400,800,6400,7200/4	00 34 05 05 04 04 08 08 12 12 94 94 a7 a7
+rival-3-gen-2	rate	125	00 2b 04
+rival-3-gen-2	rate	250	00 2b 03
+rival-3-gen-2	rate	500	00 2b 02
+rival-3-gen-2	rate	1000	00 2b 01
+rival-3-gen-2	save		00 11 00
+rival-3-wireless	interface	3	
+rival-3-wireless	dpi	800,1600,3200/1	00 20 03 02 09 00 12 00 26 00
+rival-3-wireless	dpi	1600/0	00 20 01 01 12 00
+rival-3-wireless	dpi	200,400,800,6400,7200/4	00 20 05 05 02 00 04 00 09 00 4c 00 56 00
+rival-3-wireless	rate	125	00 17 03
+rival-3-wireless	rate	250	00 17 02
+rival-3-wireless	rate	500	00 17 01
+rival-3-wireless	rate	1000	00 17 00
+rival-3-wireless	save		00 09
+rival-3-wireless	battery		00 aa 01
+rival-3-wireless-gen-2	interface	3	
+rival-3-wireless-gen-2	dpi	800,1600,3200/1	00 2c 03 02 09 12 26 00 00 09 12 26 00 00
+rival-3-wireless-gen-2	dpi	1600/0	00 2c 01 01 12 00 00 00 00 12 00 00 00 00
+rival-3-wireless-gen-2	dpi	200,400,800,6400,7200/4	00 2c 05 05 02 04 09 4c 56 02 04 09 4c 56
+rival-3-wireless-gen-2	rate	125	00 17 03
+rival-3-wireless-gen-2	rate	250	00 17 02
+rival-3-wireless-gen-2	rate	500	00 17 01
+rival-3-wireless-gen-2	rate	1000	00 17 00
+rival-3-wireless-gen-2	save		00 09
+rival-3-wireless-gen-2	battery		00 aa 01
+rival-310	interface	0	
+rival-310	dpi	1000,2000/0	00 53 00 01 09 00 42,00 53 00 02 13 00 42
+rival-310	rate	125	00 54 00 04
+rival-310	rate	250	00 54 00 03
+rival-310	rate	500	00 54 00 02
+rival-310	rate	1000	00 54 00 01
+rival-310	save		00 59 00
+rival-5	interface	0	
+rival-5	dpi	800,1600,3200/1	00 2d 03 01 09 12 26
+rival-5	dpi	1600/0	00 2d 01 00 12
+rival-5	dpi	200,400,800,6400,7200/4	00 2d 05 04 02 04 09 4c 56
+rival-5	rate	125	00 2b 04
+rival-5	rate	250	00 2b 03
+rival-5	rate	500	00 2b 02
+rival-5	rate	1000	00 2b 01
+rival-5	save		00 11 00
+rival-600	interface	0	
+rival-600	dpi	1000,2000/0	00 03 00 01 09 00 42,00 03 00 02 13 00 42
+rival-600	rate	125	00 04 00 04
+rival-600	rate	250	00 04 00 03
+rival-600	rate	500	00 04 00 02
+rival-600	rate	1000	00 04 00 01
+rival-600	save		00 09 00
+rival-650-wireless	interface	0	
+rival-650-wireless	dpi	1000,2000/0	00 15 01 09,00 15 02 13
+rival-650-wireless	rate	125	00 17 04
+rival-650-wireless	rate	250	00 17 03
+rival-650-wireless	rate	500	00 17 02
+rival-650-wireless	rate	1000	00 17 01
+rival-650-wireless	save		00 09
+rival-650-wireless	battery		00 aa 01
+rival-650	interface	0	
+rival-650	dpi	1000,2000/0	00 15 01 09,00 15 02 13
+rival-650	rate	125	00 17 04
+rival-650	rate	250	00 17 03
+rival-650	rate	500	00 17 02
+rival-650	rate	1000	00 17 01
+rival-650	save		00 09
+rival-650	battery		00 aa 01
+sensei-ten	interface	0	
+sensei-ten	dpi	800,1600,3200/1	00 55 00 07 02 10 00 20 00 40 00
+sensei-ten	dpi	1600/0	00 55 00 01 01 20 00
+sensei-ten	dpi	200,400,800,6400,7200/4	00 55 00 1f 05 04 00 08 00 10 00 80 00 90 00
+sensei-ten	rate	125	00 54 00 04
+sensei-ten	rate	250	00 54 00 03
+sensei-ten	rate	500	00 54 00 02
+sensei-ten	rate	1000	00 54 00 01
+sensei-ten	save		00 59 00
+sensei-raw	interface	0	
+sensei-raw	dpi	1620,3240/0	00 03 01 12,00 03 02 24
+sensei-raw	rate	125	00 04 00 04
+sensei-raw	rate	250	00 04 00 03
+sensei-raw	rate	500	00 04 00 02
+sensei-raw	rate	1000	00 04 00 01
+sensei-raw	save		00 09 00

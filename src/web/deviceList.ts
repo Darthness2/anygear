@@ -1,7 +1,7 @@
 /**
  * Every device AnyGear can set up, for the website's device list (/devices). Built from the same
- * files the app uses (the TOML definitions, VIA's and Vial's keyboards, OpenRazer's mice and the
- * evidence library's status file), so the list can't drift from what the app accepts. Pure
+ * files the app uses (the TOML definitions, VIA's and Vial's keyboards, OpenRazer's and
+ * SteelSeries mice and the evidence library's status file), so the list can't drift from what the app accepts. Pure
  * functions, so the tests can feed them the files directly.
  */
 
@@ -37,7 +37,7 @@ export interface ListedDevice {
   /** What AnyGear can change or show, in plain words. */
   can: string[];
   /** Where the definition came from, for the small print. */
-  source: "anygear" | "via" | "razer";
+  source: "anygear" | "via" | "razer" | "steelseries";
 }
 
 /** Plain names for the capabilities a definition lists, in the order they're shown. */
@@ -155,6 +155,19 @@ export function fromRazer(tsv: string): ListedDevice[] {
   });
 }
 
+/** The SteelSeries protocols that ask for the battery (steelseries_mouse.rs). */
+const STEELSERIES_BATTERY = /wireless|wired|^rival-650/;
+
+/** definitions/steelseries/mice.tsv: SteelSeries mice, from rivalcfg's facts. */
+export function fromSteelSeries(tsv: string): ListedDevice[] {
+  return rows(tsv).map((line) => {
+    const [pid, name, protocol] = line.split("\t");
+    const caps = new Set(["dpi_stages", "polling_rate"]);
+    if (STEELSERIES_BATTERY.test(protocol)) caps.add("battery");
+    return { ...NO_EVIDENCE, id: `steelseries-${pid}`, name, kind: "mouse", common: true, ids: [`1038:${pid}`], receiver: false, can: plain(caps), source: "steelseries" };
+  });
+}
+
 export interface Evidence {
   status: Status;
   verified: string[];
@@ -203,8 +216,8 @@ function withEvidence(d: ListedDevice, e: Evidence | undefined): ListedDevice {
 
 const RANK: Record<Status, number> = { confirmed: 2, experimental: 1, untested: 0 };
 
-/** Among untested devices: AnyGear's own definitions, then Razer's mice, then known keyboard makers, then the rest. */
-const reach = (d: ListedDevice) => (!d.common ? 0 : d.source === "anygear" ? 3 : d.source === "razer" ? 2 : 1);
+/** Among untested devices: AnyGear's own definitions, then Razer's and SteelSeries' mice, then known keyboard makers, then the rest. */
+const reach = (d: ListedDevice) => (!d.common ? 0 : d.source === "anygear" ? 3 : d.source === "razer" || d.source === "steelseries" ? 2 : 1);
 
 /** Everything: tested devices first, then devices most people know, then by name. */
 /** definitions/razer/keyboards.tsv: Razer keyboards and keypads, lighting only. */
@@ -215,13 +228,14 @@ export function fromRazerKeyboards(tsv: string): ListedDevice[] {
   });
 }
 
-export function allDevices(sources: { toml: string[]; via: string; razer: string; razerKeyboards?: string; evidence?: string }): ListedDevice[] {
+export function allDevices(sources: { toml: string[]; via: string; razer: string; razerKeyboards?: string; steelseries?: string; evidence?: string }): ListedDevice[] {
   const evidence = parseEvidence(sources.evidence ?? "");
   const all = [
     ...sources.toml.map(fromToml).filter((d): d is ListedDevice => d !== null),
     ...fromVia(sources.via),
     ...fromRazer(sources.razer),
     ...fromRazerKeyboards(sources.razerKeyboards ?? ""),
+    ...fromSteelSeries(sources.steelseries ?? ""),
   ].map((d) => withEvidence(d, evidence.get(d.id)));
   const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
   return all.sort(

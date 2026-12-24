@@ -1,0 +1,79 @@
+# SteelSeries mice whose DPI steps and polling rate AnyGear can set: product ID (vendor 1038), name
+# and the protocol the mouse speaks (its commands are in crates/anygear-core/src/steelseries_mouse.rs).
+# Facts from rivalcfg 4.17.0 (WTFPL, https://github.com/flozz/rivalcfg), no code. Untested.
+1836	SteelSeries Aerox 3	aerox-3
+1838	SteelSeries Aerox 3 Wireless (dongle)	aerox-wireless
+183a	SteelSeries Aerox 3 Wireless (cable)	aerox-wired
+1878	SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition (dongle)	aerox-wireless
+187a	SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition (cable)	aerox-wired
+1850	SteelSeries Aerox 5	aerox-5
+1852	SteelSeries Aerox 5 Wireless (dongle)	aerox-wireless
+1854	SteelSeries Aerox 5 Wireless (cable)	aerox-wired
+185c	SteelSeries Aerox 5 Wireless Destiny 2 Edition (dongle)	aerox-wireless
+185e	SteelSeries Aerox 5 Wireless Destiny 2 Edition (cable)	aerox-wired
+1860	SteelSeries Aerox 5 Wireless Diablo IV Edition (dongle)	aerox-wireless
+1862	SteelSeries Aerox 5 Wireless Diablo IV Edition (cable)	aerox-wired
+1858	SteelSeries Aerox 9 Wireless (dongle)	aerox-wireless
+185a	SteelSeries Aerox 9 Wireless (cable)	aerox-wired
+1874	SteelSeries Aerox 9 Wireless WOW Edition (dongle)	aerox-wireless
+1876	SteelSeries Aerox 9 Wireless WOW Edition (cable)	aerox-wired
+137a	SteelSeries Kana v2	kana-v2
+1366	SteelSeries Kinzu v2	kinzu-v2
+1378	SteelSeries Kinzu v2	kinzu-v2
+182e	SteelSeries Prime	prime
+1856	SteelSeries Prime CS:GO Neo Noir Edition	prime
+184d	SteelSeries Prime Mini	prime-mini
+1848	SteelSeries Prime Mini Wireless (dongle)	aerox-wireless
+184a	SteelSeries Prime Mini Wireless (cable)	aerox-wired
+182a	SteelSeries Prime Rainbow 6 Siege Black Ice Edition	prime
+1840	SteelSeries Prime Wireless (dongle)	aerox-wireless
+1842	SteelSeries Prime Wireless (cable)	aerox-wired
+182c	SteelSeries Prime+	prime
+1384	SteelSeries Rival	rival-300
+1702	SteelSeries Rival 100	rival-100
+170a	SteelSeries Rival 100 (Dell China)	rival-100
+170c	SteelSeries Rival 100 Dota 2 Edition (Lenovo)	rival-100
+170b	SteelSeries Rival 100 Dota 2 Edition (retail)	rival-100
+1708	SteelSeries Rival 100 PC Bang	rival-100
+1814	SteelSeries Rival 105	rival-100
+1816	SteelSeries Rival 106	rival-110
+1729	SteelSeries Rival 110	rival-110
+1824	SteelSeries Rival 3	rival-3
+184c	SteelSeries Rival 3 (firmware 0.37)	rival-3
+1870	SteelSeries Rival 3 Gen 2	rival-3-gen-2
+1830	SteelSeries Rival 3 Wireless (dongle)	rival-3-wireless
+1872	SteelSeries Rival 3 Wireless Gen 2 (dongle)	rival-3-wireless-gen-2
+1710	SteelSeries Rival 300	rival-300
+1714	SteelSeries Rival 300 Acer Predator Edition	rival-300
+1394	SteelSeries Rival 300 CS:GO Fade Edition	rival-300
+1716	SteelSeries Rival 300 CS:GO Fade Edition (stm32)	rival-300
+171a	SteelSeries Rival 300 CS:GO Hyper Beast Edition	rival-300
+171c	SteelSeries Rival 300 Evil Geniuses Edition	rival-300
+1712	SteelSeries Rival 300 Fallout 4 Edition	rival-300
+1718	SteelSeries Rival 300 HP OMEN Edition	rival-300
+1810	SteelSeries Rival 300S	rival-110
+1720	SteelSeries Rival 310	rival-310
+171e	SteelSeries Rival 310 CS:GO Howl Edition	rival-310
+1736	SteelSeries Rival 310 PUBG Edition	rival-310
+183c	SteelSeries Rival 5	rival-5
+183e	SteelSeries Rival 5 Destiny Edition	rival-5
+170e	SteelSeries Rival 500	rival-600
+1724	SteelSeries Rival 600	rival-600
+172e	SteelSeries Rival 600 Dota 2 Edition	rival-600
+1726	SteelSeries Rival 650 Wireless (dongle)	rival-650-wireless
+172b	SteelSeries Rival 650 Wireless (cable)	rival-650
+1700	SteelSeries Rival 700	rival-600
+1730	SteelSeries Rival 710	rival-600
+1706	SteelSeries Rival 95	rival-100
+1707	SteelSeries Rival 95 MSI Edition	rival-100
+1704	SteelSeries Rival 95 PC Bang	rival-100
+1392	SteelSeries Rival Dota 2 Edition	rival-300
+1722	SteelSeries Sensei 310	rival-310
+1832	SteelSeries Sensei TEN	sensei-ten
+1834	SteelSeries Sensei TEN CS:GO Neon Rider Edition	sensei-ten
+1369	SteelSeries Sensei [RAW]	sensei-raw
+136f	SteelSeries Sensei [RAW] CoD Black Ops II Edition	sensei-raw
+1362	SteelSeries Sensei [RAW] Diablo III Edition	sensei-raw
+136d	SteelSeries Sensei [RAW] Guild Wars 2 Edition	sensei-raw
+1390	SteelSeries Sensei [RAW] Heroes of the Storm Edition	sensei-raw
+1380	SteelSeries Sensei [RAW] World of Tanks Edition	sensei-raw
