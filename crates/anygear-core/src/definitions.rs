@@ -80,6 +80,10 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/logitech-g-pro-x-superlight-2.toml"),
     ),
     (
+        "logitech-pro-x2-superstrike.toml",
+        include_str!("../../../definitions/logitech-pro-x2-superstrike.toml"),
+    ),
+    (
         "logitech-g-pro-2.toml",
         include_str!("../../../definitions/logitech-g-pro-2.toml"),
     ),
@@ -397,6 +401,7 @@ pub const CAPABILITIES: &[&str] = &[
     "auto_off",
     "ffb_strength",
     "debounce",
+    "click_feel",
 ];
 
 /// Capabilities that address single keys, so need the key matrix.
@@ -575,6 +580,7 @@ impl Definition {
             CapabilityState::KeyMap { .. } => "key_map",
             CapabilityState::DpiStages { .. } => "dpi_stages",
             CapabilityState::MouseButtons { .. } => "mouse_buttons",
+            CapabilityState::ClickFeel { .. } => "click_feel",
             CapabilityState::RevLights { .. } => "rev_lights",
             CapabilityState::FfbLut => "ffb_lut",
         })
@@ -649,6 +655,10 @@ impl Definition {
                 self.allows_name("equalizer") && !gains.is_empty() && gains.len() <= 20
             }
             CapabilityValue::AutoOff(_) => self.allows_name("auto_off"),
+            // The driver checks the levels against the mouse's own.
+            CapabilityValue::ClickFeel { button, .. } => {
+                self.allows_name("click_feel") && *button < 2
+            }
             CapabilityValue::Dpi(dpi) => {
                 self.allows_name("dpi")
                     && self

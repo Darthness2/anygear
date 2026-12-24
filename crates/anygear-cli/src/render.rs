@@ -257,6 +257,17 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                         stages.get(usize::from(*default)).copied().unwrap_or(0),
                         stages.get(usize::from(*shift)).copied().unwrap_or(0)
                     ),
+                    CapabilityState::ClickFeel { buttons, .. } => format!(
+                        "Clicks           {}",
+                        buttons
+                            .iter()
+                            .map(|b| format!(
+                                "{}: actuation {}, rapid trigger {}, strength {}",
+                                b.name, b.actuation, b.rapid_trigger, b.haptics
+                            ))
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ),
                     CapabilityState::MouseButtons { buttons } => format!(
                         "Buttons          {}",
                         buttons

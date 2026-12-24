@@ -10,6 +10,7 @@ import { KeymapCard, originalFrom, type Original } from "./keymap.tsx";
 import { physicalKeys } from "./keys.ts";
 import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
+import { ClickFeelCard } from "./clicks.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { DeviceTest } from "./DeviceTest.tsx";
@@ -431,6 +432,8 @@ export function DevicePage({
                   );
                 case "mouse_buttons":
                   return <ButtonsCard key={cap.kind} cap={cap} onboard={onboard} busy={busy} apply={apply} />;
+                case "click_feel":
+                  return <ClickFeelCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "polling_rate":
                   // A keyboard's polling rate sits with its other settings.
                   return controls?.kind === "keyboard" ? null : <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;

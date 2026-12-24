@@ -150,6 +150,26 @@ pub enum CapabilityState {
     MouseButtons {
         buttons: Vec<MouseButton>,
     },
+    /// Analog main buttons: when they click, their rapid trigger and how the click feels, each
+    /// in the mouse's own levels from 1 (haptics from 0, off) to its maximum.
+    ClickFeel {
+        buttons: Vec<ClickButton>,
+        actuation_max: u8,
+        rapid_trigger_max: u8,
+        haptics_max: u8,
+    },
+}
+
+/// One analog mouse button.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClickButton {
+    pub name: String,
+    /// How far it goes down before it clicks; 1 is the shortest.
+    pub actuation: u8,
+    /// How far it moves back up to let go; 1 is the shortest.
+    pub rapid_trigger: u8,
+    /// How strong the click feels; 0 is off.
+    pub haptics: u8,
 }
 
 /// One mouse button and what it does.
@@ -470,6 +490,13 @@ pub enum CapabilityValue {
     MouseButton {
         button: u8,
         action: ButtonAction,
+    },
+    /// Sets one analog mouse button's levels (`button` counts from 0).
+    ClickFeel {
+        button: u8,
+        actuation: u8,
+        rapid_trigger: u8,
+        haptics: u8,
     },
 }
 

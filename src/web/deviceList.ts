@@ -55,6 +55,7 @@ const CAN: [string, string][] = [
   ["dpi", "DPI"],
   ["dpi_stages", "DPI steps"],
   ["mouse_buttons", "Button remapping"],
+  ["click_feel", "Click feel"],
   ["onboard_memory", "Onboard memory"],
   ["wheel_range", "Rotation range"],
   ["wheel_centering", "Centring"],

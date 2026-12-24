@@ -436,6 +436,12 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
                 }
             })?;
         }
+        CapabilityValue::ClickFeel {
+            button,
+            actuation,
+            rapid_trigger,
+            haptics,
+        } => crate::logitech_buttons::set(dev, button, [actuation, rapid_trigger, haptics])?,
         CapabilityValue::WheelRange(degrees) => {
             crate::logitech_hidpp_wheel::set_range(dev, degrees)?
         }

@@ -600,6 +600,17 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
                 default: *default,
                 shift: *shift,
             }),
+            CapabilityState::ClickFeel { buttons, .. } => out.extend(
+                buttons
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| CapabilityValue::ClickFeel {
+                        button: i as u8,
+                        actuation: b.actuation,
+                        rapid_trigger: b.rapid_trigger,
+                        haptics: b.haptics,
+                    }),
+            ),
             // A button doing something AnyGear doesn't change (a macro, say) is left out.
             CapabilityState::MouseButtons { buttons } => out.extend(
                 buttons
@@ -646,6 +657,7 @@ fn rank(v: &CapabilityValue) -> u8 {
         | CapabilityValue::MouseButton { .. } => 2,
         CapabilityValue::KeyPair(_) | CapabilityValue::ClearKeyPair(_) => 3,
         CapabilityValue::Actuation { .. }
+        | CapabilityValue::ClickFeel { .. }
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. } => 4,
         CapabilityValue::Lighting { .. } => 5,

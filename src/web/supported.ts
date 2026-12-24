@@ -16,6 +16,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g-pro-wireless", name: "Logitech G Pro Wireless", kind: "mouse", tested: false },
   { id: "logitech-g-pro-x-superlight-2", name: "Logitech G Pro X Superlight 2", kind: "mouse", tested: false },
   { id: "logitech-g-pro-2", name: "Logitech G Pro 2 Lightspeed", kind: "mouse", tested: false },
+  { id: "logitech-pro-x2-superstrike", name: "Logitech PRO X2 Superstrike", kind: "mouse", tested: false },
   { id: "logitech-g203", name: "Logitech G102 / G203", kind: "mouse", tested: false },
   { id: "logitech-g302", name: "Logitech G302 Daedalus Prime", kind: "mouse", tested: false },
   { id: "logitech-g303", name: "Logitech G303 Daedalus Apex", kind: "mouse", tested: false },

@@ -4146,6 +4146,29 @@ a.titlebar-brand {
 }
 
 /* A headset's equaliser: one upright slider per band. */
+.click-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.click-level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.click-level .slider {
+  margin-top: auto;
+}
+
+.click-level-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
 .eq {
   display: grid;
   grid-auto-flow: column;

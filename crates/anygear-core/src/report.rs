@@ -330,6 +330,48 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
                     ));
                 }
             }
+            CapabilityState::ClickFeel {
+                buttons,
+                actuation_max,
+                rapid_trigger_max,
+                haptics_max,
+            } => {
+                checks.push(read(
+                    "click_feel",
+                    format!("Click settings of {} buttons", buttons.len()),
+                    Some(
+                        !buttons.is_empty()
+                            && buttons.iter().all(|b| {
+                                (1..=*actuation_max).contains(&b.actuation)
+                                    && (1..=*rapid_trigger_max).contains(&b.rapid_trigger)
+                                    && b.haptics <= *haptics_max
+                            }),
+                    ),
+                ));
+                // The right button's click strength: easy to feel, and it still clicks.
+                if let Some((i, b)) = buttons.iter().enumerate().next_back() {
+                    let to = if b.haptics > 0 { 0 } else { *haptics_max };
+                    let value = |haptics| CapabilityValue::ClickFeel {
+                        button: i as u8,
+                        actuation: b.actuation,
+                        rapid_trigger: b.rapid_trigger,
+                        haptics,
+                    };
+                    checks.push(write(
+                        "click_feel",
+                        value(to),
+                        value(b.haptics),
+                        json!(format!("{} click strength {to}", b.name)),
+                        json!(format!("{} click strength {}", b.name, b.haptics)),
+                        format!(
+                            "The {} button's click strength is now {to} (it was {}). Press it: does the click feel {}?",
+                            b.name.to_lowercase(),
+                            b.haptics,
+                            if to == 0 { "gone" } else { "stronger" }
+                        ),
+                    ));
+                }
+            }
             // The wheel can't report its range: only one AnyGear set can be put back.
             CapabilityState::WheelRange {
                 degrees: Some(d),
@@ -611,6 +653,17 @@ pub fn read_back(value: &CapabilityValue, state: &[CapabilityState]) -> bool {
         ) => zones
             .iter()
             .any(|z| &z.id == zone && z.brightness == *brightness),
+        (
+            CapabilityValue::ClickFeel {
+                button,
+                actuation,
+                rapid_trigger,
+                haptics,
+            },
+            CapabilityState::ClickFeel { buttons, .. },
+        ) => buttons.get(usize::from(*button)).is_some_and(|b| {
+            (b.actuation, b.rapid_trigger, b.haptics) == (*actuation, *rapid_trigger, *haptics)
+        }),
         (CapabilityValue::KeyMap { layer, keys }, CapabilityState::KeyMap { layers, .. }) => layers
             .get(usize::from(*layer))
             .is_some_and(|l| keys.iter().all(|k| l.keys.contains(k))),

@@ -19,6 +19,7 @@ pub mod hidpp;
 pub mod joystick;
 pub mod keycodes;
 pub mod logitech;
+pub mod logitech_buttons;
 pub mod logitech_headset;
 pub mod logitech_hidpp_wheel;
 pub mod logitech_lights;

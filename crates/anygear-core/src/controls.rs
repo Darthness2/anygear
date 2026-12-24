@@ -15,8 +15,8 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, ffb, glorious, keycodes, logitech, logitech_wheel, razer,
-    royuan, via, wooting,
+    atk, aula, aula_hero, aula_hfd, ffb, glorious, keycodes, logitech, logitech_buttons,
+    logitech_wheel, razer, royuan, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -203,7 +203,15 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
 }
 
 fn hidpp_state(def: &Definition, dev: &mut Hidpp<HidTransport>) -> Result<ControlsState, String> {
-    match logitech::read_all(dev) {
+    let mut read = logitech::read_all(dev);
+    // Only mice known to have analog buttons are asked about them.
+    if let (Ok(caps), true) = (&mut read, def.allows_name("click_feel")) {
+        match logitech_buttons::read(dev) {
+            Ok(clicks) => caps.extend(clicks),
+            Err(e) => read = Err(e),
+        }
+    }
+    match read {
         Ok(caps) => Ok(ControlsState::Ready {
             capabilities: caps
                 .into_iter()

@@ -212,6 +212,14 @@ export interface MouseButton {
   action: ButtonAction;
 }
 
+/** Mirrors `anygear_core::ClickButton`: one analog mouse button. */
+export interface ClickButton {
+  name: string;
+  actuation: number;
+  rapid_trigger: number;
+  haptics: number;
+}
+
 /** Mirrors `anygear_core::CapabilityState`. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
@@ -246,7 +254,9 @@ export type CapabilityState =
   | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[]; layout_options?: number }
   /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
   | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }
-  | { kind: "mouse_buttons"; buttons: MouseButton[] };
+  | { kind: "mouse_buttons"; buttons: MouseButton[] }
+  /** Analog main buttons, in the mouse's own levels from 1 (`haptics` from 0, off) to each maximum. */
+  | { kind: "click_feel"; buttons: ClickButton[]; actuation_max: number; rapid_trigger_max: number; haptics_max: number };
 
 /** One equaliser band: its centre frequency and gain. */
 export interface EqBand {
@@ -280,7 +290,8 @@ export type CapabilityValue =
   | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } }
   | { kind: "layout_options"; value: number }
   | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
-  | { kind: "mouse_button"; value: { button: number; action: ButtonAction } };
+  | { kind: "mouse_button"; value: { button: number; action: ButtonAction } }
+  | { kind: "click_feel"; value: { button: number; actuation: number; rapid_trigger: number; haptics: number } };
 
 /** definitions/evidence-status.tsv for one model, as the service sends it. */
 export interface Evidence {

@@ -40,6 +40,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x1532, product_id: 0x024e, manufacturer: "Razer", product: "Razer BlackWidow V3", interfaces: [i(0, 0x01, 0x06), i(2, 0x01, 0x02)] },
   { vendor_id: 0x046d, product_id: 0xc262, manufacturer: "Logitech", product: "G920 Driving Force Racing Wheel", interfaces: [i(0, 0x01, 0x04), i(1, 0xff43, 0x0602)] },
   { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
+  { vendor_id: 0x046d, product_id: 0xc0a8, manufacturer: "Logitech", product: "PRO X2 SUPERSTRIKE", interfaces: [i(0, 0x01, 0x02), i(2, 0xff00, 0x02)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -659,7 +660,36 @@ function g535Controls(): DeviceControls {
   };
 }
 
+const superstrike = {
+  dpi: 800,
+  hz: 1000,
+  clicks: ["Left", "Right"].map((name) => ({ name, actuation: 5, rapid_trigger: 3, haptics: 3 })),
+};
+
+function superstrikeControls(): DeviceControls {
+  return {
+    name: "Logitech PRO X2 Superstrike",
+    definition: "logitech-pro-x2-superstrike",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 88, charging: true },
+        { kind: "dpi", value: superstrike.dpi, choices: DPI_CHOICES, changeable: true },
+        { kind: "polling_rate", hz: superstrike.hz, choices: [125, 250, 500, 1000], changeable: true },
+        { kind: "click_feel", buttons: superstrike.clicks.map((b) => ({ ...b })), actuation_max: 10, rapid_trigger_max: 5, haptics_max: 5 },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) return superstrikeControls();
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
@@ -702,6 +732,15 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "wheel_range") g920.range = value.value;
     if (value.kind === "ffb_strength") g920.strength = value.value;
     return g920Controls();
+  }
+  if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) {
+    if (value.kind === "dpi") superstrike.dpi = value.value;
+    if (value.kind === "polling_rate") superstrike.hz = value.value;
+    if (value.kind === "click_feel") {
+      const { button, ...levels } = value.value;
+      Object.assign(superstrike.clicks[button], levels);
+    }
+    return superstrikeControls();
   }
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) {
     if (value.kind === "sidetone") g535.sidetone = value.value;
