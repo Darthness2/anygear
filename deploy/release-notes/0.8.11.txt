@@ -1,0 +1,11 @@
+AnyGear 0.8.11 fixes the MOZA R5 wheel base, after the first try on a real one showed no pedals and a live wheel that stood still.
+
+Fixed, not tried on a real R5 yet
+- Gas, brake and clutch now show in the Pedals section and move as you press them.
+- The live wheel now listens for the position the R5 sends, instead of asking for it.
+- With MOZA Pit House open, the R5 used to be replaced by an error. It now stays on screen with its live wheel, pedals and buttons, and a note says to close Pit House to change its settings.
+- If any wheel can't be read, its page now says why instead of waiting forever.
+
+If you have an R5, Test this device tells us how it went.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
