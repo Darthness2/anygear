@@ -4196,6 +4196,12 @@ a.titlebar-brand {
   background: var(--line-strong);
 }
 
+/* The shared thumb is centred for a slider lying down; standing up, it moves sideways instead. */
+.eq-slider::-webkit-slider-thumb {
+  margin-top: 0;
+  margin-left: -7.5px;
+}
+
 .eq-slider::-moz-range-track {
   width: 3px;
   height: 100%;

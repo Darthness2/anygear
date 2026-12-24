@@ -16,6 +16,7 @@ pub mod discovery;
 pub mod ffb;
 pub mod files;
 pub mod glorious;
+pub mod headsets;
 pub mod hidpp;
 pub mod joystick;
 pub mod keycodes;

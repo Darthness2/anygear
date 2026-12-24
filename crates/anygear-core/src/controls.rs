@@ -15,7 +15,7 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, keycodes, logitech,
+    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, headsets, keycodes, logitech,
     logitech_buttons, logitech_wheel, razer, royuan, steelseries_mouse, via, wooting,
 };
 
@@ -572,6 +572,44 @@ fn steelseries_state(
     }
 }
 
+/// Opens a headset that answers. `Ok(None)` when it is off.
+fn open_headset(
+    def: &Definition,
+    device: &PhysicalDevice,
+) -> Result<Option<headsets::Headset<HidTransport>>, String> {
+    let protocol = def
+        .protocol
+        .as_deref()
+        .and_then(headsets::Protocol::named)
+        .ok_or(NOT_ALLOWED)?;
+    match headsets::Headset::find(&device.interfaces, protocol, HidTransport::open_one) {
+        Ok(Some(headset)) => Ok(Some(headset)),
+        Ok(None) if cfg!(target_arch = "wasm32") => Err(NEEDS_APP.into()),
+        Ok(None) => {
+            Err("Could not find the headset's settings. Unplug it and plug it back in.".into())
+        }
+        Err(headsets::HeadsetError::NoReply) => Ok(None),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
+fn headset_state(
+    def: &Definition,
+    device: &PhysicalDevice,
+    remembered: &store::Remembered,
+) -> Result<ControlsState, String> {
+    Ok(match open_headset(def, device)? {
+        Some(headset) => ControlsState::Ready {
+            capabilities: headset
+                .state(remembered)
+                .into_iter()
+                .filter(|c| def.allows_state(c))
+                .collect(),
+        },
+        None => ControlsState::NotResponding,
+    })
+}
+
 fn open_aula(device: &PhysicalDevice) -> Result<aula::Aula<HidTransport>, String> {
     aula::find(&device.interfaces, HidTransport::open_one).map_err(|e| capitalise(&e.to_string()))
 }
@@ -820,6 +858,12 @@ impl HidControls {
                     false,
                     steelseries_state(def, device, &remembered)?,
                 ))
+            }
+            Resolved::Wired(def) if def.family == "headset" => {
+                let remembered = self
+                    .store
+                    .get(&store::device_key(device.vendor_id, device.product_id));
+                Ok(wrap(def, false, headset_state(def, device, &remembered)?))
             }
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
@@ -1095,6 +1139,13 @@ impl HidControls {
                 let protocol = def.steelseries.ok_or(NOT_ALLOWED)?;
                 let t = open_steelseries(device, protocol)?;
                 let changed = steelseries_mouse::apply(&t, protocol, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+                self.remember(device, changed)?;
+            }
+            (Resolved::Wired(def), value) if def.family == "headset" => {
+                let changed = open_headset(def, device)?
+                    .ok_or(headsets::HeadsetError::NoReply)
+                    .and_then(|h| h.apply(&value))
                     .map_err(|e| capitalise(&e.to_string()))?;
                 self.remember(device, changed)?;
             }

@@ -87,7 +87,7 @@ export function EqualizerCard({ cap, busy, apply }: { cap: Cap<"equalizer">; bus
         </button>
       }
     >
-      <p className="card-note">Saved in the headset, so it sounds the same on every computer and console.</p>
+      <p className="card-note">Set in the headset itself, so it changes the sound of every app and game.</p>
       <div className="eq" role="group" aria-label="Equaliser bands">
         {cap.bands.map((band, i) => (
           <label key={band.hz} className="eq-band">

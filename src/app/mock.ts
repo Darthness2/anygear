@@ -42,6 +42,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
   { vendor_id: 0x046d, product_id: 0xc0a8, manufacturer: "Logitech", product: "PRO X2 SUPERSTRIKE", interfaces: [i(0, 0x01, 0x02), i(2, 0xff00, 0x02)] },
   { vendor_id: 0x1038, product_id: 0x1838, manufacturer: "SteelSeries", product: "SteelSeries Aerox 3 Wireless", interfaces: [i(0, 0x01, 0x02), i(3, 0xffc0, 0x01)] },
+  { vendor_id: 0x1038, product_id: 0x2232, manufacturer: "SteelSeries", product: "Arctis Nova 5", interfaces: [i(3, 0xffc0, 0x01)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -713,8 +714,34 @@ function aeroxControls(): DeviceControls {
   };
 }
 
+const nova5: { sidetone: number | null; eq: (number | null)[]; off: number | null } = { sidetone: null, eq: Array(10).fill(null), off: null };
+const NOVA5_HZ = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+/** A headset that can only report its battery. */
+function nova5Controls(): DeviceControls {
+  return {
+    name: "SteelSeries Arctis Nova 5",
+    definition: "steelseries-arctis-nova-5",
+    kind: "headset",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 61, charging: false },
+        { kind: "sidetone", percent: nova5.sidetone, levels: 10 },
+        { kind: "equalizer", bands: NOVA5_HZ.map((hz, i) => ({ hz, db: nova5.eq[i] })), min: -10, max: 10 },
+        { kind: "auto_off", minutes: nova5.off, choices: [0, 5, 10, 15, 30, 45, 60, 90] },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
-  if (d.vendor_id === 0x1038) return aeroxControls();
+  if (d.vendor_id === 0x1038) return d.product_id === 0x2232 ? nova5Controls() : aeroxControls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) return superstrikeControls();
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
@@ -760,6 +787,12 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     return g920Controls();
   }
   if (d.vendor_id === 0x1038) {
+    if (d.product_id === 0x2232) {
+      if (value.kind === "sidetone") nova5.sidetone = value.value;
+      if (value.kind === "equalizer") nova5.eq = [...value.value];
+      if (value.kind === "auto_off") nova5.off = value.value;
+      return nova5Controls();
+    }
     if (value.kind === "dpi_stages") aerox.stages = value.value;
     if (value.kind === "polling_rate") aerox.hz = value.value;
     return aeroxControls();

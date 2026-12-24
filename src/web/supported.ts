@@ -91,6 +91,17 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "logitech-g935", name: "Logitech G935", kind: "headset", tested: false },
   { id: "logitech-pro-x-wireless-headset", name: "Logitech PRO X Wireless Headset", kind: "headset", tested: false },
   { id: "razer-blackshark-v2-pro", name: "Razer BlackShark V2 Pro (2023)", kind: "headset", tested: false },
+  { id: "steelseries-arctis-1", name: "SteelSeries Arctis 1 Wireless, 7P and 7X", kind: "headset", tested: false },
+  { id: "steelseries-arctis-7", name: "SteelSeries Arctis 7 and Arctis Pro", kind: "headset", tested: false },
+  { id: "steelseries-arctis-7-plus", name: "SteelSeries Arctis 7+", kind: "headset", tested: false },
+  { id: "steelseries-arctis-nova-3", name: "SteelSeries Arctis Nova 3", kind: "headset", tested: false },
+  { id: "steelseries-arctis-nova-5", name: "SteelSeries Arctis Nova 5", kind: "headset", tested: false },
+  { id: "steelseries-arctis-nova-7", name: "SteelSeries Arctis Nova 7", kind: "headset", tested: false },
+  { id: "steelseries-arctis-nova-pro-wireless", name: "SteelSeries Arctis Nova Pro Wireless", kind: "headset", tested: false },
+  { id: "hyperx-cloud-alpha-wireless", name: "HyperX Cloud Alpha Wireless", kind: "headset", tested: false },
+  { id: "hyperx-cloud-flight", name: "HyperX Cloud Flight", kind: "headset", tested: false },
+  { id: "hyperx-cloud-3", name: "HyperX Cloud III", kind: "headset", tested: false },
+  { id: "audeze-maxwell", name: "Audeze Maxwell", kind: "headset", tested: false },
   { id: "logitech-driving-force-gt", name: "Logitech Driving Force GT", kind: "wheel", tested: false },
   { id: "logitech-g25", name: "Logitech G25", kind: "wheel", tested: false },
   { id: "logitech-g27", name: "Logitech G27", kind: "wheel", tested: false },
@@ -129,10 +140,10 @@ export const VERIFIED_DEVICES = SUPPORTED.filter((d) => d.tested).length;
 /** The rest, which were added from public facts and need someone to test them. */
 export const NEED_TESTERS = TOTAL_DEVICES - VERIFIED_DEVICES;
 
-/** "about 2,300": a count rounded to the hundred, for sentences where the exact number would date. */
+/** "about 2,500": a count rounded to the hundred, for sentences where the exact number would date. */
 export const about = (n: number) => `about ${(Math.round(n / 100) * 100).toLocaleString("en")}`;
 
-/** The honest one-line claim: "3 verified on real hardware, about 2,300 need testers". */
+/** The honest one-line claim: "3 verified on real hardware, about 2,500 need testers". */
 export const CLAIM = `${VERIFIED_DEVICES} verified on real hardware, ${about(NEED_TESTERS)} need testers`;
 
 export const KIND_NAMES: Record<SupportedDevice["kind"], string> = {

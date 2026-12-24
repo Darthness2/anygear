@@ -312,6 +312,50 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/razer-blackshark-v2-pro.toml"),
     ),
     (
+        "steelseries-arctis-1.toml",
+        include_str!("../../../definitions/steelseries-arctis-1.toml"),
+    ),
+    (
+        "steelseries-arctis-7.toml",
+        include_str!("../../../definitions/steelseries-arctis-7.toml"),
+    ),
+    (
+        "steelseries-arctis-7-plus.toml",
+        include_str!("../../../definitions/steelseries-arctis-7-plus.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-3.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-3.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-5.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-5.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-7.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-7.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-pro-wireless.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-pro-wireless.toml"),
+    ),
+    (
+        "hyperx-cloud-alpha-wireless.toml",
+        include_str!("../../../definitions/hyperx-cloud-alpha-wireless.toml"),
+    ),
+    (
+        "hyperx-cloud-flight.toml",
+        include_str!("../../../definitions/hyperx-cloud-flight.toml"),
+    ),
+    (
+        "hyperx-cloud-3.toml",
+        include_str!("../../../definitions/hyperx-cloud-3.toml"),
+    ),
+    (
+        "audeze-maxwell.toml",
+        include_str!("../../../definitions/audeze-maxwell.toml"),
+    ),
+    (
         "wooting-two-he-arm.toml",
         include_str!("../../../definitions/wooting-two-he-arm.toml"),
     ),
@@ -353,6 +397,7 @@ pub const FAMILIES: &[&str] = &[
     "razer",
     "razer-headset",
     "steelseries-mouse",
+    "headset",
     "wooting",
     "aula-f75",
     "aula-hero",
@@ -414,7 +459,7 @@ pub const CAPABILITIES: &[&str] = &[
 ];
 
 /// Families whose devices take settings but can't report them.
-const WRITE_ONLY: &[&str] = &["steelseries-mouse", "arctis", "hyperx", "audeze"];
+const WRITE_ONLY: &[&str] = &["steelseries-mouse", "headset"];
 
 /// Capabilities that address single keys, so need the key matrix.
 const PER_KEY: &[&str] = &[
@@ -555,6 +600,8 @@ pub struct Definition {
     /// For a Razer mouse: which commands it answers, from OpenRazer's data.
     #[serde(skip)]
     pub razer: Option<crate::razer::Spec>,
+    /// For the "headset" family: which of `headsets.rs`'s protocols it speaks, by name.
+    pub protocol: Option<String>,
     /// For a SteelSeries mouse: the protocol it speaks.
     #[serde(skip)]
     pub steelseries: Option<&'static crate::steelseries_mouse::Protocol>,
@@ -836,6 +883,15 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
     if !FAMILIES.contains(&def.family.as_str()) {
         return Err(format!("{name}: unknown family {}", def.family));
     }
+    let headset = def
+        .protocol
+        .as_deref()
+        .map(crate::headsets::Protocol::named);
+    if (def.family == "headset") != headset.is_some_and(|p| p.is_some()) {
+        return Err(format!(
+            "{name}: a headset needs a protocol headsets.rs knows, and nothing else takes one"
+        ));
+    }
     if let Some(bad) = def
         .capabilities
         .iter()
@@ -1107,6 +1163,7 @@ fn via_keyboard(line: &str) -> Option<Definition> {
         linked_keys: None,
         via: Some(crate::via::Spec { zones, options }),
         razer: None,
+        protocol: None,
         steelseries: None,
         evidence: None,
     })
@@ -1162,6 +1219,7 @@ fn steelseries_mouse(line: &str) -> Option<Definition> {
         linked_keys: None,
         via: None,
         razer: None,
+        protocol: None,
         steelseries: Some(protocol),
         evidence: None,
     })
@@ -1221,6 +1279,7 @@ fn razer_definition(
         linked_keys: None,
         via: None,
         razer: Some(spec),
+        protocol: None,
         steelseries: None,
         evidence: None,
     }

@@ -196,6 +196,7 @@ const SOURCES: { what: string; from: string; url?: string; licence: string }[] =
   { what: "Razer mice and keyboards and their commands", from: "OpenRazer", url: "https://github.com/openrazer/openrazer", licence: "GPL-2.0-or-later" },
   { what: "Razer BlackShark V2 Pro commands", from: "blackshark-control, blackshark-v2-pro-linux and OpenRazer", url: "https://github.com/Snaakn/blackshark-control", licence: "GPL-2.0-or-later" },
   { what: "SteelSeries mice and their commands", from: "rivalcfg", url: "https://github.com/flozz/rivalcfg", licence: "WTFPL" },
+  { what: "SteelSeries, HyperX and Audeze headset commands", from: "HeadsetControl", url: "https://github.com/Sapd/HeadsetControl", licence: "GPL-3.0" },
   { what: "Logitech mouse IDs and onboard memory layout", from: "libratbag", url: "https://github.com/libratbag/libratbag", licence: "MIT" },
   { what: "Logitech HID++ command layouts and battery levels", from: "Solaar", url: "https://github.com/pwr-Solaar/Solaar", licence: "GPL-2.0-or-later" },
   { what: "Logitech wheel IDs and commands", from: "The Linux kernel’s hid-lg4ff driver", url: "https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c", licence: "GPL-2.0" },
@@ -234,7 +235,7 @@ export function LegalPage() {
         </li>
         <li>
           Before its first change to a device, it saves how the device was as the “Original” profile, so you can put
-          everything back. SteelSeries mice can’t say how they were set, so for those there’s nothing to save.
+          everything back. SteelSeries mice and SteelSeries, HyperX and Audeze headsets can’t say how they were set, so for those there’s nothing to save.
         </li>
         <li>
           Devices marked Untested were added from public information and nobody has tried them with AnyGear yet. You
@@ -244,7 +245,7 @@ export function LegalPage() {
 
       <h2>Trademarks</h2>
       <p>
-        Logitech, Logitech G, Lightspeed, Unifying, Bolt, Razer, SteelSeries, ATK, Keychron, VIA, Vial, QMK, Windows, macOS and other
+        Logitech, Logitech G, Lightspeed, Unifying, Bolt, Razer, SteelSeries, HyperX, Audeze, ATK, Keychron, VIA, Vial, QMK, Windows, macOS and other
         product and company names are trademarks of their owners. AnyGear isn’t made, endorsed or sponsored by any of
         them; their names are used only to say which devices AnyGear works with.
       </p>

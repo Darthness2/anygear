@@ -75,10 +75,10 @@ export function DevicesPage() {
           <div className="wrap">
             <h1>Supported devices</h1>
             <p className="lede">
-              {count(DEVICES.length)} mice, keyboards and wheels, {count(NICHE)} of them keyboards from small makers and
+              {count(DEVICES.length)} mice, keyboards, wheels and headsets, {count(NICHE)} of them keyboards from small makers and
               DIY kits that show up when you search. {TESTED} are verified on real hardware; the other{" "}
-              {count(DEVICES.length - TESTED)} need testers. They were added from public facts: AnyGear reads their limits
-              from the device itself and checks every change before it’s kept.
+              {count(DEVICES.length - TESTED)} need testers. They were added from public facts, and AnyGear checks every
+              change against the device’s limits before sending it.
             </p>
           </div>
         </section>
@@ -184,8 +184,9 @@ export function DevicesPage() {
               Linux: default device, volume and format. They don’t need to be on this list.
             </li>
             <li>
-              <strong>Untested doesn’t mean unsafe.</strong> AnyGear never touches firmware, saves how a device was before
-              its first change (the “Original” profile), and reads every change back. If something looks wrong, please{" "}
+              <strong>Untested doesn’t mean unsafe.</strong> AnyGear never touches firmware, and saves how a device was before
+              its first change (the “Original” profile) and reads every change back wherever the device can report its
+              settings. If something looks wrong, please{" "}
               <a href={deviceReportUrl()}>tell us how it went</a>.
             </li>
           </ul>
