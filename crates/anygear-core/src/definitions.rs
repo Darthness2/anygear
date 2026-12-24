@@ -300,6 +300,10 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/glorious-model-o.toml"),
     ),
     (
+        "moza-r3.toml",
+        include_str!("../../../definitions/moza-r3.toml"),
+    ),
+    (
         "moza-r5.toml",
         include_str!("../../../definitions/moza-r5.toml"),
     ),
@@ -1499,6 +1503,24 @@ mod tests {
         assert!(def.allows_ffb(), "the G29's force feedback can be measured");
         let mouse = for_wireless(0x046d, 0x4093).unwrap();
         assert!(!mouse.allows_lights(0), "no rev lights");
+    }
+
+    #[test]
+    fn moza_bases_match_both_versions_and_limit_range_and_strength() {
+        for (id, products) in [("moza-r3", [0x0005, 0x0015]), ("moza-r5", [0x0004, 0x0014])] {
+            for product in products {
+                let def = for_wired(0x346e, product)
+                    .unwrap_or_else(|| panic!("no definition for 346e:{product:04x}"));
+                assert_eq!((def.id.as_str(), def.family.as_str()), (id, "moza"));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(90)));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(2700)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(80)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(2710)));
+                assert!(def.allows_value(&CapabilityValue::FfbStrength(100)));
+                assert!(!def.allows_value(&CapabilityValue::FfbStrength(101)));
+                assert!(!def.allows_ffb(), "the LUT is measured on the G29 only");
+            }
+        }
     }
 
     #[test]

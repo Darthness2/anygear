@@ -67,6 +67,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "aula-mini60he-max", name: "Aula MINI60HE MAX", kind: "keyboard", tested: false },
   { id: "gamakay-lk67", name: "GamaKay LK67", kind: "keyboard", tested: false },
   { id: "glorious-model-o", name: "Glorious Model O / O-", kind: "mouse", tested: false },
+  { id: "moza-r3", name: "MOZA R3", kind: "wheel", tested: false },
   { id: "moza-r5", name: "MOZA R5", kind: "wheel", tested: false },
   { id: "wooting-two-he-arm", name: "Wooting Two HE (ARM)", kind: "keyboard", tested: false },
   { id: "wooting-60he-arm", name: "Wooting 60HE (ARM)", kind: "keyboard", tested: false },
