@@ -308,6 +308,18 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/moza-r5.toml"),
     ),
     (
+        "moza-r9.toml",
+        include_str!("../../../definitions/moza-r9.toml"),
+    ),
+    (
+        "moza-r12.toml",
+        include_str!("../../../definitions/moza-r12.toml"),
+    ),
+    (
+        "moza-r16-r21.toml",
+        include_str!("../../../definitions/moza-r16-r21.toml"),
+    ),
+    (
         "wooting-two-he-arm.toml",
         include_str!("../../../definitions/wooting-two-he-arm.toml"),
     ),
@@ -1507,7 +1519,13 @@ mod tests {
 
     #[test]
     fn moza_bases_match_both_versions_and_limit_range_and_strength() {
-        for (id, products) in [("moza-r3", [0x0005, 0x0015]), ("moza-r5", [0x0004, 0x0014])] {
+        for (id, products) in [
+            ("moza-r3", [0x0005, 0x0015]),
+            ("moza-r5", [0x0004, 0x0014]),
+            ("moza-r9", [0x0002, 0x0012]),
+            ("moza-r12", [0x0006, 0x0016]),
+            ("moza-r16-r21", [0x0000, 0x0010]),
+        ] {
             for product in products {
                 let def = for_wired(0x346e, product)
                     .unwrap_or_else(|| panic!("no definition for 346e:{product:04x}"));

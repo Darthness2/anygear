@@ -1,0 +1,29 @@
+# MOZA R16 and R21 wheel bases, which share their USB IDs, so AnyGear can't tell them apart. USB
+# IDs from the Linux kernel's hid-ids.h (two versions). Takes the same serial commands as the R5,
+# see crates/anygear-core/src/moza.rs, as boxflat drives every MOZA base with one set. The range
+# is boxflat's, 90 to 2700 degrees; MOZA's pages for these don't give one. The R16 Ultra and R21
+# Ultra may have other IDs, which aren't published. MOZA Pit House has to be closed on Windows and
+# websites can't change the settings. Steering is the X axis; pedals plugged into the base aren't
+# mapped, since what they are depends on the set.
+id = "moza-r16-r21"
+name = "MOZA R16 / R21"
+kind = "wheel"
+family = "moza"
+status = "untested"
+
+capabilities = ["wheel_range", "ffb_strength", "live_input"]
+
+[[match]]
+vendor_id = 0x346e
+product_id = 0x0000
+
+[[match]]
+vendor_id = 0x346e
+product_id = 0x0010
+
+[wheel_range]
+min = 90
+max = 2700
+
+[live_input]
+steering = "x"

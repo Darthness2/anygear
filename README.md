@@ -22,7 +22,7 @@ for Assetto Corsa and BeamNG.drive.
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
 | Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
 | GamaKay LK67 | Lighting |
-| MOZA R3 and R5 (desktop app) | Rotation range, force feedback strength |
+| MOZA R3, R5, R9, R12, R16 and R21 (desktop app) | Rotation range, force feedback strength |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 
