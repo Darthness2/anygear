@@ -1,0 +1,15 @@
+# HyperX Cloud Alpha Wireless. Untested: nobody has tried AnyGear with one yet. The USB IDs and commands come from
+# HeadsetControl 3.1.0 (GPL-3.0, facts only). It can't report its settings, only its battery
+# if it has one, so AnyGear shows what it last set.
+id = "hyperx-cloud-alpha-wireless"
+name = "HyperX Cloud Alpha Wireless"
+kind = "headset"
+family = "headset"
+protocol = "cloud-alpha"
+status = "untested"
+
+capabilities = ["battery", "sidetone", "auto_off"]
+
+[[match]]
+vendor_id = 0x03f0
+product_id = 0x098d

@@ -32,6 +32,10 @@ fn same_kind(a: &CapabilityValue, b: &CapabilityValue) -> bool {
         (
             CapabilityValue::MouseButton { button: x, .. },
             CapabilityValue::MouseButton { button: y, .. },
+        )
+        | (
+            CapabilityValue::ClickFeel { button: x, .. },
+            CapabilityValue::ClickFeel { button: y, .. },
         ) => x == y,
         _ => std::mem::discriminant(a) == std::mem::discriminant(b),
     }
@@ -81,7 +85,7 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
             if !choices.contains(&rate) {
                 return Err(refused());
             }
-            *hz = rate;
+            *hz = Some(rate);
         }
         CapabilityValue::OnboardMemory(on) => {
             // With onboard memory on, the polling rate is changed in the saved profile, when
@@ -116,6 +120,7 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
                 min,
                 max,
                 step,
+                ..
             }) = caps
                 .iter_mut()
                 .find(|c| matches!(c, CapabilityState::DpiStages { .. }))
@@ -161,6 +166,36 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
                         .into(),
                 );
             }
+        }
+        CapabilityValue::ClickFeel {
+            button,
+            actuation,
+            rapid_trigger,
+            haptics,
+        } => {
+            let Some(CapabilityState::ClickFeel {
+                buttons,
+                actuation_max,
+                rapid_trigger_max,
+                haptics_max,
+            }) = caps
+                .iter_mut()
+                .find(|c| matches!(c, CapabilityState::ClickFeel { .. }))
+            else {
+                return Err(refused());
+            };
+            let Some(b) = buttons.get_mut(usize::from(button)) else {
+                return Err(refused());
+            };
+            if !(1..=*actuation_max).contains(&actuation)
+                || !(1..=*rapid_trigger_max).contains(&rapid_trigger)
+                || haptics > *haptics_max
+            {
+                return Err(refused());
+            }
+            b.actuation = actuation;
+            b.rapid_trigger = rapid_trigger;
+            b.haptics = haptics;
         }
         CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_)
@@ -359,6 +394,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             },
             CapabilityState::MouseButtons {
                 buttons: vec![button("Left", 1), button("Right", 2)],

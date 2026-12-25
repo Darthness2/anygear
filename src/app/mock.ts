@@ -41,6 +41,9 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x046d, product_id: 0xc262, manufacturer: "Logitech", product: "G920 Driving Force Racing Wheel", interfaces: [i(0, 0x01, 0x04), i(1, 0xff43, 0x0602)] },
   { vendor_id: 0x346e, product_id: 0x0004, manufacturer: "Gudsen", product: "MOZA R5 Base", interfaces: [i(2, 0x01, 0x04)] },
   { vendor_id: 0x046d, product_id: 0x0ac4, manufacturer: "Logitech", product: "G535 Wireless Gaming Headset", interfaces: [i(3, 0xff43, 0x0202)] },
+  { vendor_id: 0x046d, product_id: 0xc0a8, manufacturer: "Logitech", product: "PRO X2 SUPERSTRIKE", interfaces: [i(0, 0x01, 0x02), i(2, 0xff00, 0x02)] },
+  { vendor_id: 0x1038, product_id: 0x1838, manufacturer: "SteelSeries", product: "SteelSeries Aerox 3 Wireless", interfaces: [i(0, 0x01, 0x02), i(3, 0xffc0, 0x01)] },
+  { vendor_id: 0x1038, product_id: 0x2232, manufacturer: "SteelSeries", product: "Arctis Nova 5", interfaces: [i(3, 0xffc0, 0x01)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
@@ -691,7 +694,87 @@ function g535Controls(): DeviceControls {
   };
 }
 
+const superstrike = {
+  dpi: 800,
+  hz: 1000,
+  clicks: ["Left", "Right"].map((name) => ({ name, actuation: 5, rapid_trigger: 3, haptics: 3 })),
+};
+
+function superstrikeControls(): DeviceControls {
+  return {
+    name: "Logitech PRO X2 Superstrike",
+    definition: "logitech-pro-x2-superstrike",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 88, charging: true },
+        { kind: "dpi", value: superstrike.dpi, choices: DPI_CHOICES, changeable: true },
+        { kind: "polling_rate", hz: superstrike.hz, choices: [125, 250, 500, 1000], changeable: true },
+        { kind: "click_feel", buttons: superstrike.clicks.map((b) => ({ ...b })), actuation_max: 10, rapid_trigger_max: 5, haptics_max: 5 },
+      ],
+    },
+  };
+}
+
+const aerox: { stages: { stages: number[]; default: number; shift: number }; hz: number | null } = { stages: { stages: [], default: 0, shift: 0 }, hz: null };
+
+/** A mouse that can't report its settings: nothing is shown until AnyGear sets it. */
+function aeroxControls(): DeviceControls {
+  return {
+    name: "SteelSeries Aerox 3 Wireless (dongle)",
+    definition: "steelseries-1838",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 65, charging: false },
+        { kind: "dpi_stages", ...aerox.stages, min: 100, max: 18000, step: 100 },
+        { kind: "polling_rate", hz: aerox.hz, choices: [125, 250, 500, 1000], changeable: true },
+      ],
+    },
+  };
+}
+
+const nova5: { sidetone: number | null; eq: (number | null)[]; off: number | null } = { sidetone: null, eq: Array(10).fill(null), off: null };
+const NOVA5_HZ = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
+/** A headset that can only report its battery. */
+function nova5Controls(): DeviceControls {
+  return {
+    name: "SteelSeries Arctis Nova 5",
+    definition: "steelseries-arctis-nova-5",
+    kind: "headset",
+    experimental: true,
+    untested: true,
+    through_receiver: false,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 61, charging: false },
+        { kind: "sidetone", percent: nova5.sidetone, levels: 10 },
+        { kind: "equalizer", bands: NOVA5_HZ.map((hz, i) => ({ hz, db: nova5.eq[i] })), min: -10, max: 10 },
+        { kind: "auto_off", minutes: nova5.off, choices: [0, 5, 10, 15, 30, 45, 60, 90] },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
+  if (d.vendor_id === 0x1038) return d.product_id === 0x2232 ? nova5Controls() : aeroxControls();
+  if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) return superstrikeControls();
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) return g535Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc262) return g920Controls();
   if (d.vendor_id === 0x346e) return r5Controls(mode === "pit-house");
@@ -735,6 +818,26 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "wheel_range") g920.range = value.value;
     if (value.kind === "ffb_strength") g920.strength = value.value;
     return g920Controls();
+  }
+  if (d.vendor_id === 0x1038) {
+    if (d.product_id === 0x2232) {
+      if (value.kind === "sidetone") nova5.sidetone = value.value;
+      if (value.kind === "equalizer") nova5.eq = [...value.value];
+      if (value.kind === "auto_off") nova5.off = value.value;
+      return nova5Controls();
+    }
+    if (value.kind === "dpi_stages") aerox.stages = value.value;
+    if (value.kind === "polling_rate") aerox.hz = value.value;
+    return aeroxControls();
+  }
+  if (d.vendor_id === 0x046d && d.product_id === 0xc0a8) {
+    if (value.kind === "dpi") superstrike.dpi = value.value;
+    if (value.kind === "polling_rate") superstrike.hz = value.value;
+    if (value.kind === "click_feel") {
+      const { button, ...levels } = value.value;
+      Object.assign(superstrike.clicks[button], levels);
+    }
+    return superstrikeControls();
   }
   if (d.vendor_id === 0x346e) {
     if (value.kind === "wheel_range") r5.range = value.value;
@@ -836,7 +939,7 @@ export function mockReportPlan(d: Device): Plan {
     if (c.kind === "polling_rate") {
       checks.push({ capability: "polling_rate", kind: "read", question: `Polling rate ${c.hz} Hz`, plausible: true });
       const to = c.choices.find((hz) => hz !== c.hz && hz >= 500) ?? c.choices.find((hz) => hz !== c.hz);
-      if (c.changeable && to && controls?.kind === "mouse") {
+      if (c.hz !== null && c.changeable && to && controls?.kind === "mouse") {
         checks.push({
           capability: "polling_rate",
           kind: "write",

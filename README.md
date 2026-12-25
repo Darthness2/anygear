@@ -20,16 +20,21 @@ for Assetto Corsa and BeamNG.drive.
 | Razer keyboards and keypads (48) | Backlight: off, static, breathing, spectrum, brightness |
 | ATK RS7 Air (Hall effect keyboard) | Actuation point, rapid trigger, dead zones, snap tap, mod-tap, DKS, keymap, lighting |
 | 2,144 keyboards running QMK with VIA or Vial | Keymap on every layer, lighting, layout choices |
+| SteelSeries mice (76) | DPI steps, polling rate, battery |
 | Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
 | GamaKay LK67 | Lighting |
+| Logitech wireless headsets | Battery, sidetone, equaliser, auto-off, lighting |
+| Razer BlackShark V2 Pro (2023) | Battery, sidetone, equaliser, auto-off |
+| SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets | Battery, sidetone, equaliser, auto-off (which ones depends on the headset) |
 | MOZA R5 (desktop app) | Rotation range, force feedback strength, live wheel, pedal and button test |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 
-**3 devices are verified on real hardware; about 2,300 need testers.** The verified ones are the
+**3 devices are verified on real hardware; about 2,500 need testers.** The verified ones are the
 G Pro X Superlight, the G29 and the RS7 Air. The rest were added from public facts and are marked
-Untested: AnyGear reads their limits from the device itself and checks every change, but nobody
-has tried them yet. If you have one, click its Untested badge in the app and run Test this device:
+Untested, as nobody has tried them yet. AnyGear reads settings back from the device to check every
+change where the device allows it; SteelSeries mice and the Arctis, HyperX and Audeze headsets
+can't report their settings, so there it shows what it last set. If you have one, click its Untested badge in the app and run Test this device:
 Send report sends the result to the maintainer with no account needed, or you can
 [post it on GitHub](https://github.com/Darthness2/anygear/issues/new?template=device_report.yml).
 
@@ -118,6 +123,6 @@ AnyGear is free software under the GNU General Public License, version 3 or late
 [LICENSE](LICENSE), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the projects it's
 built with and learns from.
 
-AnyGear isn't made, endorsed or sponsored by any device maker. Logitech, Razer, ATK, Keychron,
-VIA, Vial, QMK and other names are trademarks of their owners, used only to say which devices
+AnyGear isn't made, endorsed or sponsored by any device maker. Logitech, Razer, SteelSeries,
+HyperX, Audeze, ATK, Keychron, VIA, Vial, QMK and other names are trademarks of their owners, used only to say which devices
 work.

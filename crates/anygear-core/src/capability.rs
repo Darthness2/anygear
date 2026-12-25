@@ -20,16 +20,21 @@ pub enum CapabilityState {
         changeable: bool,
     },
     PollingRate {
-        hz: u16,
+        /// `None` when the device can't report it and AnyGear hasn't set it.
+        hz: Option<u16>,
         choices: Vec<u16>,
         changeable: bool,
     },
     OnboardMemory {
         enabled: bool,
     },
-    /// How loud a headset plays your own voice back to you, 0 to 100.
+    /// How loud a headset plays your own voice back to you, 0 to 100. `None` when the headset
+    /// can't report it and AnyGear hasn't set it.
     Sidetone {
-        percent: u8,
+        percent: Option<u8>,
+        /// How many levels above off the headset has, evenly spread; 0 when it takes any percent.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        levels: u8,
     },
     /// A headset's equaliser: one gain per band, in dB, between `min` and `max`.
     Equalizer {
@@ -39,7 +44,11 @@ pub enum CapabilityState {
     },
     /// Minutes without use before a headset turns itself off, 0 for never.
     AutoOff {
-        minutes: u8,
+        /// `None` when the headset can't report it and AnyGear hasn't set it.
+        minutes: Option<u8>,
+        /// The only values the headset takes; empty when it takes any.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        choices: Vec<u8>,
     },
     /// Lock-to-lock rotation in degrees. `None` until AnyGear has set it, because the wheel
     /// can't report it.
@@ -136,6 +145,7 @@ pub enum CapabilityState {
     },
     /// The DPI steps a mouse moves through, saved in its onboard memory: the one it starts at,
     /// and the one it drops to while a DPI shift button is held. Used while onboard memory is on.
+    /// No steps: the mouse can't report them and AnyGear hasn't set them.
     DpiStages {
         stages: Vec<u16>,
         /// Index into `stages`.
@@ -145,11 +155,37 @@ pub enum CapabilityState {
         min: u16,
         max: u16,
         step: u16,
+        /// The only DPIs the mouse takes, when they aren't evenly spaced; else empty.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        choices: Vec<u16>,
+        /// The number of steps can't change, and which one is in use is up to the mouse.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fixed: bool,
     },
     /// What each mouse button does, saved in its onboard memory. Used while onboard memory is on.
     MouseButtons {
         buttons: Vec<MouseButton>,
     },
+    /// Analog main buttons: when they click, their rapid trigger and how the click feels, each
+    /// in the mouse's own levels from 1 (haptics from 0, off) to its maximum.
+    ClickFeel {
+        buttons: Vec<ClickButton>,
+        actuation_max: u8,
+        rapid_trigger_max: u8,
+        haptics_max: u8,
+    },
+}
+
+/// One analog mouse button.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClickButton {
+    pub name: String,
+    /// How far it goes down before it clicks; 1 is the shortest.
+    pub actuation: u8,
+    /// How far it moves back up to let go; 1 is the shortest.
+    pub rapid_trigger: u8,
+    /// How strong the click feels; 0 is off.
+    pub haptics: u8,
 }
 
 /// One mouse button and what it does.
@@ -232,11 +268,28 @@ pub struct PedalReading {
     pub value: f32,
 }
 
+/// The level a percentage stands for on a device with `max` levels above off. Anything above 0%
+/// is at least the first level, so it never turns off by rounding.
+pub fn level_of(percent: u8, max: u8) -> u8 {
+    let level = (u16::from(percent.min(100)) * u16::from(max) + 50) / 100;
+    (level as u8).max(u8::from(percent > 0 && max > 0))
+}
+
+/// The percentage a level is shown as.
+pub fn percent_of(level: u8, max: u8) -> u8 {
+    ((u16::from(level.min(max)) * 100 + u16::from(max) / 2) / u16::from(max.max(1))) as u8
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
+}
+
 /// One equaliser band: its centre frequency and gain.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EqBand {
     pub hz: u16,
-    pub db: i8,
+    /// `None` when the headset can't report it and AnyGear hasn't set it.
+    pub db: Option<i8>,
 }
 
 /// The lighting of one zone. Brightness and speed run from 0 to their maximum.
@@ -470,6 +523,13 @@ pub enum CapabilityValue {
     MouseButton {
         button: u8,
         action: ButtonAction,
+    },
+    /// Sets one analog mouse button's levels (`button` counts from 0).
+    ClickFeel {
+        button: u8,
+        actuation: u8,
+        rapid_trigger: u8,
+        haptics: u8,
     },
 }
 

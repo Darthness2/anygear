@@ -16,6 +16,9 @@ their code. Generated data files say which project they come from.
 | VIA's built-in lighting effect lists | [the-via/reader](https://github.com/the-via/reader) | GPL-3.0 |
 | Keyboards that run Vial | [vial-kb/vial-qmk](https://github.com/vial-kb/vial-qmk) | GPL-2.0-or-later |
 | Razer mice and their commands | [OpenRazer](https://github.com/openrazer/openrazer) | GPL-2.0-or-later |
+| Razer BlackShark V2 Pro commands | [Snaakn/blackshark-control](https://github.com/Snaakn/blackshark-control), [Dalto169/blackshark-v2-pro-linux](https://github.com/Dalto169/blackshark-v2-pro-linux), [OpenRazer](https://github.com/openrazer/openrazer/pull/2862) | GPL-2.0-or-later |
+| SteelSeries mice and their commands | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL |
+| SteelSeries, HyperX and Audeze headset commands | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 |
 | Logitech mouse IDs and onboard memory layout | [libratbag](https://github.com/libratbag/libratbag) | MIT |
 | Logitech HID++ command layouts and battery levels | [Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0-or-later |
 | Logitech wheel IDs and commands | [Linux kernel, hid-lg4ff](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c) | GPL-2.0 |

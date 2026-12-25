@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card, type Apply, useDraft } from "./cards.tsx";
+import { Card, type Apply, unreported, useDraft } from "./cards.tsx";
 import type { CapabilityState } from "./types.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
@@ -19,26 +19,34 @@ export function hzLabel(hz: number): string {
 
 /** How loud the headset plays your own voice back to you. */
 export function SidetoneCard({ cap, busy, apply }: { cap: Cap<"sidetone">; busy: boolean; apply: Apply }) {
-  const { draft, setDraft, dragging } = useDraft(cap.percent);
+  // A headset with a few levels gets a slider with just those, shown as percentages.
+  const levels = cap.levels || 100;
+  const { draft: level, setDraft, dragging } = useDraft(Math.round(((cap.percent ?? 0) * levels) / 100));
+  const draft = Math.round((level * 100) / levels);
   const commit = () => {
     dragging.current = false;
     if (draft !== cap.percent)
-      apply({ kind: "sidetone", value: draft }, draft === 0 ? "Sidetone off" : `Sidetone set to ${draft}%`, { kind: "sidetone", value: cap.percent });
+      apply(
+        { kind: "sidetone", value: draft },
+        draft === 0 ? "Sidetone off" : `Sidetone set to ${draft}%`,
+        cap.percent === null ? undefined : { kind: "sidetone", value: cap.percent },
+      );
   };
+  const unset = cap.percent === null && !dragging.current;
   return (
     <Card title="Hear yourself">
       <div className="readout">
-        <span className="mono readout-value">{draft === 0 ? "Off" : draft}</span>
-        {draft !== 0 && <span className="readout-unit">%</span>}
+        {unset ? <span className="readout-unset">Not set</span> : <span className="mono readout-value">{draft === 0 ? "Off" : draft}</span>}
+        {!unset && draft !== 0 && <span className="readout-unit">%</span>}
       </div>
-      <p className="card-note">Plays your microphone back in the headset, so you don’t shout on calls. Called sidetone in G HUB.</p>
+      <p className="card-note">Plays your microphone back in the headset, so you don’t shout on calls. Also called sidetone.</p>
       <div className="slider-wrap">
         <input
           className="slider"
           type="range"
           min={0}
-          max={100}
-          value={draft}
+          max={levels}
+          value={level}
           disabled={busy}
           aria-label="Sidetone"
           aria-valuetext={draft === 0 ? "Off" : `${draft}%`}
@@ -51,21 +59,24 @@ export function SidetoneCard({ cap, busy, apply }: { cap: Cap<"sidetone">; busy:
           onKeyUp={commit}
         />
       </div>
+      {cap.percent === null && <p className="card-hint">{unreported("headset")}</p>}
     </Card>
   );
 }
 
 /** The headset's own equaliser: one slider per band, saved in the headset. */
 export function EqualizerCard({ cap, busy, apply }: { cap: Cap<"equalizer">; busy: boolean; apply: Apply }) {
-  const current = cap.bands.map((b) => b.db);
+  // Unknown gains start flat; there is nothing to undo to.
+  const known = cap.bands.every((b) => b.db !== null);
+  const current = cap.bands.map((b) => b.db ?? 0);
   const [draft, setDraft] = useState(current);
   const key = current.join(",");
   useEffect(() => setDraft(key.split(",").map(Number)), [key]);
   const send = (gains: number[], done: string) => {
     setDraft(gains);
-    if (gains.join(",") !== key) apply({ kind: "equalizer", value: gains }, done, { kind: "equalizer", value: current });
+    if (!known || gains.join(",") !== key) apply({ kind: "equalizer", value: gains }, done, known ? { kind: "equalizer", value: current } : undefined);
   };
-  const flat = current.every((g) => g === 0);
+  const flat = known && current.every((g) => g === 0);
   return (
     <Card
       title="Equaliser"
@@ -76,7 +87,7 @@ export function EqualizerCard({ cap, busy, apply }: { cap: Cap<"equalizer">; bus
         </button>
       }
     >
-      <p className="card-note">Saved in the headset, so it sounds the same on every computer and console.</p>
+      <p className="card-note">Set in the headset itself, so it changes the sound of every app and game.</p>
       <div className="eq" role="group" aria-label="Equaliser bands">
         {cap.bands.map((band, i) => (
           <label key={band.hz} className="eq-band">
@@ -98,16 +109,19 @@ export function EqualizerCard({ cap, busy, apply }: { cap: Cap<"equalizer">; bus
           </label>
         ))}
       </div>
+      {!known && <p className="card-hint">{unreported("headset")} Moving one band sets all of them, the rest to 0.</p>}
     </Card>
   );
 }
 
 /** Minutes without sound before the headset turns itself off. */
 export function AutoOffCard({ cap, busy, apply }: { cap: Cap<"auto_off">; busy: boolean; apply: Apply }) {
-  const choices = AUTO_OFF.some(([m]) => m === cap.minutes) ? AUTO_OFF : [...AUTO_OFF, [cap.minutes, `${cap.minutes} min`] as [number, string]].sort((a, b) => a[0] - b[0]);
+  const name = (m: number) => AUTO_OFF.find(([v]) => v === m)?.[1] ?? `${m} min`;
+  const values = cap.choices?.length ? cap.choices : AUTO_OFF.map(([m]) => m);
+  const choices = [...new Set(cap.minutes === null ? values : [...values, cap.minutes])].sort((a, b) => a - b).map((m) => [m, name(m)] as const);
   const set = (m: number) =>
     m !== cap.minutes &&
-    apply({ kind: "auto_off", value: m }, m === 0 ? "The headset now stays on" : `The headset turns off after ${m} minutes`, { kind: "auto_off", value: cap.minutes });
+    apply({ kind: "auto_off", value: m }, m === 0 ? "The headset now stays on" : `The headset turns off after ${m} minutes`, cap.minutes === null ? undefined : { kind: "auto_off", value: cap.minutes });
   return (
     <Card title="Turn off when idle">
       <p className="card-note">Saves battery when you walk away.</p>
@@ -118,6 +132,7 @@ export function AutoOffCard({ cap, busy, apply }: { cap: Cap<"auto_off">; busy: 
           </button>
         ))}
       </div>
+      {cap.minutes === null && <p className="card-hint">{unreported("headset")}</p>}
     </Card>
   );
 }

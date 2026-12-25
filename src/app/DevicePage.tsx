@@ -10,6 +10,7 @@ import { KeymapCard, originalFrom, type Original } from "./keymap.tsx";
 import { physicalKeys } from "./keys.ts";
 import { useKeyboardBoard, viaLayoutId } from "./viaLayout.ts";
 import { LightingPanel } from "./lighting.tsx";
+import { ClickFeelCard } from "./clicks.tsx";
 import { ButtonsCard, DpiStagesCard } from "./mouse.tsx";
 import { ProfileMenu, type ProfileAction } from "./profiles.tsx";
 import { DeviceTest } from "./DeviceTest.tsx";
@@ -219,7 +220,7 @@ export function DevicePage({
   // Sections are tabs; the last one opened is remembered per device for this session.
   const sections = sectionsFor(caps.map((c) => c.kind));
   // Razer and Glorious mice always use their own DPI steps, and have no shift step.
-  const ownSteps = /^(razer|glorious)-/.test(controls?.definition ?? "");
+  const ownSteps = /^(razer|glorious|steelseries)-/.test(controls?.definition ?? "");
   const storeKey = `anygear.section.${device.vendor_id}:${device.product_id}`;
   const [picked, setPicked] = useState<SectionId | null>(() => {
     try {
@@ -441,6 +442,8 @@ export function DevicePage({
                   );
                 case "mouse_buttons":
                   return <ButtonsCard key={cap.kind} cap={cap} onboard={onboard} busy={busy} apply={apply} />;
+                case "click_feel":
+                  return <ClickFeelCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "polling_rate":
                   // A keyboard's polling rate sits with its other settings.
                   return controls?.kind === "keyboard" ? null : <PollingCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;

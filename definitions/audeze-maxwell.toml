@@ -1,0 +1,19 @@
+# Audeze Maxwell. Untested: nobody has tried AnyGear with one yet. The USB IDs and commands come from
+# HeadsetControl 3.1.0 (GPL-3.0, facts only). It can't report its settings, only its battery
+# if it has one, so AnyGear shows what it last set.
+id = "audeze-maxwell"
+name = "Audeze Maxwell"
+kind = "headset"
+family = "headset"
+protocol = "maxwell"
+status = "untested"
+
+capabilities = ["battery", "sidetone", "auto_off"]
+
+[[match]]
+vendor_id = 0x3329
+product_id = 0x4b19
+
+[[match]]
+vendor_id = 0x3329
+product_id = 0x4b18

@@ -80,6 +80,10 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/logitech-g-pro-x-superlight-2.toml"),
     ),
     (
+        "logitech-pro-x2-superstrike.toml",
+        include_str!("../../../definitions/logitech-pro-x2-superstrike.toml"),
+    ),
+    (
         "logitech-g-pro-2.toml",
         include_str!("../../../definitions/logitech-g-pro-2.toml"),
     ),
@@ -304,6 +308,54 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/moza-r5.toml"),
     ),
     (
+        "razer-blackshark-v2-pro.toml",
+        include_str!("../../../definitions/razer-blackshark-v2-pro.toml"),
+    ),
+    (
+        "steelseries-arctis-1.toml",
+        include_str!("../../../definitions/steelseries-arctis-1.toml"),
+    ),
+    (
+        "steelseries-arctis-7.toml",
+        include_str!("../../../definitions/steelseries-arctis-7.toml"),
+    ),
+    (
+        "steelseries-arctis-7-plus.toml",
+        include_str!("../../../definitions/steelseries-arctis-7-plus.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-3.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-3.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-5.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-5.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-7.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-7.toml"),
+    ),
+    (
+        "steelseries-arctis-nova-pro-wireless.toml",
+        include_str!("../../../definitions/steelseries-arctis-nova-pro-wireless.toml"),
+    ),
+    (
+        "hyperx-cloud-alpha-wireless.toml",
+        include_str!("../../../definitions/hyperx-cloud-alpha-wireless.toml"),
+    ),
+    (
+        "hyperx-cloud-flight.toml",
+        include_str!("../../../definitions/hyperx-cloud-flight.toml"),
+    ),
+    (
+        "hyperx-cloud-3.toml",
+        include_str!("../../../definitions/hyperx-cloud-3.toml"),
+    ),
+    (
+        "audeze-maxwell.toml",
+        include_str!("../../../definitions/audeze-maxwell.toml"),
+    ),
+    (
         "wooting-two-he-arm.toml",
         include_str!("../../../definitions/wooting-two-he-arm.toml"),
     ),
@@ -343,6 +395,9 @@ pub const FAMILIES: &[&str] = &[
     "atk-he",
     "via",
     "razer",
+    "razer-headset",
+    "steelseries-mouse",
+    "headset",
     "wooting",
     "aula-f75",
     "aula-hero",
@@ -363,6 +418,9 @@ const VIA_EFFECTS: &str = include_str!("../../../definitions/via/effects.tsv");
 const RAZER_MICE: &str = include_str!("../../../definitions/razer/mice.tsv");
 /// Razer keyboards and keypads whose backlight AnyGear can light: product ID, name, lighting.
 const RAZER_KEYBOARDS: &str = include_str!("../../../definitions/razer/keyboards.tsv");
+
+/// SteelSeries mice, from rivalcfg's facts: product ID, name and protocol.
+const STEELSERIES_MICE: &str = include_str!("../../../definitions/steelseries/mice.tsv");
 
 /// What the reports in `evidence/` add up to, written by `scripts/evidence.mjs`: one line per
 /// definition with reports, `id`, status, verified capabilities, capabilities only read back,
@@ -397,7 +455,11 @@ pub const CAPABILITIES: &[&str] = &[
     "auto_off",
     "ffb_strength",
     "debounce",
+    "click_feel",
 ];
+
+/// Families whose devices take settings but can't report them.
+const WRITE_ONLY: &[&str] = &["steelseries-mouse", "headset"];
 
 /// Capabilities that address single keys, so need the key matrix.
 const PER_KEY: &[&str] = &[
@@ -542,6 +604,11 @@ pub struct Definition {
     /// For a Razer mouse: which commands it answers, from OpenRazer's data.
     #[serde(skip)]
     pub razer: Option<crate::razer::Spec>,
+    /// For the "headset" family: which of `headsets.rs`'s protocols it speaks, by name.
+    pub protocol: Option<String>,
+    /// For a SteelSeries mouse: the protocol it speaks.
+    #[serde(skip)]
+    pub steelseries: Option<&'static crate::steelseries_mouse::Protocol>,
     /// What people's reports say about it (`definitions/evidence-status.tsv`).
     #[serde(skip)]
     pub evidence: Option<crate::capability::Evidence>,
@@ -550,6 +617,12 @@ pub struct Definition {
 impl Definition {
     pub fn allows_name(&self, name: &str) -> bool {
         self.capabilities.iter().any(|c| c == name)
+    }
+
+    /// Whether the device takes settings but can't report them (all but its battery): AnyGear
+    /// shows what it last set, and nothing it sets can be read back.
+    pub fn write_only(&self) -> bool {
+        WRITE_ONLY.contains(&self.family.as_str())
     }
 
     /// Whether this definition lets the given state be shown.
@@ -579,6 +652,7 @@ impl Definition {
             CapabilityState::KeyMap { .. } => "key_map",
             CapabilityState::DpiStages { .. } => "dpi_stages",
             CapabilityState::MouseButtons { .. } => "mouse_buttons",
+            CapabilityState::ClickFeel { .. } => "click_feel",
             CapabilityState::RevLights { .. } => "rev_lights",
             CapabilityState::FfbLut => "ffb_lut",
         })
@@ -653,6 +727,10 @@ impl Definition {
                 self.allows_name("equalizer") && !gains.is_empty() && gains.len() <= 20
             }
             CapabilityValue::AutoOff(_) => self.allows_name("auto_off"),
+            // The driver checks the levels against the mouse's own.
+            CapabilityValue::ClickFeel { button, .. } => {
+                self.allows_name("click_feel") && *button < 2
+            }
             CapabilityValue::Dpi(dpi) => {
                 self.allows_name("dpi")
                     && self
@@ -663,6 +741,7 @@ impl Definition {
             CapabilityValue::PollingRate(hz) => {
                 self.allows_name("polling_rate")
                     && self.razer.as_ref().is_none_or(|r| r.rate_ok(*hz))
+                    && self.steelseries.is_none_or(|p| p.rate_ok(*hz))
             }
             CapabilityValue::OnboardMemory(_) => self.allows_name("onboard_memory"),
             CapabilityValue::WheelRange(degrees) => {
@@ -790,6 +869,9 @@ impl Definition {
                     && usize::from(*default) < n
                     && usize::from(*shift) < n
                     && stages.iter().all(|s| Self::within(&self.dpi, *s))
+                    && self
+                        .steelseries
+                        .is_none_or(|p| p.steps_ok(stages, *default))
             }
             CapabilityValue::MouseButton { button, action } => {
                 self.allows_name("mouse_buttons")
@@ -804,6 +886,15 @@ fn parse(name: &str, text: &str) -> Result<Definition, String> {
     let def: Definition = toml::from_str(text).map_err(|e| format!("{name}: {e}"))?;
     if !FAMILIES.contains(&def.family.as_str()) {
         return Err(format!("{name}: unknown family {}", def.family));
+    }
+    let headset = def
+        .protocol
+        .as_deref()
+        .map(crate::headsets::Protocol::named);
+    if (def.family == "headset") != headset.is_some_and(|p| p.is_some()) {
+        return Err(format!(
+            "{name}: a headset needs a protocol headsets.rs knows, and nothing else takes one"
+        ));
     }
     if let Some(bad) = def
         .capabilities
@@ -946,6 +1037,13 @@ fn loaded() -> &'static [Definition] {
                 }
                 def
             }))
+            .chain(STEELSERIES_MICE.lines().filter_map(|line| {
+                let def = steelseries_mouse(line);
+                if def.is_none() && !line.starts_with('#') && !line.trim().is_empty() {
+                    eprintln!("anygear: skipping SteelSeries mouse line {line:?}");
+                }
+                def
+            }))
             .map(|mut def| {
                 if let Some((status, evidence)) = evidence_for(&def.id) {
                     // TOML files carry the same status (CI checks); generated ones take it from here.
@@ -1069,6 +1167,8 @@ fn via_keyboard(line: &str) -> Option<Definition> {
         linked_keys: None,
         via: Some(crate::via::Spec { zones, options }),
         razer: None,
+        protocol: None,
+        steelseries: None,
         evidence: None,
     })
 }
@@ -1084,6 +1184,49 @@ fn razer_keyboard(line: &str) -> Option<Definition> {
 fn razer_mouse(line: &str) -> Option<Definition> {
     let (product_id, name, spec) = crate::razer::parse_line(line)?;
     Some(razer_definition(product_id, name, spec, "mouse"))
+}
+
+/// A SteelSeries mouse from its line in `definitions/steelseries/mice.tsv`: its DPI steps,
+/// polling rate and battery. Never tried by AnyGear.
+fn steelseries_mouse(line: &str) -> Option<Definition> {
+    let (product_id, name, protocol) = crate::steelseries_mouse::parse_line(line)?;
+    let mut capabilities = vec!["dpi_stages".to_string(), "polling_rate".into()];
+    if protocol.has_battery() {
+        capabilities.push("battery".into());
+    }
+    let (min, max) = protocol.dpi_range();
+    Some(Definition {
+        id: format!("steelseries-{product_id:04x}"),
+        name,
+        kind: "mouse".into(),
+        family: "steelseries-mouse".into(),
+        status: Status::Untested,
+        capabilities,
+        matches: vec![Match {
+            vendor_id: crate::steelseries_mouse::VENDOR_ID,
+            product_id: Some(product_id),
+            wireless_id: None,
+        }],
+        dpi: Some(Range { min, max }),
+        wheel_range: None,
+        matrix: None,
+        actuation: None,
+        rapid_trigger: None,
+        dead_zone: None,
+        key_pair_slots: None,
+        tap_term: None,
+        light_zones: None,
+        layers: None,
+        buttons: None,
+        rev_lights: None,
+        live_input: None,
+        linked_keys: None,
+        via: None,
+        razer: None,
+        protocol: None,
+        steelseries: Some(protocol),
+        evidence: None,
+    })
 }
 
 fn razer_definition(
@@ -1140,6 +1283,8 @@ fn razer_definition(
         linked_keys: None,
         via: None,
         razer: Some(spec),
+        protocol: None,
+        steelseries: None,
         evidence: None,
     }
 }
@@ -1398,12 +1543,14 @@ mod tests {
         };
         let (via, razer) = (lines(VIA_KEYBOARDS), lines(RAZER_MICE));
         let razer_keyboards = lines(RAZER_KEYBOARDS);
+        let steelseries = lines(STEELSERIES_MICE);
+        assert!(steelseries > 70, "SteelSeries mice are bundled");
         assert!(via > 1000, "VIA keyboards are bundled");
         assert!(razer > 100, "Razer mice are bundled");
         assert!(razer_keyboards > 40, "Razer keyboards are bundled");
         assert_eq!(
             all().len(),
-            BUNDLED.len() + via + razer + razer_keyboards,
+            BUNDLED.len() + via + razer + razer_keyboards + steelseries,
             "every definition is valid"
         );
     }
