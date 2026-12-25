@@ -35,6 +35,7 @@ pub mod remembering;
 pub mod report;
 pub mod royuan;
 pub mod service;
+pub mod steelseries;
 pub mod steelseries_mouse;
 pub mod store;
 pub mod transport;

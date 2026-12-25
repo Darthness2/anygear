@@ -16,7 +16,7 @@ use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
     atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, headsets, keycodes, logitech,
-    logitech_buttons, logitech_wheel, razer, royuan, steelseries_mouse, via, wooting,
+    logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -59,6 +59,12 @@ pub trait Controls: Send + Sync {
     fn lights(&self, _device: &PhysicalDevice, _count: u8) -> Result<(), String> {
         Err("This device has no lights AnyGear can test.".into())
     }
+    /// Shows a picture on a keyboard's screen: one bit per dot, row by row, the leftmost dot in
+    /// the high bit. Not a setting: the keyboard can't say what it shows, so it never touches
+    /// profiles.
+    fn screen(&self, _device: &PhysicalDevice, _picture: &[u8]) -> Result<(), String> {
+        Err(NO_SCREEN.into())
+    }
     /// Gets a wheel ready to measure its force feedback: no force, the widest range.
     fn ffb_begin(&self, _device: &PhysicalDevice) -> Result<(), String> {
         Err(NO_FFB.into())
@@ -76,6 +82,7 @@ pub trait Controls: Send + Sync {
     }
 }
 
+const NO_SCREEN: &str = "This device has no screen AnyGear can draw on.";
 const NO_FFB: &str = "AnyGear can't measure this wheel's force feedback.";
 
 /// A Logitech wheel being measured: forces and the spring go out as reports, the steering is
@@ -943,6 +950,17 @@ impl HidControls {
                     .get(&store::device_key(device.vendor_id, device.product_id));
                 Ok(wrap(def, false, headset_state(def, device, &remembered)?))
             }
+            // Nothing to read: the screen only takes pictures.
+            Resolved::Wired(def) if def.family == "steelseries" => Ok(wrap(
+                def,
+                false,
+                ControlsState::Ready {
+                    capabilities: vec![CapabilityState::Screen {
+                        width: steelseries::WIDTH,
+                        height: steelseries::HEIGHT,
+                    }],
+                },
+            )),
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
                     .store
@@ -1003,6 +1021,24 @@ impl Controls for HidControls {
             .map_err(|e| format!("Could not open the wheel: {e}"))?;
         logitech_wheel::set_lights(&t, count)
             .map_err(|e| format!("The wheel didn't accept the change: {e}"))
+    }
+
+    fn screen(&self, device: &PhysicalDevice, picture: &[u8]) -> Result<(), String> {
+        let Some(Resolved::Wired(def)) = resolve(device)? else {
+            return Err(NO_SCREEN.into());
+        };
+        let Some(packing) = def.screen.filter(|_| def.allows_name("screen")) else {
+            return Err(NO_SCREEN.into());
+        };
+        if picture.len() != steelseries::BYTES {
+            return Err(NOT_ALLOWED.into());
+        }
+        let interface = steelseries::collection(&device.interfaces)
+            .ok_or("AnyGear couldn't find this keyboard's screen.")?;
+        let t = HidTransport::open_one(interface)
+            .map_err(|e| format!("Could not open the keyboard: {e}"))?;
+        steelseries::draw(&t, packing, picture)
+            .map_err(|e| format!("The keyboard didn't take the picture: {e}"))
     }
 
     fn set(

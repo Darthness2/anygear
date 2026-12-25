@@ -52,6 +52,7 @@ const CAN: [string, string][] = [
   ["lighting", "Lighting"],
   ["key_colors", "Per-key colour"],
   ["keyboard_options", "Keyboard options"],
+  ["screen", "Screen pictures"],
   ["dpi", "DPI"],
   ["dpi_stages", "DPI steps"],
   ["mouse_buttons", "Button remapping"],

@@ -70,6 +70,13 @@ export async function deviceLights(d: Device, count: number): Promise<void> {
   await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
 }
 
+/** Shows a picture on a keyboard's screen: one bit per dot, row by row. Not a setting. */
+export async function deviceScreen(d: Device, picture: Uint8Array): Promise<void> {
+  if (useMock) return;
+  if (onWeb) return void (await web("device.screen", { ...ref(d), picture: [...picture] }));
+  await invoke("device_screen", { vendorId: d.vendor_id, productId: d.product_id, picture: [...picture] });
+}
+
 /** Gets a wheel ready to measure its force feedback: no force, its widest range. */
 export async function ffbBegin(d: Device): Promise<void> {
   if (useMock) return;

@@ -21,6 +21,7 @@ import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { FfbLutCard } from "./ffb.tsx";
 import { AutoOffCard, EqualizerCard, SidetoneCard } from "./headset.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
+import { ScreenCard } from "./screen.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
@@ -463,6 +464,8 @@ export function DevicePage({
                   return <AutoOffCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "rev_lights":
                   return <RevLightsCard key={cap.kind} device={device} leds={cap.leds} live={live} />;
+                case "screen":
+                  return <ScreenCard key={cap.kind} device={device} width={cap.width} height={cap.height} />;
                 case "actuation":
                   return (
                     <KeyTravelCard

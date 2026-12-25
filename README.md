@@ -23,6 +23,7 @@ for Assetto Corsa and BeamNG.drive.
 | SteelSeries mice (76) | DPI steps, polling rate, battery |
 | Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
 | GamaKay LK67 | Lighting |
+| SteelSeries Apex 5, 7 and Pro | Pictures on the OLED screen |
 | Logitech wireless headsets | Battery, sidetone, equaliser, auto-off, lighting |
 | Razer BlackShark V2 Pro (2023) | Battery, sidetone, equaliser, auto-off |
 | SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets | Battery, sidetone, equaliser, auto-off (which ones depends on the headset) |

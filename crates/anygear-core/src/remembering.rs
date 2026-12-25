@@ -296,6 +296,10 @@ impl<C: Controls> Controls for Remembering<C> {
         self.inner.lights(device, count)
     }
 
+    fn screen(&self, device: &PhysicalDevice, picture: &[u8]) -> Result<(), String> {
+        self.inner.screen(device, picture)
+    }
+
     // Measuring force feedback goes straight to the wheel. Without these the trait's defaults
     // answered "can't measure" for every wheel (0.8.1).
     fn ffb_begin(&self, device: &PhysicalDevice) -> Result<(), String> {

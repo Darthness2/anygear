@@ -1,0 +1,15 @@
+# SteelSeries Apex 5, connected by its USB cable: its 128 by 40 OLED screen.
+# Protocol: one feature report per picture, see crates/anygear-core/src/steelseries.rs. `screen` is
+# how this model wants the dots packed.
+id = "steelseries-apex-5"
+name = "SteelSeries Apex 5"
+kind = "keyboard"
+family = "steelseries"
+status = "untested"
+
+capabilities = ["screen"]
+screen = "rows"
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x161c

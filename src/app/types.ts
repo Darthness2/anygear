@@ -245,6 +245,8 @@ export type CapabilityState =
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
   | { kind: "ffb_lut" }
+  /** A keyboard's own small screen, one bit per dot; it can't say what it shows. */
+  | { kind: "screen"; width: number; height: number }
   /** How loud a headset plays your own voice back to you, 0 to 100. `levels`: how many steps above off it has (any percent without it). */
   | { kind: "sidetone"; percent: number | null; levels?: number }
   /** A headset's equaliser: one gain per band, in dB, between `min` and `max`. */
