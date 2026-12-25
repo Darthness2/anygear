@@ -113,6 +113,14 @@ struct LightsParams {
     count: u8,
 }
 
+/// `device.screen`: a picture for a keyboard's screen, one bit per dot.
+#[derive(Deserialize)]
+pub struct ScreenParams {
+    #[serde(flatten)]
+    pub device: DeviceRef,
+    pub picture: Vec<u8>,
+}
+
 /// One part of measuring a wheel's force feedback.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FfbAction {
@@ -421,6 +429,15 @@ impl Service<'_> {
             .map_err(|e| (DEVICE_ERROR, e))
     }
 
+    /// Shows a picture on a keyboard's screen.
+    pub fn screen(&self, p: ScreenParams) -> Result<(), Failure> {
+        let found = self.find(p.device)?;
+        let _guard = self.lock();
+        self.controls
+            .screen(&found, &p.picture)
+            .map_err(|e| (DEVICE_ERROR, e))
+    }
+
     /// Force feedback measuring, for a LUT: `begin`, `step` and `end` (see `ffb`). No device
     /// lock: a step takes most of a second and only the wheel itself is involved.
     pub fn ffb_of(&self, found: &PhysicalDevice, action: FfbAction) -> Result<Value, Failure> {
@@ -430,7 +447,10 @@ impl Service<'_> {
             FfbAction::Step(level) => {
                 return to_value(self.controls.ffb_step(found, level).map_err(fail)?)
             }
-            FfbAction::End => self.controls.ffb_end(found).map_err(fail)?,
+            FfbAction::End => {
+                let reconnected = self.controls.ffb_end(found).map_err(fail)?;
+                return Ok(serde_json::json!({ "reconnected": reconnected }));
+            }
         }
         Ok(Value::Null)
     }
@@ -565,6 +585,10 @@ impl Service<'_> {
                 self.lights_of(&self.find(p.device)?, p.count)?;
                 Ok(Value::Null)
             }
+            "device.screen" => {
+                self.screen(params(p, "vendor_id, product_id and picture")?)?;
+                Ok(Value::Null)
+            }
             "device.ffb_begin" => self.ffb_of(&self.find(params(p, DEVICE)?)?, FfbAction::Begin),
             "device.ffb_step" => {
                 let p: FfbStepParams = params(p, "vendor_id, product_id and level")?;
@@ -690,6 +714,20 @@ mod tests {
                     .0,
                 INVALID_PARAMS
             );
+        });
+    }
+
+    #[test]
+    fn a_picture_is_refused_by_a_device_without_a_screen() {
+        with(|s| {
+            let mut p = serde_json::json!({ "vendor_id": 0x046d, "product_id": 0xc547 });
+            assert_eq!(
+                s.call("device.screen", p.clone()).unwrap_err().0,
+                INVALID_PARAMS,
+                "no picture"
+            );
+            p["picture"] = vec![0u8; 640].into();
+            assert_eq!(s.call("device.screen", p).unwrap_err().0, DEVICE_ERROR);
         });
     }
 

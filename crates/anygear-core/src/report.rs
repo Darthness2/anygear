@@ -171,6 +171,10 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
     let mut checks = Vec::new();
     let mouse = def.kind == "mouse";
     let spare = spare_key(state);
+    // Where AnyGear can only show what it last set, reading "back" proves nothing.
+    let state = state
+        .iter()
+        .filter(|c| !def.write_only() || matches!(c, CapabilityState::Battery { .. }));
     for cap in state {
         match cap {
             CapabilityState::Battery { percent, .. } => checks.push(read(
@@ -213,7 +217,7 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
                 }
             }
             CapabilityState::PollingRate {
-                hz,
+                hz: Some(hz),
                 choices,
                 changeable,
             } => {
@@ -326,6 +330,48 @@ pub fn plan(def: &Definition, state: &[CapabilityState]) -> Vec<Check> {
                         format!(
                             "The {} button is now turned off. Press it: does it do nothing?",
                             b.name
+                        ),
+                    ));
+                }
+            }
+            CapabilityState::ClickFeel {
+                buttons,
+                actuation_max,
+                rapid_trigger_max,
+                haptics_max,
+            } => {
+                checks.push(read(
+                    "click_feel",
+                    format!("Click settings of {} buttons", buttons.len()),
+                    Some(
+                        !buttons.is_empty()
+                            && buttons.iter().all(|b| {
+                                (1..=*actuation_max).contains(&b.actuation)
+                                    && (1..=*rapid_trigger_max).contains(&b.rapid_trigger)
+                                    && b.haptics <= *haptics_max
+                            }),
+                    ),
+                ));
+                // The right button's click strength: easy to feel, and it still clicks.
+                if let Some((i, b)) = buttons.iter().enumerate().next_back() {
+                    let to = if b.haptics > 0 { 0 } else { *haptics_max };
+                    let value = |haptics| CapabilityValue::ClickFeel {
+                        button: i as u8,
+                        actuation: b.actuation,
+                        rapid_trigger: b.rapid_trigger,
+                        haptics,
+                    };
+                    checks.push(write(
+                        "click_feel",
+                        value(to),
+                        value(b.haptics),
+                        json!(format!("{} click strength {to}", b.name)),
+                        json!(format!("{} click strength {}", b.name, b.haptics)),
+                        format!(
+                            "The {} button's click strength is now {to} (it was {}). Press it: does the click feel {}?",
+                            b.name.to_lowercase(),
+                            b.haptics,
+                            if to == 0 { "gone" } else { "stronger" }
                         ),
                     ));
                 }
@@ -550,7 +596,9 @@ fn other_dpi(value: u16, choices: &[u16]) -> Option<u16> {
 pub fn read_back(value: &CapabilityValue, state: &[CapabilityState]) -> bool {
     state.iter().any(|cap| match (value, cap) {
         (CapabilityValue::Dpi(v), CapabilityState::Dpi { value, .. }) => v == value,
-        (CapabilityValue::PollingRate(v), CapabilityState::PollingRate { hz, .. }) => v == hz,
+        (CapabilityValue::PollingRate(v), CapabilityState::PollingRate { hz, .. }) => {
+            *hz == Some(*v)
+        }
         (CapabilityValue::OnboardMemory(v), CapabilityState::OnboardMemory { enabled }) => {
             v == enabled
         }
@@ -611,6 +659,17 @@ pub fn read_back(value: &CapabilityValue, state: &[CapabilityState]) -> bool {
         ) => zones
             .iter()
             .any(|z| &z.id == zone && z.brightness == *brightness),
+        (
+            CapabilityValue::ClickFeel {
+                button,
+                actuation,
+                rapid_trigger,
+                haptics,
+            },
+            CapabilityState::ClickFeel { buttons, .. },
+        ) => buttons.get(usize::from(*button)).is_some_and(|b| {
+            (b.actuation, b.rapid_trigger, b.haptics) == (*actuation, *rapid_trigger, *haptics)
+        }),
         (CapabilityValue::KeyMap { layer, keys }, CapabilityState::KeyMap { layers, .. }) => layers
             .get(usize::from(*layer))
             .is_some_and(|l| keys.iter().all(|k| l.keys.contains(k))),
@@ -904,7 +963,7 @@ mod tests {
                 changeable: true,
             },
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 choices: vec![125, 250, 500, 1000],
                 changeable: true,
             },
@@ -916,6 +975,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             },
             CapabilityState::MouseButtons {
                 buttons: ["Left", "Right", "Middle", "Back", "Forward"]
@@ -1050,7 +1111,7 @@ mod tests {
                 max: 3300,
             },
             CapabilityState::PollingRate {
-                hz: 8000,
+                hz: Some(8000),
                 choices: vec![1000, 2000, 4000, 8000],
                 changeable: true,
             },

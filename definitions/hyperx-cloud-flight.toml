@@ -1,0 +1,19 @@
+# HyperX Cloud Flight. Untested: nobody has tried AnyGear with one yet. The USB IDs and commands come from
+# HeadsetControl 3.1.0 (GPL-3.0, facts only). It can't report its settings, only its battery
+# if it has one, so AnyGear shows what it last set.
+id = "hyperx-cloud-flight"
+name = "HyperX Cloud Flight"
+kind = "headset"
+family = "headset"
+protocol = "cloud-flight"
+status = "untested"
+
+capabilities = ["battery"]
+
+[[match]]
+vendor_id = 0x0951
+product_id = 0x16c4
+
+[[match]]
+vendor_id = 0x0951
+product_id = 0x1723

@@ -70,6 +70,13 @@ export async function deviceLights(d: Device, count: number): Promise<void> {
   await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
 }
 
+/** Shows a picture on a keyboard's screen: one bit per dot, row by row. Not a setting. */
+export async function deviceScreen(d: Device, picture: Uint8Array): Promise<void> {
+  if (useMock) return;
+  if (onWeb) return void (await web("device.screen", { ...ref(d), picture: [...picture] }));
+  await invoke("device_screen", { vendorId: d.vendor_id, productId: d.product_id, picture: [...picture] });
+}
+
 /** Gets a wheel ready to measure its force feedback: no force, its widest range. */
 export async function ffbBegin(d: Device): Promise<void> {
   if (useMock) return;
@@ -84,11 +91,20 @@ export async function ffbStep(d: Device, level: number): Promise<FfbStep> {
   return invoke<FfbStep>("ffb_call", { method: "step", vendorId: d.vendor_id, productId: d.product_id, level });
 }
 
-/** Stops any force and gives the wheel its range and centring back. */
-export async function ffbEnd(d: Device): Promise<void> {
-  if (useMock) return;
-  if (onWeb) return void (await web("device.ffb_end", ref(d)));
-  await invoke("ffb_call", { method: "end", vendorId: d.vendor_id, productId: d.product_id });
+/**
+ * Stops any force, gives the wheel its range and centring back and has it reconnect, so games
+ * start afresh with it. False when it didn't reconnect (never on the website): then the person has
+ * to turn it off and on before playing.
+ */
+export async function ffbEnd(d: Device): Promise<boolean> {
+  if (useMock) {
+    await new Promise((r) => setTimeout(r, 1500));
+    return !new URLSearchParams(location.search).has("stays");
+  }
+  const end = onWeb
+    ? await web<{ reconnected: boolean }>("device.ffb_end", ref(d))
+    : await invoke<{ reconnected: boolean }>("ffb_call", { method: "end", vendorId: d.vendor_id, productId: d.product_id });
+  return end.reconnected;
 }
 
 /** Turns a run into the correction LUT. Nothing touches the wheel. */

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addSaved, curvePath, levels, lift, lutFileName, MAX_SAVED, MODES, parseLut, readSaved, sameLut, type SavedLut } from "../src/app/ffbRun.ts";
+import { holdDevice, withHeld } from "../src/app/held.ts";
+import type { Device } from "../src/app/types.ts";
 
 test("a run rises to full force, each strength both ways, as the service does", () => {
   assert.deepEqual(levels(2), [0.5, -0.5, 1, -1]);
@@ -53,4 +55,14 @@ test("a kept LUT's own name is read back, trimmed and capped", () => {
   assert.equal(readSaved(JSON.stringify([{ ...base, name: "x".repeat(80) }]))[0].name?.length, 60);
   assert.equal(readSaved(JSON.stringify([{ ...base, name: "   " }]))[0].name, undefined);
   assert.equal(readSaved(JSON.stringify([base]))[0].name, undefined);
+});
+
+test("a wheel that reconnects stays listed until it's let go", () => {
+  const wheel = { vendor_id: 0x046d, product_id: 0xc24f } as Device;
+  const mouse = { vendor_id: 0x046d, product_id: 0xc547 } as Device;
+  const release = holdDevice(wheel);
+  assert.deepEqual(withHeld([mouse]), [mouse, wheel], "away: still listed");
+  assert.deepEqual(withHeld([wheel, mouse]), [wheel, mouse], "here: listed once");
+  release();
+  assert.deepEqual(withHeld([mouse]), [mouse]);
 });

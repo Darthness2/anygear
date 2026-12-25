@@ -18,11 +18,13 @@ import {
   readSaved,
   sameLut,
 } from "./ffbRun.ts";
+import { holdDevice } from "./held.ts";
 import type { Device } from "./types.ts";
 
 type Phase =
   | { step: "idle" }
   | { step: "running"; done: number; total: number }
+  | { step: "ending" }
   | { step: "done"; lut: FfbLut }
   | { step: "failed"; message: string };
 
@@ -116,6 +118,8 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
   const [saved, updateSaved] = useSaved();
   const [selected, setSelected] = useState<string | null>(null);
   const games = useGames();
+  /** The wheel didn't reconnect after the last test, so the person has to restart it. */
+  const [restart, setRestart] = useState(false);
   const stop = useRef(false);
   const running = useRef(false);
 
@@ -131,6 +135,9 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
     if (running.current) return;
     running.current = true;
     stop.current = false;
+    setRestart(false);
+    // The wheel goes away for a moment at the end; its page, with the result, stays.
+    const release = holdDevice(device);
     const plan = levels(MODES[mode].strengths);
     const steps: FfbStep[] = [];
     setPhase({ step: "running", done: 0, total: plan.length });
@@ -145,12 +152,14 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
       stop.current = true;
       setPhase({ step: "failed", message: errorText(e) });
     } finally {
+      setPhase((p) => (p.step === "failed" ? p : { step: "ending" }));
       try {
-        await ffbEnd(device);
+        setRestart(!(await ffbEnd(device)));
       } catch (e) {
         setPhase({ step: "failed", message: `${errorText(e)} Unplug the wheel and plug it back in to reset it.` });
         stop.current = true;
       }
+      release();
       running.current = false;
     }
     if (stop.current) {
@@ -218,6 +227,19 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
             </button>
           </div>
         </>
+      )}
+
+      {phase.step === "ending" && (
+        <p className="ffb-status" aria-live="polite">
+          Finishing: restarting the wheel, so your games start fresh with it. Keep your hands off it for a moment.
+        </p>
+      )}
+
+      {restart && phase.step !== "running" && phase.step !== "ending" && (
+        <p className="card-hint ffb-warn" role="status">
+          Turn the wheel off and on (or unplug it) before you play. Otherwise a game’s force feedback can feel wrong after
+          the test.
+        </p>
       )}
 
       {phase.step === "failed" && (
@@ -294,8 +316,8 @@ export function FfbLutCard({ device, name }: { device: Device; name: string }) {
               </li>
               <li>Compare: remove the LUT, drive the same corner, and put it back.</li>
               <li>
-                If the wheel feels wrong in the game after a test, close the game, turn the wheel off and on (or unplug it),
-                then start the game again.
+                If the wheel still feels wrong in the game after a test, close the game, turn the wheel off and on (or
+                unplug it), then start the game again.
               </li>
               <li>
                 BeamNG.drive shows the curve under your wheel’s force feedback settings once response correction is on (some

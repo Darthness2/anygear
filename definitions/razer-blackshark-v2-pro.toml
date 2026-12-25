@@ -1,0 +1,15 @@
+# Razer BlackShark V2 Pro (2023), through its USB dongle. Untested: nobody has tried AnyGear with
+# this model yet. The USB ID and commands come from blackshark-control, blackshark-v2-pro-linux
+# and OpenRazer's pull request 2862 (GPL-2.0-or-later, facts only). The first BlackShark V2 Pro
+# (2020) and the V3 Pro speak differently and aren't matched.
+id = "razer-blackshark-v2-pro"
+name = "Razer BlackShark V2 Pro (2023)"
+kind = "headset"
+family = "razer-headset"
+status = "untested"
+
+capabilities = ["battery", "sidetone", "equalizer", "auto_off"]
+
+[[match]]
+vendor_id = 0x1532
+product_id = 0x0555

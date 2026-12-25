@@ -81,12 +81,16 @@ their code. Generated data files say which project they come from.
 | VIA's built-in lighting effect lists | [the-via/reader](https://github.com/the-via/reader) | GPL-3.0 |
 | Keyboards that run Vial | [vial-kb/vial-qmk](https://github.com/vial-kb/vial-qmk) | GPL-2.0-or-later |
 | Razer mice and their commands | [OpenRazer](https://github.com/openrazer/openrazer) | GPL-2.0-or-later |
+| Razer BlackShark V2 Pro commands | [Snaakn/blackshark-control](https://github.com/Snaakn/blackshark-control), [Dalto169/blackshark-v2-pro-linux](https://github.com/Dalto169/blackshark-v2-pro-linux), [OpenRazer](https://github.com/openrazer/openrazer/pull/2862) | GPL-2.0-or-later |
+| SteelSeries mice and their commands | [flozz/rivalcfg](https://github.com/flozz/rivalcfg) | WTFPL |
+| SteelSeries, HyperX and Audeze headset commands | [Sapd/HeadsetControl](https://github.com/Sapd/HeadsetControl) | GPL-3.0 |
 | Logitech mouse IDs and onboard memory layout | [libratbag](https://github.com/libratbag/libratbag) | MIT |
 | Logitech HID++ command layouts and battery levels | [Solaar](https://github.com/pwr-Solaar/Solaar) | GPL-2.0-or-later |
 | Logitech wheel IDs and commands | [Linux kernel, hid-lg4ff](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c) | GPL-2.0 |
 | ATK keyboard commands | The atk68 and keyboard-protocol projects | MIT, AGPL |
 | Glorious Model O commands | [libratbag/libratbag](https://github.com/libratbag/libratbag), [enkore/gloriousctl](https://github.com/enkore/gloriousctl), [steimerbyte/glorious-rs](https://github.com/steimerbyte/glorious-rs), [hex-dump/perihub](https://github.com/hex-dump/perihub) | MIT, EUPL-1.2, MIT, MIT |
 | GamaKay LK67 commands | [dniminenn/sharkfin](https://github.com/dniminenn/sharkfin), the maker's own software | GPL-3.0-or-later, not stated |
+| SteelSeries Apex screen commands | [edbgon/steelseries-oled](https://github.com/edbgon/steelseries-oled), [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled), [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled), [not-jan/apex-tux](https://github.com/not-jan/apex-tux) | MIT, MIT, MIT, Unlicense |
 | MOZA wheel base commands | [Lawstorant/boxflat](https://github.com/Lawstorant/boxflat) | GPL-3.0 |
 | MOZA pedal axes and a real R5's recorded reports | [giantorth/AZOM](https://github.com/giantorth/AZOM), [EffortlessMetrics/OpenRacing](https://github.com/EffortlessMetrics/OpenRacing) | GPL-3.0, MIT or Apache-2.0 |
 | Wooting keyboard commands and layouts | [eng1n88r/wooting](https://github.com/eng1n88r/wooting), [WootingKb/wooting-rgb-sdk](https://github.com/WootingKb/wooting-rgb-sdk) | MIT, MPL-2.0 |

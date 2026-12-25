@@ -83,6 +83,7 @@ const TITLES: Record<string, string> = {
   polling_rate: "Polling rate",
   dpi_stages: "DPI steps",
   mouse_buttons: "Buttons",
+  click_feel: "Click feel",
   wheel_range: "Rotation range",
   wheel_centering: "Centring",
   actuation: "Actuation point",

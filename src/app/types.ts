@@ -212,11 +212,19 @@ export interface MouseButton {
   action: ButtonAction;
 }
 
-/** Mirrors `anygear_core::CapabilityState`. */
+/** Mirrors `anygear_core::ClickButton`: one analog mouse button. */
+export interface ClickButton {
+  name: string;
+  actuation: number;
+  rapid_trigger: number;
+  haptics: number;
+}
+
+/** Mirrors `anygear_core::CapabilityState`. A null value is one the device can't report and AnyGear hasn't set yet. */
 export type CapabilityState =
   | { kind: "battery"; percent: number | null; charging: boolean }
   | { kind: "dpi"; value: number; choices: number[]; changeable: boolean }
-  | { kind: "polling_rate"; hz: number; choices: number[]; changeable: boolean }
+  | { kind: "polling_rate"; hz: number | null; choices: number[]; changeable: boolean }
   | { kind: "onboard_memory"; enabled: boolean }
   | { kind: "wheel_range"; degrees: number | null; min: number; max: number }
   | { kind: "wheel_centering"; percent: number | null }
@@ -237,21 +245,30 @@ export type CapabilityState =
   /** A wheel's rev lights; AnyGear only lights them to test them. */
   | { kind: "rev_lights"; leds: number }
   | { kind: "ffb_lut" }
-  /** How loud a headset plays your own voice back to you, 0 to 100. */
-  | { kind: "sidetone"; percent: number }
+  /** A keyboard's own small screen, one bit per dot; it can't say what it shows. */
+  | { kind: "screen"; width: number; height: number }
+  /** How loud a headset plays your own voice back to you, 0 to 100. `levels`: how many steps above off it has (any percent without it). */
+  | { kind: "sidetone"; percent: number | null; levels?: number }
   /** A headset's equaliser: one gain per band, in dB, between `min` and `max`. */
   | { kind: "equalizer"; bands: EqBand[]; min: number; max: number }
   /** Minutes without use before a headset turns itself off, 0 for never. */
-  | { kind: "auto_off"; minutes: number }
+  | { kind: "auto_off"; minutes: number | null; choices?: number[] }
   | { kind: "key_map"; layers: KeyLayer[]; layout: KeyCode[]; layout_options?: number }
-  /** Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. */
-  | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number }
-  | { kind: "mouse_buttons"; buttons: MouseButton[] };
+  /**
+   * Saved in a mouse's onboard memory; `default` and `shift` index into `stages`. No stages: the
+   * mouse can't report them and AnyGear hasn't set them. `choices`: the only DPIs it takes, when
+   * they aren't evenly spaced. `fixed`: the number of steps can't change.
+   */
+  | { kind: "dpi_stages"; stages: number[]; default: number; shift: number; min: number; max: number; step: number; choices?: number[]; fixed?: boolean }
+  | { kind: "mouse_buttons"; buttons: MouseButton[] }
+  /** Analog main buttons, in the mouse's own levels from 1 (`haptics` from 0, off) to each maximum. */
+  | { kind: "click_feel"; buttons: ClickButton[]; actuation_max: number; rapid_trigger_max: number; haptics_max: number };
 
 /** One equaliser band: its centre frequency and gain. */
 export interface EqBand {
   hz: number;
-  db: number;
+  /** Null when the headset can't report it and AnyGear hasn't set it. */
+  db: number | null;
 }
 
 /** Mirrors `anygear_core::CapabilityValue`. */
@@ -280,7 +297,8 @@ export type CapabilityValue =
   | { kind: "key_map"; value: { layer: number; keys: KeyCode[] } }
   | { kind: "layout_options"; value: number }
   | { kind: "dpi_stages"; value: { stages: number[]; default: number; shift: number } }
-  | { kind: "mouse_button"; value: { button: number; action: ButtonAction } };
+  | { kind: "mouse_button"; value: { button: number; action: ButtonAction } }
+  | { kind: "click_feel"; value: { button: number; actuation: number; rapid_trigger: number; haptics: number } };
 
 /** definitions/evidence-status.tsv for one model, as the service sends it. */
 export interface Evidence {

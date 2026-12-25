@@ -140,7 +140,7 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
         let choices = polling_choices(dev)?;
         let hz = polling_rate(dev)?;
         out.push(CapabilityState::PollingRate {
-            hz,
+            hz: Some(hz),
             choices,
             // With onboard memory on, the rate is changed in the saved profile.
             changeable: host || profile.is_some(),
@@ -149,7 +149,7 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
         let choices = ext_polling_choices(dev)?;
         let hz = ext_polling_rate(dev)?;
         out.push(CapabilityState::PollingRate {
-            hz,
+            hz: Some(hz),
             choices,
             // How these mice keep rates above 1000 Hz in onboard memory isn't known yet.
             changeable: host,
@@ -169,6 +169,8 @@ pub fn read_all<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>
                     min: first,
                     max: *dpi_list.last().unwrap_or(&first),
                     step: second.saturating_sub(first).max(1),
+                    choices: Vec::new(),
+                    fixed: false,
                 });
             }
         }
@@ -436,6 +438,12 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
                 }
             })?;
         }
+        CapabilityValue::ClickFeel {
+            button,
+            actuation,
+            rapid_trigger,
+            haptics,
+        } => crate::logitech_buttons::set(dev, button, [actuation, rapid_trigger, haptics])?,
         CapabilityValue::WheelRange(degrees) => {
             crate::logitech_hidpp_wheel::set_range(dev, degrees)?
         }
@@ -575,7 +583,7 @@ mod tests {
         assert_eq!(
             caps[2],
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 choices: vec![125, 250, 500, 1000],
                 changeable: true
             }
@@ -645,7 +653,7 @@ mod tests {
         assert_eq!(
             caps[1],
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 choices: vec![125, 250, 500, 1000, 2000, 4000, 8000],
                 changeable: true
             }
@@ -849,7 +857,7 @@ mod tests {
         assert!(matches!(
             &caps[2],
             CapabilityState::PollingRate {
-                hz: 1000,
+                hz: Some(1000),
                 changeable: true,
                 ..
             }
@@ -864,6 +872,8 @@ mod tests {
                 min: 100,
                 max: 25600,
                 step: 50,
+                choices: Vec::new(),
+                fixed: false,
             }
         );
         let CapabilityState::MouseButtons { buttons } = &caps[5] else {
