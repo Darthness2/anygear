@@ -430,7 +430,10 @@ impl Service<'_> {
             FfbAction::Step(level) => {
                 return to_value(self.controls.ffb_step(found, level).map_err(fail)?)
             }
-            FfbAction::End => self.controls.ffb_end(found).map_err(fail)?,
+            FfbAction::End => {
+                let reconnected = self.controls.ffb_end(found).map_err(fail)?;
+                return Ok(serde_json::json!({ "reconnected": reconnected }));
+            }
         }
         Ok(Value::Null)
     }

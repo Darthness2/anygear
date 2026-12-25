@@ -84,11 +84,20 @@ export async function ffbStep(d: Device, level: number): Promise<FfbStep> {
   return invoke<FfbStep>("ffb_call", { method: "step", vendorId: d.vendor_id, productId: d.product_id, level });
 }
 
-/** Stops any force and gives the wheel its range and centring back. */
-export async function ffbEnd(d: Device): Promise<void> {
-  if (useMock) return;
-  if (onWeb) return void (await web("device.ffb_end", ref(d)));
-  await invoke("ffb_call", { method: "end", vendorId: d.vendor_id, productId: d.product_id });
+/**
+ * Stops any force, gives the wheel its range and centring back and has it reconnect, so games
+ * start afresh with it. False when it didn't reconnect (never on the website): then the person has
+ * to turn it off and on before playing.
+ */
+export async function ffbEnd(d: Device): Promise<boolean> {
+  if (useMock) {
+    await new Promise((r) => setTimeout(r, 1500));
+    return !new URLSearchParams(location.search).has("stays");
+  }
+  const end = onWeb
+    ? await web<{ reconnected: boolean }>("device.ffb_end", ref(d))
+    : await invoke<{ reconnected: boolean }>("ffb_call", { method: "end", vendorId: d.vendor_id, productId: d.product_id });
+  return end.reconnected;
 }
 
 /** Turns a run into the correction LUT. Nothing touches the wheel. */

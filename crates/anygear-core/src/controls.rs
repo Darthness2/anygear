@@ -68,8 +68,10 @@ pub trait Controls: Send + Sync {
         Err(NO_FFB.into())
     }
     /// Stops any force, puts the range and centring back to what AnyGear last set, and leaves
-    /// the force slot as the wheel's drivers expect it.
-    fn ffb_end(&self, _device: &PhysicalDevice) -> Result<(), String> {
+    /// the force slot as the wheel's drivers expect it. Then has the wheel reconnect, so that the
+    /// system's driver and games start afresh with it. Returns whether it did; if not, the person
+    /// has to turn it off and on before playing.
+    fn ffb_end(&self, _device: &PhysicalDevice) -> Result<bool, String> {
         Err(NO_FFB.into())
     }
 }
@@ -155,6 +157,65 @@ fn ffb_wheel(device: &PhysicalDevice) -> Result<(Definition, HidTransport), Stri
     let t = HidTransport::open(device, &logitech_wheel::COLLECTION)
         .map_err(|e| format!("Could not open the wheel: {e}"))?;
     Ok((def, t))
+}
+
+/// Has the wheel drop off USB and come back, and waits for it. False when it didn't.
+#[cfg(not(target_arch = "wasm32"))]
+fn reconnect_wheel(device: &PhysicalDevice, t: HidTransport) -> bool {
+    use crate::discovery::{Discovery, HidDiscovery};
+    let Some(reports) = logitech_wheel::reconnect_reports(device.product_id) else {
+        return false;
+    };
+    for r in reports {
+        // The wheel may go before it confirms the last one; whether it went is watched below.
+        let _ = t.write(&r);
+    }
+    // An open handle could hold on to the wheel that is leaving.
+    drop(t);
+    let present = || {
+        HidDiscovery.enumerate().is_ok_and(|all| {
+            all.iter()
+                .any(|i| (i.vendor_id, i.product_id) == (device.vendor_id, device.product_id))
+        })
+    };
+    ffb::reconnected(present, crate::clock::sleep)
+}
+
+/// In the browser the wheel stays: a site loses its permission for a device without a serial
+/// number when that disconnects, and the person would have to add it again.
+#[cfg(target_arch = "wasm32")]
+fn reconnect_wheel(_: &PhysicalDevice, _: HidTransport) -> bool {
+    false
+}
+
+/// Makes a change on a wheel that has just come back, trying for a few seconds: it is listed
+/// before it can be opened, and the driver sets it up first. Its path may be a new one.
+fn after_reconnect(
+    device: &PhysicalDevice,
+    change: impl Fn(&HidTransport) -> std::io::Result<()>,
+) -> Result<(), String> {
+    use crate::discovery::{Discovery, HidDiscovery};
+    let mut problem = String::new();
+    for _ in 0..6 {
+        crate::clock::sleep(std::time::Duration::from_millis(500));
+        let found = HidDiscovery
+            .enumerate()
+            .map(|all| crate::device::group_devices(&all))
+            .unwrap_or_default()
+            .into_iter()
+            .find(|d| (d.vendor_id, d.product_id) == (device.vendor_id, device.product_id));
+        let Some(found) = found else {
+            problem = "it isn't connected".into();
+            continue;
+        };
+        match HidTransport::open(&found, &logitech_wheel::COLLECTION).and_then(|t| change(&t)) {
+            Ok(()) => return Ok(()),
+            Err(e) => problem = e.to_string(),
+        }
+    }
+    Err(format!(
+        "The wheel didn't take its settings back: {problem}"
+    ))
 }
 
 fn has_hidpp(device: &PhysicalDevice) -> bool {
@@ -858,7 +919,7 @@ impl Controls for HidControls {
         ffb::measure_step(&mut io, level)
     }
 
-    fn ffb_end(&self, device: &PhysicalDevice) -> Result<(), String> {
+    fn ffb_end(&self, device: &PhysicalDevice) -> Result<bool, String> {
         let (def, t) = ffb_wheel(device)?;
         let stopped = t.write(&logitech_wheel::stop_force_report());
         let remembered = self
@@ -879,7 +940,21 @@ impl Controls for HidControls {
         logitech_wheel::set_range(&t, range)
             .and_then(|_| logitech_wheel::set_centering(&t, centering))
             .and_then(|_| t.write(&logitech_wheel::idle_force_report()))
-            .map_err(|e| format!("The wheel didn't take its settings back: {e}"))
+            .map_err(|e| format!("The wheel didn't take its settings back: {e}"))?;
+        // That alone wasn't enough on a real G29: BeamNG still felt wrong until the wheel was
+        // turned off and on. The test talks to the wheel behind its driver's back, and only a
+        // reconnect makes the driver set it up again.
+        if !reconnect_wheel(device, t) {
+            return Ok(false);
+        }
+        // What the person set in AnyGear goes back on; anything else is the driver's to choose.
+        if let Some(degrees) = remembered.get("wheel_range") {
+            after_reconnect(device, |t| logitech_wheel::set_range(t, *degrees))?;
+        }
+        if remembered.contains_key("wheel_centering") {
+            after_reconnect(device, |t| logitech_wheel::set_centering(t, centering))?;
+        }
+        Ok(true)
     }
 
     fn check(&self, device: &PhysicalDevice, values: &[CapabilityValue]) -> Result<(), String> {

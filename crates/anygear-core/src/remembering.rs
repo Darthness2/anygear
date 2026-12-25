@@ -271,7 +271,7 @@ impl<C: Controls> Controls for Remembering<C> {
         self.inner.ffb_step(device, level)
     }
 
-    fn ffb_end(&self, device: &PhysicalDevice) -> Result<(), String> {
+    fn ffb_end(&self, device: &PhysicalDevice) -> Result<bool, String> {
         self.inner.ffb_end(device)
     }
 
@@ -541,15 +541,15 @@ mod tests {
                     clipped: false,
                 })
             }
-            fn ffb_end(&self, _d: &PhysicalDevice) -> Result<(), String> {
-                Ok(())
+            fn ffb_end(&self, _d: &PhysicalDevice) -> Result<bool, String> {
+                Ok(true)
             }
         }
         let layer = Remembering::new(Wheel);
         assert_eq!(layer.lights(&device(), 3), Ok(()));
         assert_eq!(layer.ffb_begin(&device()), Ok(()));
         assert_eq!(layer.ffb_step(&device(), 0.5).unwrap().moved, 7.0);
-        assert_eq!(layer.ffb_end(&device()), Ok(()));
+        assert_eq!(layer.ffb_end(&device()), Ok(true));
     }
 
     #[test]
