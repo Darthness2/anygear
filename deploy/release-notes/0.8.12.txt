@@ -1,0 +1,18 @@
+AnyGear 0.8.12 tells the Logitech G29 to restart after a force feedback test, and adds more mice, headsets and keyboard screens.
+
+Fixed, not tried on a real G29 yet
+- After the LUT test, BeamNG's force feedback could feel wrong until the G29 was turned off and on. AnyGear now tells the wheel to restart when the test ends. If the wheel doesn't restart, the app asks you to turn it off and on before you play.
+
+New, and not tried on real hardware yet (marked Untested)
+- Logitech PRO X2 Superstrike: DPI, polling rate, battery, and click point, rapid trigger and click strength for each button.
+- Razer BlackShark V2 Pro (2023): battery, sidetone, equaliser and auto-off.
+- 76 SteelSeries mice, including Rival, Aerox, Prime and Sensei: DPI steps, polling rate, and battery on wireless ones.
+- SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets: battery, sidetone, equaliser and auto-off, depending on the headset.
+- SteelSeries Apex 5, 7 and Pro keyboards: show a picture on the keyboard's screen.
+
+Good to know
+- SteelSeries mice and the Arctis, HyperX and Audeze headsets can't report their settings. AnyGear shows "Not set" until you set something, and can't keep an Original profile for them.
+
+If you have one of these, Test this device tells us how it went.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
