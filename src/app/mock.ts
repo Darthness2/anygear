@@ -5,6 +5,7 @@ import type {
   AudioDevice,
   AudioFormat,
   AudioValue,
+  CapabilityState,
   CapabilityValue,
   Device,
   DeviceControls,
@@ -14,6 +15,8 @@ import type {
   KeyPair,
   KeyRapid,
   KeyboardOptions,
+  PedalRange,
+  RimLights,
   LightEffect,
   LiveInputs,
   MouseButton,
@@ -653,7 +656,53 @@ function g920Controls(): DeviceControls {
   };
 }
 
-const r5 = { range: 900, strength: 70 };
+/** `[id, value, min, max, step]` of the base's own settings, as an R5 out of the box might have them. */
+const r5Tuning: [string, number, number, number, number][] = [
+  ["torque_limit", 100, 50, 100, 1],
+  ["ffb_reverse", 0, 0, 1, 1],
+  ["interpolation", 2, 0, 10, 1],
+  ["max_speed", 100, 0, 200, 1],
+  ["hands_off", 1, 0, 1, 1],
+  ["rim_inertia", 2100, 100, 4000, 50],
+  ["full_power", 0, 0, 1, 1],
+  ["soft_limit", 2, 0, 2, 1],
+  ["soft_limit_game", 1, 0, 1, 1],
+  ["damping", 20, 0, 100, 1],
+  ["friction", 30, 0, 100, 1],
+  ["inertia", 150, 100, 500, 10],
+  ["spring", 0, 0, 100, 1],
+  ["speed_damping", 0, 0, 100, 1],
+  ["speed_damping_from", 80, 0, 400, 10],
+  ["game_spring", 100, 0, 100, 1],
+  ["game_damping", 100, 0, 100, 1],
+  ["game_inertia", 100, 0, 100, 1],
+  ["game_friction", 100, 0, 100, 1],
+];
+const r5 = {
+  range: 900,
+  strength: 70,
+  tuning: new Map(r5Tuning.map(([id, value]) => [id, value])),
+  curve: [30, 55, 75, 90, 100],
+  pedals: ["Clutch", "Brake", "Gas"].map((pedal): PedalRange => ({ pedal, start: 0, end: 100, reversed: false })),
+  lights: {
+    mode: "revs",
+    brightness: 10,
+    colors: [...Array(3).fill([0, 255, 0]), ...Array(4).fill([255, 0, 0]), ...Array(3).fill([255, 0, 255])] as Rgb[],
+    shift_points: [75, 79, 82, 85, 87, 88, 89, 90, 92, 94],
+  } as RimLights,
+};
+
+const r5Settings = (): CapabilityState[] => [
+  { kind: "wheel_range", degrees: r5.range, min: 90, max: 2700 },
+  { kind: "ffb_strength", percent: r5.strength },
+  {
+    kind: "wheel_tuning",
+    settings: r5Tuning.map(([id, , min, max, step]) => ({ id, value: r5.tuning.get(id) ?? min, min, max, step })),
+  },
+  { kind: "ffb_curve", points: [...r5.curve] },
+  { kind: "pedal_ranges", pedals: structuredClone(r5.pedals) },
+  { kind: "rim_lights", lights: structuredClone(r5.lights), brightness_max: 15 },
+];
 
 /** `?mock=pit-house` is the base while MOZA Pit House holds its settings port. */
 function r5Controls(pitHouse = false): DeviceControls {
@@ -672,12 +721,7 @@ function r5Controls(pitHouse = false): DeviceControls {
     state: {
       status: "ready",
       capabilities: [
-        ...(pitHouse
-          ? []
-          : [
-              { kind: "wheel_range", degrees: r5.range, min: 90, max: 2700 } as const,
-              { kind: "ffb_strength", percent: r5.strength } as const,
-            ]),
+        ...(pitHouse ? [] : r5Settings()),
         { kind: "live_input", pedals: ["Clutch", "Brake", "Gas"] },
       ],
     },
@@ -858,6 +902,13 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
   if (d.vendor_id === 0x346e) {
     if (value.kind === "wheel_range") r5.range = value.value;
     if (value.kind === "ffb_strength") r5.strength = value.value;
+    if (value.kind === "wheel_tuning") r5.tuning.set(value.value.id, value.value.value);
+    if (value.kind === "ffb_curve") r5.curve = [...value.value];
+    if (value.kind === "pedal_range") {
+      const to = value.value;
+      r5.pedals = r5.pedals.map((p) => (p.pedal === to.pedal ? { ...to } : p));
+    }
+    if (value.kind === "rim_lights") r5.lights = structuredClone(value.value);
     return r5Controls();
   }
   if (d.vendor_id === 0x046d && d.product_id === 0x0ac4) {

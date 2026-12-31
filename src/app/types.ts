@@ -230,6 +230,12 @@ export type CapabilityState =
   | { kind: "wheel_centering"; percent: number | null }
   /** A wheel's overall force feedback strength, 0 to 100. */
   | { kind: "ffb_strength"; percent: number }
+  /** A wheel base's own settings; an on/off one is 0 or 1. Which there are depends on the base. */
+  | { kind: "wheel_tuning"; settings: TuningSetting[] }
+  /** How strongly the base pushes, in percent, when a game asks for 20, 40, 60, 80 and 100%. */
+  | { kind: "ffb_curve"; points: number[] }
+  | { kind: "pedal_ranges"; pedals: PedalRange[] }
+  | { kind: "rim_lights"; lights: RimLights; brightness_max: number }
   | { kind: "actuation"; keys: KeyDepth[]; min: number; max: number }
   | { kind: "rapid_trigger"; keys: KeyRapid[]; min: number; max: number }
   | { kind: "dead_zone"; top: number; bottom: number; max: number }
@@ -264,6 +270,35 @@ export type CapabilityState =
   /** Analog main buttons, in the mouse's own levels from 1 (`haptics` from 0, off) to each maximum. */
   | { kind: "click_feel"; buttons: ClickButton[]; actuation_max: number; rapid_trigger_max: number; haptics_max: number };
 
+/** Mirrors `anygear_core::capability::TuningSetting`; named in `wheelTuning.ts`. */
+export interface TuningSetting {
+  id: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+}
+
+/** The part of a pedal's travel that counts, in percent. */
+export interface PedalRange {
+  pedal: string;
+  start: number;
+  end: number;
+  reversed: boolean;
+}
+
+/** "revs": lit by the game as the engine revs. */
+export type RimMode = "off" | "revs" | "on";
+
+/** A steering wheel's rev lights, first to last. */
+export interface RimLights {
+  mode: RimMode;
+  brightness: number;
+  colors: Rgb[];
+  /** When each light comes on, in percent of the revs; empty when the wheel leaves that to the game. */
+  shift_points: number[];
+}
+
 /** One equaliser band: its centre frequency and gain. */
 export interface EqBand {
   hz: number;
@@ -279,6 +314,10 @@ export type CapabilityValue =
   | { kind: "wheel_range"; value: number }
   | { kind: "wheel_centering"; value: number }
   | { kind: "ffb_strength"; value: number }
+  | { kind: "wheel_tuning"; value: { id: string; value: number } }
+  | { kind: "ffb_curve"; value: number[] }
+  | { kind: "pedal_range"; value: PedalRange }
+  | { kind: "rim_lights"; value: RimLights }
   | { kind: "sidetone"; value: number }
   | { kind: "equalizer"; value: number[] }
   | { kind: "auto_off"; value: number }

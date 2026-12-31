@@ -80,6 +80,7 @@ const UNSET: &str = "not set by AnyGear yet";
 
 /// A device's settings as plain text.
 pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
+    use anygear_core::capability::RimMode;
     use anygear_core::{CapabilityState, ControlsState};
     let mut lines = vec![controls.name.clone()];
     if controls.experimental {
@@ -143,6 +144,46 @@ pub fn render_controls(controls: &anygear_core::DeviceControls) -> String {
                     CapabilityState::FfbStrength { percent } => {
                         format!("Force feedback   {percent}%")
                     }
+                    CapabilityState::WheelTuning { settings } => settings
+                        .iter()
+                        .map(|s| format!("{:<17}{}", s.id.replace('_', " "), s.value))
+                        .collect::<Vec<_>>()
+                        .join("\n  "),
+                    CapabilityState::FfbCurve { points } => format!(
+                        "Force curve      {}",
+                        points
+                            .iter()
+                            .map(u8::to_string)
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    CapabilityState::PedalRanges { pedals } => format!(
+                        "Pedal ranges     {}",
+                        pedals
+                            .iter()
+                            .map(|p| format!(
+                                "{} {}-{}%{}",
+                                p.pedal,
+                                p.start,
+                                p.end,
+                                if p.reversed { ", reversed" } else { "" }
+                            ))
+                            .collect::<Vec<_>>()
+                            .join("; ")
+                    ),
+                    CapabilityState::RimLights {
+                        lights,
+                        brightness_max,
+                    } => format!(
+                        "Rev lights       {}, {}, brightness {} of {brightness_max}",
+                        lights.colors.len(),
+                        match lights.mode {
+                            RimMode::Off => "off",
+                            RimMode::Revs => "lit by the engine's revs",
+                            RimMode::On => "always on",
+                        },
+                        lights.brightness
+                    ),
                     CapabilityState::Sidetone { percent, .. } => format!(
                         "Sidetone         {}",
                         percent.map_or(UNSET.to_string(), |p| format!("{p}%"))

@@ -451,6 +451,10 @@ pub fn apply<T: Transport>(dev: &mut Hidpp<T>, value: CapabilityValue) -> Result
             crate::logitech_hidpp_wheel::set_strength(dev, percent)?
         }
         CapabilityValue::WheelCentering(_)
+        | CapabilityValue::WheelTuning { .. }
+        | CapabilityValue::FfbCurve(_)
+        | CapabilityValue::PedalRange(_)
+        | CapabilityValue::RimLights(_)
         | CapabilityValue::Actuation { .. }
         | CapabilityValue::RapidTrigger { .. }
         | CapabilityValue::DeadZone { .. }

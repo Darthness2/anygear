@@ -113,6 +113,14 @@ struct LightsParams {
     count: u8,
 }
 
+/// `device.wheel_action`: something a wheel base does once.
+#[derive(Deserialize)]
+pub struct WheelActionParams {
+    #[serde(flatten)]
+    pub device: DeviceRef,
+    pub action: crate::moza::Action,
+}
+
 /// `device.screen`: a picture for a keyboard's screen, one bit per dot.
 #[derive(Deserialize)]
 pub struct ScreenParams {
@@ -429,6 +437,15 @@ impl Service<'_> {
             .map_err(|e| (DEVICE_ERROR, e))
     }
 
+    /// Centres or restarts a wheel base. Takes the device lock: its settings port is one at a time.
+    pub fn wheel_action(&self, p: WheelActionParams) -> Result<(), Failure> {
+        let found = self.find(p.device)?;
+        let _guard = self.lock();
+        self.controls
+            .wheel_action(&found, p.action)
+            .map_err(|e| (DEVICE_ERROR, e))
+    }
+
     /// Shows a picture on a keyboard's screen.
     pub fn screen(&self, p: ScreenParams) -> Result<(), Failure> {
         let found = self.find(p.device)?;
@@ -583,6 +600,10 @@ impl Service<'_> {
             "device.lights" => {
                 let p: LightsParams = params(p, "vendor_id, product_id and count")?;
                 self.lights_of(&self.find(p.device)?, p.count)?;
+                Ok(Value::Null)
+            }
+            "device.wheel_action" => {
+                self.wheel_action(params(p, "vendor_id, product_id and action")?)?;
                 Ok(Value::Null)
             }
             "device.screen" => {
