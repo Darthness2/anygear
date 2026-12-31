@@ -296,6 +296,14 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/aula-mini60he-max.toml"),
     ),
     (
+        "corsair-ironclaw-rgb-wireless.toml",
+        include_str!("../../../definitions/corsair-ironclaw-rgb-wireless.toml"),
+    ),
+    (
+        "corsair-vanguard-96.toml",
+        include_str!("../../../definitions/corsair-vanguard-96.toml"),
+    ),
+    (
         "gamakay-lk67.toml",
         include_str!("../../../definitions/gamakay-lk67.toml"),
     ),
@@ -426,6 +434,7 @@ pub const FAMILIES: &[&str] = &[
     "aula-f75",
     "aula-hero",
     "aula-hfd",
+    "corsair",
     "glorious",
     "royuan",
     "moza",
@@ -1606,6 +1615,32 @@ mod tests {
         // A newer one takes up to 8000 Hz.
         let v3 = for_wired(0x1532, 0x00c1).expect("Viper V3 Pro is listed");
         assert!(v3.allows_value(&CapabilityValue::PollingRate(8000)));
+    }
+
+    #[test]
+    fn corsair_devices_match_by_cable_and_receiver() {
+        let light = |zone: &str| CapabilityValue::Lighting {
+            zone: zone.into(),
+            effect: 0,
+            brightness: 50,
+            speed: 0,
+            color: [0, 0, 0],
+            colorful: false,
+        };
+        let mouse = for_wired(0x1b1c, 0x1b4c).unwrap();
+        assert_eq!(for_wireless(0x1b1c, 0x1b4c).unwrap().id, mouse.id);
+        assert!(mouse.allows_value(&light("combined")));
+        assert!(mouse.allows_value(&CapabilityValue::PollingRate(1000)));
+        for id in [0x2b0d, 0x2b0e, 0x2b0f] {
+            let keyboard = for_wired(0x1b1c, id).unwrap();
+            assert_eq!(keyboard.kind, "keyboard");
+            assert!(keyboard.allows_value(&light("backlight")));
+            assert!(!keyboard.allows_value(&light("combined")));
+        }
+        // A receiver isn't a device of its own.
+        for receiver in crate::corsair::RECEIVERS {
+            assert!(for_wired(0x1b1c, receiver).is_none());
+        }
     }
 
     #[test]

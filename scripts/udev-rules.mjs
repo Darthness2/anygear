@@ -4,7 +4,7 @@
 // own rules do. The .deb and .rpm install it; `node scripts/udev-rules.mjs` writes it again, and
 // tests/udev.test.ts fails when it is out of date.
 //
-// Logitech, Razer, SteelSeries and ATK devices are matched by maker (receivers and wireless mice have
+// Logitech, Razer, SteelSeries, Corsair and ATK devices are matched by maker (receivers and wireless mice have
 // product IDs of their own); VIA and Vial keyboards by maker and product, since their makers'
 // IDs are shared by unrelated hobby boards, and so are Primax's (0461), ROYUAN's (3151),
 // HP's (03f0) and Kingston's (0951), who made countless other things. MOZA wheel bases take their settings on a serial port, so that

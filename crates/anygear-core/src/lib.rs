@@ -10,6 +10,7 @@ pub mod blackshark;
 pub mod capability;
 pub mod clock;
 pub mod controls;
+pub mod corsair;
 pub mod definitions;
 pub mod device;
 pub mod discovery;

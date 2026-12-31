@@ -1,5 +1,5 @@
-//! Other makers' apps that talk to the same devices: Logitech G HUB, Logitech Gaming Software
-//! and Razer Synapse. While one runs it can undo AnyGear's changes (it puts its own profile
+//! Other makers' apps that talk to the same devices: Logitech G HUB, Logitech Gaming Software,
+//! Razer Synapse and Corsair iCUE. While one runs it can undo AnyGear's changes (it puts its own profile
 //! back), so the app says so and offers to close it.
 //!
 //! Only process names are read. Closing ends this user's own processes; background services
@@ -37,6 +37,11 @@ const RIVALS: &[Rival] = &[
             "razercentral",
         ],
         startup: "In Synapse's settings, turn off starting with Windows, or uninstall it.",
+    },
+    Rival {
+        name: "Corsair iCUE",
+        programs: &["icue"],
+        startup: "In iCUE's settings, turn off starting with the computer, or uninstall it.",
     },
 ];
 
@@ -205,6 +210,12 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Logitech G HUB");
         assert_eq!(found[0].programs, vec!["lghub", "lghub_agent"]);
+    }
+
+    #[test]
+    fn finds_icue() {
+        let found = running_from(&["iCUE.exe".to_string()]);
+        assert_eq!(found[0].name, "Corsair iCUE");
     }
 
     #[test]

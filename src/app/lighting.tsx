@@ -345,6 +345,22 @@ export function LightingPanel({
   const groups = groupEffects(zone.effects);
   const groupId = useId();
 
+  // A device that can only be dimmed: its colours are its own, so none are drawn.
+  if (lighting.zones.every((z) => z.effects.length === 0)) {
+    return (
+      <Card title="Lighting" wide>
+        <p className="card-note">AnyGear can’t change this device’s colours or effects yet, only how bright they are.</p>
+        <PercentSlider
+          label="Brightness"
+          value={zone.brightness}
+          max={zone.brightness_max}
+          disabled={busy}
+          onCommit={(v) => send({ brightness: v }, `Brightness ${Math.round((v / zone.brightness_max) * 100)}%`)}
+        />
+      </Card>
+    );
+  }
+
   const fillAll = (color: Rgb) => paintKeys(new Map(keys.map((k) => [posKey(k), color] as [string, Rgb])));
 
   return (

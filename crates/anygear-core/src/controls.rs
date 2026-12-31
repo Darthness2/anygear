@@ -15,8 +15,9 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, headsets, keycodes, logitech,
-    logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via, wooting,
+    atk, aula, aula_hero, aula_hfd, blackshark, corsair, ffb, glorious, headsets, keycodes,
+    logitech, logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via,
+    wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -149,7 +150,7 @@ const NOT_ALLOWED: &str = "That setting or value isn't allowed for this device."
 enum Resolved {
     /// A device plugged in directly.
     Wired(Definition),
-    /// A HID++ device behind a receiver, at this slot.
+    /// A HID++ or Corsair device behind a receiver, at this slot.
     Paired(Definition, u8),
 }
 
@@ -236,6 +237,9 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
     if let Some(def) = definitions::for_wired(device.vendor_id, device.product_id) {
         return Ok(Some(Resolved::Wired(def)));
     }
+    if device.vendor_id == corsair::VENDOR && corsair::is_receiver(device.product_id) {
+        return resolve_corsair(device);
+    }
     // Only receivers are asked what is paired to them. A Logitech mouse AnyGear has no
     // definition for (a G Pro 2 or Superlight 2 by cable, say) also has HID++ collections; it
     // gets no requests at all, rather than a receiver's, every few seconds while it is open.
@@ -253,6 +257,77 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
         }
     }
     Ok(None)
+}
+
+/// What a Corsair receiver has paired, when AnyGear knows it.
+fn resolve_corsair(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
+    let failed = |e: corsair::CorsairError| capitalise(&e.to_string());
+    let receiver = corsair::find(
+        &device.interfaces,
+        corsair::Shape::Mouse,
+        device.product_id,
+        HidTransport::open_one,
+    )
+    .map_err(failed)?;
+    match corsair::paired(&receiver).map_err(failed)? {
+        corsair::Paired::Device { slot, product_id } => {
+            Ok(definitions::for_wireless(device.vendor_id, product_id)
+                .map(|def| Resolved::Paired(def, slot)))
+        }
+        corsair::Paired::Silent => Err(
+            "Nothing paired to this receiver answered. Move the mouse to wake it, then look again."
+                .into(),
+        ),
+    }
+}
+
+/// `slot` is 0 by cable.
+fn open_corsair(
+    def: &Definition,
+    device: &PhysicalDevice,
+    slot: u8,
+) -> Result<corsair::Corsair<HidTransport>, String> {
+    let shape = if def.kind == "keyboard" {
+        corsair::Shape::Vanguard
+    } else {
+        corsair::Shape::Mouse
+    };
+    corsair::find(
+        &device.interfaces,
+        shape,
+        device.product_id,
+        HidTransport::open_one,
+    )
+    .map(|c| c.through(slot))
+    .map_err(|e| capitalise(&e.to_string()))
+}
+
+fn corsair_controls(
+    def: &Definition,
+    device: &PhysicalDevice,
+    slot: u8,
+) -> Result<DeviceControls, String> {
+    let wireless = slot != 0;
+    match corsair::read_all(&open_corsair(def, device, slot)?) {
+        Ok((caps, notice)) => Ok(DeviceControls {
+            notice: notice.map(str::to_string),
+            ..wrap(
+                def,
+                wireless,
+                ControlsState::Ready {
+                    capabilities: caps
+                        .into_iter()
+                        .filter(|c| def.allows_state(c))
+                        .map(|c| narrow(def, c))
+                        .collect(),
+                },
+            )
+        }),
+        Err(corsair::CorsairError::NoReply) if wireless => {
+            Ok(wrap(def, true, ControlsState::NotResponding))
+        }
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
 }
 
 fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> DeviceControls {
@@ -922,6 +997,10 @@ impl HidControls {
             Resolved::Wired(def) if def.family == "aula-hfd" => {
                 Ok(wrap(def, false, aula_hfd_state(def, device)?))
             }
+            Resolved::Wired(def) if def.family == "corsair" => corsair_controls(def, device, 0),
+            Resolved::Paired(def, slot) if def.family == "corsair" => {
+                corsair_controls(def, device, *slot)
+            }
             Resolved::Wired(def) if def.family == "glorious" => {
                 Ok(wrap(def, false, glorious_state(def, device)?))
             }
@@ -1147,8 +1226,8 @@ impl Controls for HidControls {
         let total = values.len();
         let mut restarted = None;
         for (i, value) in values.into_iter().enumerate() {
-            let restarts =
-                matches!(value, CapabilityValue::PollingRate(_)) && def.family == "atk-he";
+            let restarts = matches!(value, CapabilityValue::PollingRate(_))
+                && matches!(def.family.as_str(), "atk-he" | "corsair");
             self.apply_one(&resolved, device, value)
                 .map_err(|e| match (total, i) {
                     (1, _) => e,
@@ -1156,7 +1235,7 @@ impl Controls for HidControls {
                     _ => format!("{e} The {i} changes before it were applied."),
                 })?;
             if restarts {
-                // The keyboard restarts to apply it; wait until it answers again.
+                // The device restarts to apply it; wait until it answers again.
                 restarted = Some(self.wait_for_restart(&resolved, device)?);
             }
         }
@@ -1221,7 +1300,7 @@ impl HidControls {
                 return Ok(state);
             }
         }
-        Err("The polling rate was sent, but the keyboard hasn't come back yet. Unplug it and plug it back in if it doesn't reappear.".into())
+        Err("The polling rate was sent, but the device hasn't come back yet. Unplug it and plug it back in if it doesn't reappear.".into())
     }
 
     /// Makes one change the definition has already allowed.
@@ -1286,6 +1365,14 @@ impl HidControls {
             }
             (Resolved::Wired(def), value) if def.family == "aula-hfd" => {
                 aula_hfd::apply(&open_aula_hfd(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "corsair" => {
+                corsair::apply(&open_corsair(def, device, 0)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Paired(def, slot), value) if def.family == "corsair" => {
+                corsair::apply(&open_corsair(def, device, *slot)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "glorious" => {

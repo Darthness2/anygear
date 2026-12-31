@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { closeRival, errorText, rivalApps } from "./backend.ts";
 import type { RivalApp } from "./types.ts";
 
-/** How often to look again for G HUB and Synapse. */
+/** How often to look again for G HUB, Synapse and iCUE. */
 const EVERY_MS = 15_000;
 
 /**
- * Says when G HUB, Logitech Gaming Software or Synapse is running, because they put their own
+ * Says when G HUB, Logitech Gaming Software, Synapse or iCUE is running, because they put their own
  * settings back over AnyGear's, and offers to close them. Desktop app only.
  */
 export function RivalsNotice() {
