@@ -15,8 +15,8 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, ffb, glorious, keycodes, logitech, logitech_wheel, razer,
-    royuan, via, wooting,
+    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, headsets, keycodes, logitech,
+    logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -59,6 +59,12 @@ pub trait Controls: Send + Sync {
     fn lights(&self, _device: &PhysicalDevice, _count: u8) -> Result<(), String> {
         Err("This device has no lights AnyGear can test.".into())
     }
+    /// Shows a picture on a keyboard's screen: one bit per dot, row by row, the leftmost dot in
+    /// the high bit. Not a setting: the keyboard can't say what it shows, so it never touches
+    /// profiles.
+    fn screen(&self, _device: &PhysicalDevice, _picture: &[u8]) -> Result<(), String> {
+        Err(NO_SCREEN.into())
+    }
     /// Gets a wheel ready to measure its force feedback: no force, the widest range.
     fn ffb_begin(&self, _device: &PhysicalDevice) -> Result<(), String> {
         Err(NO_FFB.into())
@@ -68,12 +74,15 @@ pub trait Controls: Send + Sync {
         Err(NO_FFB.into())
     }
     /// Stops any force, puts the range and centring back to what AnyGear last set, and leaves
-    /// the force slot as the wheel's drivers expect it.
-    fn ffb_end(&self, _device: &PhysicalDevice) -> Result<(), String> {
+    /// the force slot as the wheel's drivers expect it. Then has the wheel reconnect, so that the
+    /// system's driver and games start afresh with it. Returns whether it did; if not, the person
+    /// has to turn it off and on before playing.
+    fn ffb_end(&self, _device: &PhysicalDevice) -> Result<bool, String> {
         Err(NO_FFB.into())
     }
 }
 
+const NO_SCREEN: &str = "This device has no screen AnyGear can draw on.";
 const NO_FFB: &str = "AnyGear can't measure this wheel's force feedback.";
 
 /// A Logitech wheel being measured: forces and the spring go out as reports, the steering is
@@ -157,6 +166,65 @@ fn ffb_wheel(device: &PhysicalDevice) -> Result<(Definition, HidTransport), Stri
     Ok((def, t))
 }
 
+/// Has the wheel drop off USB and come back, and waits for it. False when it didn't.
+#[cfg(not(target_arch = "wasm32"))]
+fn reconnect_wheel(device: &PhysicalDevice, t: HidTransport) -> bool {
+    use crate::discovery::{Discovery, HidDiscovery};
+    let Some(reports) = logitech_wheel::reconnect_reports(device.product_id) else {
+        return false;
+    };
+    for r in reports {
+        // The wheel may go before it confirms the last one; whether it went is watched below.
+        let _ = t.write(&r);
+    }
+    // An open handle could hold on to the wheel that is leaving.
+    drop(t);
+    let present = || {
+        HidDiscovery.enumerate().is_ok_and(|all| {
+            all.iter()
+                .any(|i| (i.vendor_id, i.product_id) == (device.vendor_id, device.product_id))
+        })
+    };
+    ffb::reconnected(present, crate::clock::sleep)
+}
+
+/// In the browser the wheel stays: a site loses its permission for a device without a serial
+/// number when that disconnects, and the person would have to add it again.
+#[cfg(target_arch = "wasm32")]
+fn reconnect_wheel(_: &PhysicalDevice, _: HidTransport) -> bool {
+    false
+}
+
+/// Makes a change on a wheel that has just come back, trying for a few seconds: it is listed
+/// before it can be opened, and the driver sets it up first. Its path may be a new one.
+fn after_reconnect(
+    device: &PhysicalDevice,
+    change: impl Fn(&HidTransport) -> std::io::Result<()>,
+) -> Result<(), String> {
+    use crate::discovery::{Discovery, HidDiscovery};
+    let mut problem = String::new();
+    for _ in 0..6 {
+        crate::clock::sleep(std::time::Duration::from_millis(500));
+        let found = HidDiscovery
+            .enumerate()
+            .map(|all| crate::device::group_devices(&all))
+            .unwrap_or_default()
+            .into_iter()
+            .find(|d| (d.vendor_id, d.product_id) == (device.vendor_id, device.product_id));
+        let Some(found) = found else {
+            problem = "it isn't connected".into();
+            continue;
+        };
+        match HidTransport::open(&found, &logitech_wheel::COLLECTION).and_then(|t| change(&t)) {
+            Ok(()) => return Ok(()),
+            Err(e) => problem = e.to_string(),
+        }
+    }
+    Err(format!(
+        "The wheel didn't take its settings back: {problem}"
+    ))
+}
+
 fn has_hidpp(device: &PhysicalDevice) -> bool {
     device
         .interfaces
@@ -204,7 +272,15 @@ fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> Devic
 }
 
 fn hidpp_state(def: &Definition, dev: &mut Hidpp<HidTransport>) -> Result<ControlsState, String> {
-    match logitech::read_all(dev) {
+    let mut read = logitech::read_all(dev);
+    // Only mice known to have analog buttons are asked about them.
+    if let (Ok(caps), true) = (&mut read, def.allows_name("click_feel")) {
+        match logitech_buttons::read(dev) {
+            Ok(clicks) => caps.extend(clicks),
+            Err(e) => read = Err(e),
+        }
+    }
+    match read {
         Ok(caps) => Ok(ControlsState::Ready {
             capabilities: caps
                 .into_iter()
@@ -244,6 +320,8 @@ fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
             min,
             max,
             step,
+            choices,
+            fixed,
         } => {
             let (min, max) = clamp(min, max, &def.dpi);
             CapabilityState::DpiStages {
@@ -253,6 +331,8 @@ fn narrow(def: &Definition, cap: CapabilityState) -> CapabilityState {
                 min,
                 max,
                 step,
+                choices,
+                fixed,
             }
         }
         // Only the buttons the definition names, by those names.
@@ -513,6 +593,92 @@ fn apply_razer(
     Ok(Vec::new())
 }
 
+fn open_blackshark(
+    device: &PhysicalDevice,
+) -> Result<blackshark::Blackshark<HidTransport>, String> {
+    HidTransport::open(device, &blackshark::COLLECTION)
+        .map(blackshark::Blackshark::new)
+        .map_err(|e| format!("Could not open the headset: {e}"))
+}
+
+fn blackshark_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    match blackshark::read_all(&open_blackshark(device)?) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(blackshark::BlacksharkError::NoReply) => Ok(ControlsState::NotResponding),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
+fn open_steelseries(
+    device: &PhysicalDevice,
+    protocol: &steelseries_mouse::Protocol,
+) -> Result<HidTransport, String> {
+    let Some(interface) = steelseries_mouse::collection(&device.interfaces, protocol) else {
+        return Err(if cfg!(target_arch = "wasm32") {
+            NEEDS_APP.into()
+        } else {
+            "Could not find the mouse's settings. Unplug it and plug it back in.".into()
+        });
+    };
+    HidTransport::open_one(interface).map_err(|e| format!("Could not open the mouse: {e}"))
+}
+
+fn steelseries_state(
+    def: &Definition,
+    device: &PhysicalDevice,
+    remembered: &store::Remembered,
+) -> Result<ControlsState, String> {
+    let protocol = def.steelseries.ok_or(NOT_ALLOWED)?;
+    let t = open_steelseries(device, protocol)?;
+    match steelseries_mouse::read_all(&t, protocol, remembered) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(steelseries_mouse::MouseError::NoReply) => Ok(ControlsState::NotResponding),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
+/// Opens a headset that answers. `Ok(None)` when it is off.
+fn open_headset(
+    def: &Definition,
+    device: &PhysicalDevice,
+) -> Result<Option<headsets::Headset<HidTransport>>, String> {
+    let protocol = def
+        .protocol
+        .as_deref()
+        .and_then(headsets::Protocol::named)
+        .ok_or(NOT_ALLOWED)?;
+    match headsets::Headset::find(&device.interfaces, protocol, HidTransport::open_one) {
+        Ok(Some(headset)) => Ok(Some(headset)),
+        Ok(None) if cfg!(target_arch = "wasm32") => Err(NEEDS_APP.into()),
+        Ok(None) => {
+            Err("Could not find the headset's settings. Unplug it and plug it back in.".into())
+        }
+        Err(headsets::HeadsetError::NoReply) => Ok(None),
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
+fn headset_state(
+    def: &Definition,
+    device: &PhysicalDevice,
+    remembered: &store::Remembered,
+) -> Result<ControlsState, String> {
+    Ok(match open_headset(def, device)? {
+        Some(headset) => ControlsState::Ready {
+            capabilities: headset
+                .state(remembered)
+                .into_iter()
+                .filter(|c| def.allows_state(c))
+                .collect(),
+        },
+        None => ControlsState::NotResponding,
+    })
+}
+
 fn open_aula(device: &PhysicalDevice) -> Result<aula::Aula<HidTransport>, String> {
     aula::find(&device.interfaces, HidTransport::open_one).map_err(|e| capitalise(&e.to_string()))
 }
@@ -765,6 +931,36 @@ impl HidControls {
             Resolved::Wired(def) if def.family == "moza" => {
                 Ok(moza_controls(def, moza_settings(device)))
             }
+            Resolved::Wired(def) if def.family == "razer-headset" => {
+                Ok(wrap(def, false, blackshark_state(def, device)?))
+            }
+            Resolved::Wired(def) if def.family == "steelseries-mouse" => {
+                let remembered = self
+                    .store
+                    .get(&store::device_key(device.vendor_id, device.product_id));
+                Ok(wrap(
+                    def,
+                    false,
+                    steelseries_state(def, device, &remembered)?,
+                ))
+            }
+            Resolved::Wired(def) if def.family == "headset" => {
+                let remembered = self
+                    .store
+                    .get(&store::device_key(device.vendor_id, device.product_id));
+                Ok(wrap(def, false, headset_state(def, device, &remembered)?))
+            }
+            // Nothing to read: the screen only takes pictures.
+            Resolved::Wired(def) if def.family == "steelseries" => Ok(wrap(
+                def,
+                false,
+                ControlsState::Ready {
+                    capabilities: vec![CapabilityState::Screen {
+                        width: steelseries::WIDTH,
+                        height: steelseries::HEIGHT,
+                    }],
+                },
+            )),
             Resolved::Wired(def) if def.family == "razer" => {
                 let remembered = self
                     .store
@@ -827,6 +1023,24 @@ impl Controls for HidControls {
             .map_err(|e| format!("The wheel didn't accept the change: {e}"))
     }
 
+    fn screen(&self, device: &PhysicalDevice, picture: &[u8]) -> Result<(), String> {
+        let Some(Resolved::Wired(def)) = resolve(device)? else {
+            return Err(NO_SCREEN.into());
+        };
+        let Some(packing) = def.screen.filter(|_| def.allows_name("screen")) else {
+            return Err(NO_SCREEN.into());
+        };
+        if picture.len() != steelseries::BYTES {
+            return Err(NOT_ALLOWED.into());
+        }
+        let interface = steelseries::collection(&device.interfaces)
+            .ok_or("AnyGear couldn't find this keyboard's screen.")?;
+        let t = HidTransport::open_one(interface)
+            .map_err(|e| format!("Could not open the keyboard: {e}"))?;
+        steelseries::draw(&t, packing, picture)
+            .map_err(|e| format!("The keyboard didn't take the picture: {e}"))
+    }
+
     fn set(
         &self,
         device: &PhysicalDevice,
@@ -858,7 +1072,7 @@ impl Controls for HidControls {
         ffb::measure_step(&mut io, level)
     }
 
-    fn ffb_end(&self, device: &PhysicalDevice) -> Result<(), String> {
+    fn ffb_end(&self, device: &PhysicalDevice) -> Result<bool, String> {
         let (def, t) = ffb_wheel(device)?;
         let stopped = t.write(&logitech_wheel::stop_force_report());
         let remembered = self
@@ -879,7 +1093,21 @@ impl Controls for HidControls {
         logitech_wheel::set_range(&t, range)
             .and_then(|_| logitech_wheel::set_centering(&t, centering))
             .and_then(|_| t.write(&logitech_wheel::idle_force_report()))
-            .map_err(|e| format!("The wheel didn't take its settings back: {e}"))
+            .map_err(|e| format!("The wheel didn't take its settings back: {e}"))?;
+        // That alone wasn't enough on a real G29: BeamNG still felt wrong until the wheel was
+        // turned off and on. The test talks to the wheel behind its driver's back, and only a
+        // reconnect makes the driver set it up again.
+        if !reconnect_wheel(device, t) {
+            return Ok(false);
+        }
+        // What the person set in AnyGear goes back on; anything else is the driver's to choose.
+        if let Some(degrees) = remembered.get("wheel_range") {
+            after_reconnect(device, |t| logitech_wheel::set_range(t, *degrees))?;
+        }
+        if remembered.contains_key("wheel_centering") {
+            after_reconnect(device, |t| logitech_wheel::set_centering(t, centering))?;
+        }
+        Ok(true)
     }
 
     fn check(&self, device: &PhysicalDevice, values: &[CapabilityValue]) -> Result<(), String> {
@@ -912,7 +1140,8 @@ impl Controls for HidControls {
         if values.is_empty() {
             return self.state(&resolved, device);
         }
-        if original.is_none() {
+        // What a write-only device had before can't be known, so there is no original to keep.
+        if original.is_none() && !def.write_only() {
             self.keep_original(&resolved, device);
         }
         let total = values.len();
@@ -970,6 +1199,17 @@ impl HidControls {
         }
     }
 
+    /// Remembers settings the device can't report.
+    fn remember(&self, device: &PhysicalDevice, values: Vec<(String, u16)>) -> Result<(), String> {
+        let key = store::device_key(device.vendor_id, device.product_id);
+        for (name, stored) in values {
+            self.store
+                .set(&key, &name, stored)
+                .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
+        }
+        Ok(())
+    }
+
     fn wait_for_restart(
         &self,
         resolved: &Resolved,
@@ -1017,12 +1257,25 @@ impl HidControls {
                 self.apply_via(def, device, value)?;
             }
             (Resolved::Wired(def), value) if def.family == "razer" => {
-                let key = store::device_key(device.vendor_id, device.product_id);
-                for (name, stored) in apply_razer(def, device, value)? {
-                    self.store
-                        .set(&key, &name, stored)
-                        .map_err(|e| format!("Applied, but AnyGear couldn't remember it: {e}"))?;
-                }
+                self.remember(device, apply_razer(def, device, value)?)?;
+            }
+            (Resolved::Wired(def), value) if def.family == "razer-headset" => {
+                blackshark::apply(&open_blackshark(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "steelseries-mouse" => {
+                let protocol = def.steelseries.ok_or(NOT_ALLOWED)?;
+                let t = open_steelseries(device, protocol)?;
+                let changed = steelseries_mouse::apply(&t, protocol, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+                self.remember(device, changed)?;
+            }
+            (Resolved::Wired(def), value) if def.family == "headset" => {
+                let changed = open_headset(def, device)?
+                    .ok_or(headsets::HeadsetError::NoReply)
+                    .and_then(|h| h.apply(&value))
+                    .map_err(|e| capitalise(&e.to_string()))?;
+                self.remember(device, changed)?;
             }
             (Resolved::Wired(def), value) if def.family == "aula-f75" => {
                 aula::apply(&open_aula(device)?, &value).map_err(|e| capitalise(&e.to_string()))?;

@@ -3,6 +3,7 @@ import { RivalsNotice } from "./Rivals.tsx";
 import { WebNotice } from "./WebNotice.tsx";
 import { AudioPage, audioKindLabel } from "./AudioPage.tsx";
 import { MacrosPage } from "./MacrosPage.tsx";
+import { withHeld } from "./held.ts";
 import { audioList, audioSet, deviceControls, errorText, inTauri, listDevices, perAppProfiles, serviceStatus } from "./backend.ts";
 import { DevicePage, kindLabel } from "./DevicePage.tsx";
 import { Welcome } from "./Welcome.tsx";
@@ -122,7 +123,7 @@ export function App() {
   const refresh = useCallback(async () => {
     if (unsupported) return;
     try {
-      const devices = await listDevices();
+      const devices = withHeld(await listDevices());
       setLoad({ state: "ready", devices });
       // Audio is optional: a system without audio support still shows its other devices.
       audioList().then(setAudio).catch(() => setAudio([]));

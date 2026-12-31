@@ -30,6 +30,11 @@ pub trait Transport: Send {
     fn get_feature(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
+    /// Asks for input report `id` (GET_REPORT): `len` bytes, without the report ID. Browsers
+    /// can't.
+    fn get_input(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
+        Err(io::Error::from(io::ErrorKind::Unsupported))
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -155,6 +160,16 @@ mod native {
                 .get_feature_report(&mut buf)
                 .map_err(io::Error::other)?;
             // hidapi counts the report ID in what it returns.
+            Ok(buf[1..n.clamp(1, len + 1)].to_vec())
+        }
+
+        fn get_input(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+            let mut buf = vec![0u8; len + 1];
+            buf[0] = id;
+            let n = self
+                .first()?
+                .get_input_report(&mut buf)
+                .map_err(io::Error::other)?;
             Ok(buf[1..n.clamp(1, len + 1)].to_vec())
         }
 
@@ -384,6 +399,11 @@ impl Transport for MockTransport {
     fn get_feature(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
         Ok(self.pending.lock().unwrap().pop_front().unwrap_or_default())
     }
+
+    /// The next scripted reply, or nothing.
+    fn get_input(&self, _id: u8, _len: usize) -> io::Result<Vec<u8>> {
+        Ok(self.pending.lock().unwrap().pop_front().unwrap_or_default())
+    }
 }
 
 /// Wraps a transport and remembers every report sent and received, in order. Used to record
@@ -436,6 +456,12 @@ impl<T: Transport> Transport for RecordingTransport<T> {
 
     fn get_feature(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
         let report = self.inner.get_feature(id, len)?;
+        self.log.lock().unwrap().push((false, report.clone()));
+        Ok(report)
+    }
+
+    fn get_input(&self, id: u8, len: usize) -> io::Result<Vec<u8>> {
+        let report = self.inner.get_input(id, len)?;
         self.log.lock().unwrap().push((false, report.clone()));
         Ok(report)
     }

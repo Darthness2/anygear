@@ -1,0 +1,15 @@
+# SteelSeries Apex Pro Gen 3, connected by its USB cable: its 128 by 40 OLED screen.
+# Protocol: one feature report per picture, see crates/anygear-core/src/steelseries.rs. `screen` is
+# how this model wants the dots packed.
+id = "steelseries-apex-pro-gen-3"
+name = "SteelSeries Apex Pro Gen 3"
+kind = "keyboard"
+family = "steelseries"
+status = "untested"
+
+capabilities = ["screen"]
+screen = "pages"
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x1640

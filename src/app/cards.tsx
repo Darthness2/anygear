@@ -16,7 +16,9 @@ const CENTERING_PRESETS: [number, string][] = [
   [50, "Medium"],
   [100, "Strong"],
 ];
-const UNREPORTED = "The wheel doesn’t report this, so AnyGear shows the last value it set.";
+/** Shown while a setting the device can't report hasn't been set by AnyGear. */
+export const unreported = (device: string) => `The ${device} doesn’t report this, so AnyGear shows the last value it set.`;
+const UNREPORTED = unreported("wheel");
 
 export function Card({
   title,
@@ -238,7 +240,7 @@ export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; bu
     <Card title="Polling rate">
       <Readout value={cap.hz} unit="Hz" muted={locked} />
       <p className="card-note">
-        Reports {cap.hz >= 1000 ? "every millisecond" : `every ${Math.round(1000 / cap.hz)} ms`}.
+        {cap.hz !== null && `Reports ${cap.hz >= 1000 ? "every millisecond" : `every ${Math.round(1000 / cap.hz)} ms`}. `}
         Higher feels more responsive and uses a little more battery.
       </p>
       <div className="segmented" role="radiogroup" aria-label="Polling rate">
@@ -251,16 +253,18 @@ export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; bu
             disabled={busy || locked}
             onClick={() =>
               hz !== cap.hz &&
-              apply({ kind: "polling_rate", value: hz }, `Polling rate set to ${hz} Hz`, {
-                kind: "polling_rate",
-                value: cap.hz,
-              })
+              apply(
+                { kind: "polling_rate", value: hz },
+                `Polling rate set to ${hz} Hz`,
+                cap.hz === null ? undefined : { kind: "polling_rate", value: cap.hz },
+              )
             }
           >
             <span className="mono">{hz}</span>
           </button>
         ))}
       </div>
+      {cap.hz === null && <p className="card-hint">{unreported("mouse")}</p>}
     </Card>
   );
 }

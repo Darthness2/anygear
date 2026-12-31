@@ -41,7 +41,7 @@ export function deviceFacts(c: DeviceControls | null | undefined): Fact[] {
   const dpi = cap(c, "dpi");
   if (dpi) facts.push({ label: "DPI", value: String(dpi.value) });
   const polling = cap(c, "polling_rate");
-  if (polling) facts.push({ label: "Polling rate", value: `${polling.hz} Hz` });
+  if (polling) facts.push({ label: "Polling rate", value: polling.hz != null ? `${polling.hz} Hz` : "Not set", unset: polling.hz == null || undefined });
   const battery = cap(c, "battery");
   if (battery?.percent != null) {
     const low = !battery.charging && battery.percent <= LOW_BATTERY;

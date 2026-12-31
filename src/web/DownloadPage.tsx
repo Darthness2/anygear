@@ -14,7 +14,7 @@ import {
   type Platform,
   type Release,
 } from "./releases.ts";
-import { KIND_NAMES, NEED_TESTERS, RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
+import { KIND_NAMES, NEED_TESTERS, RAZER_KEYBOARDS, RAZER_MICE, STEELSERIES_MICE, SUPPORTED, VERIFIED_DEVICES, VIA_KEYBOARDS, about, type SupportedDevice } from "./supported.ts";
 import { WEB_CAVEAT } from "./webCaveat.ts";
 
 type Load =
@@ -221,16 +221,25 @@ function CodeSigningPolicy() {
 function SupportedList() {
   const kinds: SupportedDevice["kind"][] = ["mouse", "keyboard", "wheel", "headset"];
   const ours = (k: SupportedDevice["kind"]) => SUPPORTED.filter((d) => d.kind === k);
+  const by = (k: SupportedDevice["kind"], maker: string) => ours(k).filter((d) => d.name.startsWith(maker)).length;
   const lines: Record<SupportedDevice["kind"], string[]> = {
-    mouse: [`${ours("mouse").length} Logitech mice: DPI, buttons, onboard memory, battery`, `${RAZER_MICE} Razer mice: DPI, DPI steps, polling rate, battery, lighting`],
+    mouse: [
+      `${by("mouse", "Logitech")} Logitech mice: DPI, buttons, onboard memory, battery`,
+      `${RAZER_MICE} Razer mice: DPI, DPI steps, polling rate, battery, lighting`,
+      `${STEELSERIES_MICE} SteelSeries mice: DPI steps, polling rate, battery`,
+    ],
     keyboard: [
       "ATK RS7 Air: key travel, rapid trigger, snap tap, keymap, lighting",
       `${VIA_KEYBOARDS.toLocaleString("en")} keyboards with VIA or Vial: keymap on every layer, lighting`,
       `${RAZER_KEYBOARDS} Razer keyboards and keypads: lighting`,
-      `${ours("keyboard").filter((d) => d.name.startsWith("Logitech")).length} Logitech G keyboards: lighting, battery`,
+      `${by("keyboard", "Logitech")} Logitech G keyboards: lighting, battery`,
     ],
     wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring or force feedback strength, pedal and button test`],
-    headset: [`${ours("headset").length} Logitech headsets: battery, equaliser, sidetone, auto-off, lighting`],
+    headset: [
+      `${by("headset", "Logitech")} Logitech headsets: battery, equaliser, sidetone, auto-off, lighting`,
+      "Razer BlackShark V2 Pro (2023): battery, equaliser, sidetone, auto-off",
+      "SteelSeries Arctis, HyperX Cloud and Audeze Maxwell: battery, sidetone and more, depending on the headset",
+    ],
   };
   return (
     <section className="wrap supported" aria-labelledby="supported-title">
@@ -239,8 +248,8 @@ function SupportedList() {
       </h2>
       <p className="quiet-line">
         {VERIFIED_DEVICES} devices have been verified on real hardware. The other {NEED_TESTERS.toLocaleString("en")} were
-        added from public facts and nobody has tried them yet: AnyGear reads their limits from the device and checks every
-        change. If you have one, Test this device in the app sends a report, no account needed.
+        added from public facts and nobody has tried them yet: AnyGear checks every change against
+        the device’s limits. If you have one, Test this device in the app sends a report, no account needed.
       </p>
       <div className="platforms supported-grid">
         {kinds.map((k) => (

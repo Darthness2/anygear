@@ -740,7 +740,7 @@ pub fn read_all<T: Transport>(
     if let Some((command, rates)) = &spec.polling {
         match mouse.polling_rate(*command) {
             Ok(hz) => caps.push(CapabilityState::PollingRate {
-                hz,
+                hz: Some(hz),
                 choices: rates.clone(),
                 changeable: true,
             }),
@@ -757,6 +757,8 @@ pub fn read_all<T: Transport>(
                 min: DPI_MIN,
                 max,
                 step: DPI_STEP,
+                choices: Vec::new(),
+                fixed: false,
             });
         }
     }
@@ -868,7 +870,7 @@ mod tests {
         assert_eq!(
             caps[2],
             CapabilityState::PollingRate {
-                hz: 500,
+                hz: Some(500),
                 choices: vec![125, 500, 1000],
                 changeable: true
             }

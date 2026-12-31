@@ -136,7 +136,7 @@ export function KeyboardSettingsPanel({
                     role="radio"
                     aria-checked={hz === polling.hz}
                     disabled={busy}
-                    onClick={() => hz !== polling.hz && apply({ kind: "polling_rate", value: hz }, `Polling rate set to ${hz} Hz`, { kind: "polling_rate", value: polling.hz })}
+                    onClick={() => hz !== polling.hz && apply({ kind: "polling_rate", value: hz }, `Polling rate set to ${hz} Hz`, polling.hz === null ? undefined : { kind: "polling_rate", value: polling.hz })}
                   >
                     <span className="mono">{hz >= 1000 ? `${hz / 1000}K` : hz}</span>
                   </button>

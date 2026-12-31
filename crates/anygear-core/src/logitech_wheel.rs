@@ -12,6 +12,9 @@ use crate::transport::Transport;
 /// The joystick interface the commands go to: (usage page, usage, report ID).
 pub const COLLECTION: [(u16, u16, Option<u8>); 1] = [(0x0001, 0x0004, Some(0x00))];
 
+/// The G29 in its native (PC) mode.
+const G29: u16 = 0xc24f;
+
 /// Prefixes the "no report ID" byte hidapi expects.
 fn report(body: [u8; 7]) -> [u8; 8] {
     let mut r = [0u8; 8];
@@ -77,6 +80,23 @@ pub fn stop_force_report() -> [u8; 8] {
 /// 0x80 for no force.
 pub fn idle_force_report() -> [u8; 8] {
     report([0x11, 0x00, 0x80, 0, 0, 0, 0])
+}
+
+/// Makes a G29 drop off USB and come back, as if it had been unplugged and plugged in again, so
+/// that the system's driver and games set it up afresh. `None` for wheels it isn't known for.
+///
+/// These are the two reports hid-lg4ff sends to put a G29 in its native mode "with detach"
+/// (`lg4ff_mode_switch_ext09_g29`, checked 2026-12-25): go back to the starting mode on a USB
+/// reset, then switch to the native mode and reconnect. AnyGear only knows the G29 in its native
+/// mode, so the mode itself doesn't change. The driver never sends it to a wheel already in that
+/// mode, so whether the wheel then reconnects has to be watched for, not assumed.
+pub fn reconnect_reports(product_id: u16) -> Option<[[u8; 8]; 2]> {
+    (product_id == G29).then(|| {
+        [
+            report([0xf8, 0x0a, 0, 0, 0, 0, 0]),
+            report([0xf8, 0x09, 0x05, 0x01, 0x01, 0, 0]),
+        ]
+    })
 }
 
 pub fn set_lights<T: Transport>(t: &T, count: u8) -> io::Result<()> {
@@ -156,6 +176,19 @@ mod tests {
         assert_eq!(constant_force_report(0.0), stop_force_report());
         assert_eq!(stop_force_report(), [0, 0x13, 0, 0, 0, 0, 0, 0]);
         assert_eq!(idle_force_report(), [0, 0x11, 0x00, 0x80, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn only_a_g29_is_reconnected_and_stays_in_its_native_mode() {
+        assert_eq!(
+            reconnect_reports(0xc24f),
+            Some([
+                [0, 0xf8, 0x0a, 0, 0, 0, 0, 0],
+                [0, 0xf8, 0x09, 0x05, 0x01, 0x01, 0, 0],
+            ])
+        );
+        // The same report would turn another wheel into something else.
+        assert_eq!(reconnect_reports(0xc29b), None, "G27");
     }
 
     #[test]

@@ -3414,6 +3414,40 @@ kbd {
   box-shadow: 0 0 18px color-mix(in srgb, var(--fg) 45%, transparent);
 }
 
+/* A keyboard's own small screen, drawn dot for dot on a dark stage in both themes. */
+.ks-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #000000;
+}
+
+.ks-screen {
+  width: min(100%, 512px);
+  border: 1px solid #3d3d3d;
+  border-radius: var(--radius-sm);
+  image-rendering: pixelated;
+}
+
+.ks-empty {
+  position: absolute;
+  padding: 0 var(--space-6);
+  color: #a1a1a1;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.ks-options,
+.ks-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .rev-controls {
   display: flex;
   flex-wrap: wrap;
@@ -4146,6 +4180,29 @@ a.titlebar-brand {
 }
 
 /* A headset's equaliser: one upright slider per band. */
+.click-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+
+.click-level {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.click-level .slider {
+  margin-top: auto;
+}
+
+.click-level-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
 .eq {
   display: grid;
   grid-auto-flow: column;
@@ -4171,6 +4228,12 @@ a.titlebar-brand {
   width: 3px;
   height: 100%;
   background: var(--line-strong);
+}
+
+/* The shared thumb is centred for a slider lying down; standing up, it moves sideways instead. */
+.eq-slider::-webkit-slider-thumb {
+  margin-top: 0;
+  margin-left: -7.5px;
 }
 
 .eq-slider::-moz-range-track {

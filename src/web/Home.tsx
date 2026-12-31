@@ -16,7 +16,7 @@ import { CLAIM, TOTAL_DEVICES, VIA_KEYBOARDS, about } from "./supported.ts";
 import { WEB_CAVEAT } from "./webCaveat.ts";
 
 /** Makers whose gear AnyGear has definitions for, as plain words (no logos). */
-const MAKERS = ["Logitech", "Razer", "Wooting", "ATK", "Aula", "Keychron", "VIA and Vial keyboards"];
+const MAKERS = ["Logitech", "Razer", "SteelSeries", "HyperX", "Wooting", "ATK", "Aula", "Keychron", "VIA and Vial keyboards"];
 
 /** What Windows and macOS say about an installer that isn't signed yet, and how to get past it. */
 const UNSIGNED_HINT: Record<Platform, string> = {

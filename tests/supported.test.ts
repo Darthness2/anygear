@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { RAZER_KEYBOARDS, RAZER_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
+import { RAZER_KEYBOARDS, RAZER_MICE, STEELSERIES_MICE, SUPPORTED, VIA_KEYBOARDS } from "../src/web/supported.ts";
 
 test("the website's device list matches the definition files", () => {
   const files = readdirSync("definitions").filter((n) => n.endsWith(".toml"));
@@ -44,4 +44,11 @@ test("the honest device claim adds up: verified plus need-testers is every devic
   assert.equal(about(2311), "about 2,300");
   assert.equal(about(2351), "about 2,400");
   assert.match(CLAIM, /^\d+ verified on real hardware, about [\d,]+ need testers$/);
+});
+
+test("the SteelSeries mouse count matches its list", () => {
+  const lines = readFileSync("definitions/steelseries/mice.tsv", "utf8")
+    .split("\n")
+    .filter((l) => l.trim() && !l.startsWith("#"));
+  assert.equal(STEELSERIES_MICE, lines.length);
 });

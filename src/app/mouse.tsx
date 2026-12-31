@@ -1,7 +1,7 @@
 import { Keyboard, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { macros as loadMacros, perAppProfiles } from "./backend.ts";
-import { Card, type Apply } from "./cards.tsx";
+import { Card, type Apply, unreported } from "./cards.tsx";
 import type { Macro } from "./macros.ts";
 import { MODS, codeFromEvent } from "./keycodes.ts";
 import { PLAIN_KEYS, keyName } from "./keys.ts";
@@ -19,6 +19,7 @@ import {
   stagesValid,
   type Stages,
 } from "./mouseActions.ts";
+import { nearest } from "./scale.ts";
 import type { ButtonAction, CapabilityState } from "./types.ts";
 
 type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K }>;
@@ -64,7 +65,10 @@ export function DpiStagesCard({
   busy: boolean;
   apply: Apply;
 }) {
-  const saved: Stages = { stages: cap.stages, default: cap.default, shift: cap.shift };
+  const unset = cap.stages.length === 0;
+  const snap = (v: number) => (cap.choices?.length ? nearest(v, cap.choices) : snapDpi(v, cap.min, cap.max, cap.step));
+  // Steps the mouse can't report start as two everyday ones, to be saved or changed.
+  const saved: Stages = unset ? { stages: [snap(800), snap(1600)], default: 0, shift: 0 } : { stages: cap.stages, default: cap.default, shift: cap.shift };
   const [draft, setDraft] = useState<Stages>(saved);
   const [typing, setTyping] = useState<Record<number, string>>({});
   const key = JSON.stringify(saved);
@@ -75,9 +79,8 @@ export function DpiStagesCard({
   }, [key]);
 
   const changed = JSON.stringify(draft) !== key;
-  const valid = stagesValid(draft, cap.min, cap.max, cap.step);
+  const valid = stagesValid(draft, cap.min, cap.max, cap.step) && draft.stages.every((s) => snap(s) === s);
   const nowAt = onboard && current !== null ? draft.stages.indexOf(current) : -1;
-  const snap = (v: number) => snapDpi(v, cap.min, cap.max, cap.step);
 
   const setStage = (i: number, text: string) => {
     setTyping((t) => ({ ...t, [i]: text }));
@@ -98,28 +101,30 @@ export function DpiStagesCard({
     });
   const save = () => {
     const next = { ...draft, stages: draft.stages.map(snap) };
-    apply({ kind: "dpi_stages", value: next }, "DPI steps saved to the mouse", { kind: "dpi_stages", value: saved });
+    apply({ kind: "dpi_stages", value: next }, "DPI steps saved to the mouse", unset ? undefined : { kind: "dpi_stages", value: saved });
   };
 
   return (
     <Card title="DPI steps" wide>
       <p className="card-note">
-        {shift
-          ? "The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is held. Give one of your buttons a DPI action on the Buttons tab."
-          : "The mouse moves through these with its DPI button. Start is the step it uses now."}
+        {cap.fixed
+          ? "The mouse switches between these two with its DPI button."
+          : shift
+            ? "The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is held. Give one of your buttons a DPI action on the Buttons tab."
+            : "The mouse moves through these with its DPI button. Start is the step it uses now."}
       </p>
       {!onboard && <OffNote what="steps" busy={busy} apply={apply} />}
 
       <div className="ds-table" role="group" aria-label="DPI steps">
-        <div className="ds-row ds-head" data-no-shift={!shift || undefined} aria-hidden="true">
+        <div className="ds-row ds-head" data-no-shift={!shift || undefined} data-fixed={cap.fixed || undefined} aria-hidden="true">
           <span>Step</span>
           <span>DPI</span>
-          <span>Start</span>
+          {!cap.fixed && <span>Start</span>}
           {shift && <span>Shift</span>}
           <span />
         </div>
         {draft.stages.map((dpi, i) => (
-          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined}>
+          <div className="ds-row" key={i} data-now={i === nowAt || undefined} data-no-shift={!shift || undefined} data-fixed={cap.fixed || undefined}>
             <span className="ds-index mono">{i + 1}</span>
             <span className="ds-value">
               <input
@@ -138,15 +143,17 @@ export function DpiStagesCard({
               />
               {i === nowAt && <span className="ds-now">Now</span>}
             </span>
-            <input
-              type="radio"
-              name="ds-start"
-              className="ds-radio"
-              aria-label={`Start at step ${i + 1}`}
-              checked={draft.default === i}
-              disabled={busy}
-              onChange={() => setDraft((d) => ({ ...d, default: i }))}
-            />
+            {!cap.fixed && (
+              <input
+                type="radio"
+                name="ds-start"
+                className="ds-radio"
+                aria-label={`Start at step ${i + 1}`}
+                checked={draft.default === i}
+                disabled={busy}
+                onChange={() => setDraft((d) => ({ ...d, default: i }))}
+              />
+            )}
             {shift && (
               <input
                 type="radio"
@@ -158,27 +165,31 @@ export function DpiStagesCard({
                 onChange={() => setDraft((d) => ({ ...d, shift: i }))}
               />
             )}
-            <button
-              type="button"
-              className="btn btn-ghost btn-small icon-only"
-              aria-label={`Remove step ${i + 1}`}
-              title="Remove this step"
-              disabled={busy || draft.stages.length <= 1}
-              onClick={() => setDraft((d) => removeStage(d, i))}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
+            {!cap.fixed && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small icon-only"
+                aria-label={`Remove step ${i + 1}`}
+                title="Remove this step"
+                disabled={busy || draft.stages.length <= 1}
+                onClick={() => setDraft((d) => removeStage(d, i))}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
           </div>
         ))}
       </div>
 
       <div className="ds-foot">
-        <button type="button" className="btn btn-ghost btn-small" disabled={busy || draft.stages.length >= 5} onClick={add}>
-          <Plus size={14} aria-hidden="true" />
-          Add a step
-        </button>
+        {!cap.fixed && (
+          <button type="button" className="btn btn-ghost btn-small" disabled={busy || draft.stages.length >= 5} onClick={add}>
+            <Plus size={14} aria-hidden="true" />
+            Add a step
+          </button>
+        )}
         <span className="ds-range mono">
-          {cap.min} to {cap.max}, in steps of {cap.step}
+          {cap.choices?.length ? cap.choices.join(", ") : `${cap.min} to ${cap.max}, in steps of ${cap.step}`}
         </span>
         <span className="ds-save">
           {changed && (
@@ -186,11 +197,12 @@ export function DpiStagesCard({
               Undo changes
             </button>
           )}
-          <button type="button" className="btn btn-primary btn-small" disabled={busy || !changed || !valid} onClick={save}>
+          <button type="button" className="btn btn-primary btn-small" disabled={busy || (!changed && !unset) || !valid} onClick={save}>
             Save to mouse
           </button>
         </span>
       </div>
+      {unset && <p className="card-hint">{unreported("mouse")} The steps above are a suggestion until you save them.</p>}
     </Card>
   );
 }

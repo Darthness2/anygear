@@ -65,7 +65,7 @@ fn equalizer<T: Transport>(dev: &mut Hidpp<T>) -> Result<(Vec<EqBand>, i8, i8), 
         .enumerate()
         .map(|(i, hz)| EqBand {
             hz,
-            db: (gains[i] as i8).clamp(min, max),
+            db: Some((gains[i] as i8).clamp(min, max)),
         })
         .collect();
     Ok((bands, min, max))
@@ -77,7 +77,8 @@ pub fn read<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>, Hi
     if dev.has(SIDETONE)? {
         let r = dev.call(SIDETONE, 0, &[])?;
         out.push(CapabilityState::Sidetone {
-            percent: r[0].min(100),
+            percent: Some(r[0].min(100)),
+            levels: 0,
         });
     }
     if dev.has(EQUALIZER)? {
@@ -89,7 +90,10 @@ pub fn read<T: Transport>(dev: &mut Hidpp<T>) -> Result<Vec<CapabilityState>, Hi
     if dev.has(ADC_MEASUREMENT)? {
         // Only version 2 has it; older ones refuse the call.
         if let Ok(r) = dev.call(ADC_MEASUREMENT, 1, &[]) {
-            out.push(CapabilityState::AutoOff { minutes: r[0] });
+            out.push(CapabilityState::AutoOff {
+                minutes: Some(r[0]),
+                choices: Vec::new(),
+            });
         }
     }
     Ok(out)
@@ -172,7 +176,13 @@ mod tests {
         script.push((req(1, 9, 1, &[]), vec![rep(1, 9, 1, &[30])]));
         let mut dev = Hidpp::new(MockTransport::new(script), 1);
         let caps = read(&mut dev).unwrap();
-        assert_eq!(caps[0], CapabilityState::Sidetone { percent: 40 });
+        assert_eq!(
+            caps[0],
+            CapabilityState::Sidetone {
+                percent: Some(40),
+                levels: 0
+            }
+        );
         let CapabilityState::Equalizer { bands, min, max } = &caps[1] else {
             panic!("no equaliser");
         };
@@ -180,9 +190,21 @@ mod tests {
         assert_eq!(
             bands.iter().map(|b| (b.hz, b.db)).collect::<Vec<_>>(),
             // A gain past the range is shown at its end.
-            vec![(80, 0), (240, 2), (750, -2), (2000, 0), (7000, 6)]
+            vec![
+                (80, Some(0)),
+                (240, Some(2)),
+                (750, Some(-2)),
+                (2000, Some(0)),
+                (7000, Some(6))
+            ]
         );
-        assert_eq!(caps[2], CapabilityState::AutoOff { minutes: 30 });
+        assert_eq!(
+            caps[2],
+            CapabilityState::AutoOff {
+                minutes: Some(30),
+                choices: Vec::new()
+            }
+        );
         assert!(dev.transport().finished());
     }
 

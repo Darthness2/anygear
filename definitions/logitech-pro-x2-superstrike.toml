@@ -1,0 +1,26 @@
+# Logitech PRO X2 Superstrike, plugged in by cable or through its Lightspeed receiver.
+# Untested: nobody has tried AnyGear with this model yet. Its wireless ID (0x40bd) comes from
+# Solaar and the cable's (0xc0a8) from logitech-superstrike-pro-x2-controller (facts only). DPI
+# and polling rate work like the Superlight 2's. The main buttons are analog: how far they go
+# before they click, their rapid trigger and how strong the click feels are HID++ 0x1B0C, see
+# crates/anygear-core/src/logitech_buttons.rs. DPI steps and button remapping aren't offered: the
+# layout of its onboard memory isn't known.
+id = "logitech-pro-x2-superstrike"
+name = "Logitech PRO X2 Superstrike"
+kind = "mouse"
+family = "logitech-hidpp20"
+status = "untested"
+
+capabilities = ["battery", "dpi", "polling_rate", "onboard_memory", "click_feel"]
+
+[[match]]
+vendor_id = 0x046d
+wireless_id = 0x40bd
+
+[[match]]
+vendor_id = 0x046d
+product_id = 0xc0a8
+
+[dpi]
+min = 100
+max = 44000

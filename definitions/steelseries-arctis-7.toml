@@ -1,0 +1,27 @@
+# SteelSeries Arctis 7 and Arctis Pro. Untested: nobody has tried AnyGear with one yet. The USB IDs and commands come from
+# HeadsetControl 3.1.0 (GPL-3.0, facts only). It can't report its settings, only its battery
+# if it has one, so AnyGear shows what it last set.
+id = "steelseries-arctis-7"
+name = "SteelSeries Arctis 7 and Arctis Pro"
+kind = "headset"
+family = "headset"
+protocol = "arctis-7"
+status = "untested"
+
+capabilities = ["battery", "sidetone", "auto_off"]
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x1260
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x12ad
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x1252
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x1280

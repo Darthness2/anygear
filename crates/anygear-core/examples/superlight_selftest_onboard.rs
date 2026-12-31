@@ -67,7 +67,7 @@ fn button(caps: &[CapabilityState], n: usize) -> ButtonAction {
 fn rate(caps: &[CapabilityState]) -> u16 {
     caps.iter()
         .find_map(|c| match c {
-            CapabilityState::PollingRate { hz, .. } => Some(*hz),
+            CapabilityState::PollingRate { hz, .. } => *hz,
             _ => None,
         })
         .expect("rate")

@@ -1024,7 +1024,7 @@ pub fn read_all<T: Transport>(
     }
     if features.polling {
         caps.push(CapabilityState::PollingRate {
-            hz: atk.polling_rate()?,
+            hz: Some(atk.polling_rate()?),
             choices: vec![1000, 2000, 4000, 8000],
             changeable: true,
         });

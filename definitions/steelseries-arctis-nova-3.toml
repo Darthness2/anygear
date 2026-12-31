@@ -1,0 +1,15 @@
+# SteelSeries Arctis Nova 3. Untested: nobody has tried AnyGear with one yet. The USB IDs and commands come from
+# HeadsetControl 3.1.0 (GPL-3.0, facts only). It can't report its settings, only its battery
+# if it has one, so AnyGear shows what it last set.
+id = "steelseries-arctis-nova-3"
+name = "SteelSeries Arctis Nova 3"
+kind = "headset"
+family = "headset"
+protocol = "arctis-nova-3"
+status = "untested"
+
+capabilities = ["sidetone"]
+
+[[match]]
+vendor_id = 0x1038
+product_id = 0x12ec

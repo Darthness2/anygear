@@ -136,6 +136,28 @@ pub fn measure_step(io: &mut impl WheelIo, level: f32) -> Result<Step, String> {
     })
 }
 
+/// How often to look whether a wheel told to reconnect has gone and come back.
+const LOOK_EVERY: Duration = Duration::from_millis(100);
+/// Looks before deciding that the wheel isn't going to reconnect at all.
+const LOOKS_TO_GO: u32 = 20;
+/// Looks before giving up on a wheel that went.
+const LOOKS_TO_RETURN: u32 = 100;
+
+/// Watches a wheel that was told to reconnect: true once it has gone and come back, false if it
+/// never went or didn't return in time.
+pub fn reconnected(mut present: impl FnMut() -> bool, mut wait: impl FnMut(Duration)) -> bool {
+    let mut until = |wanted: bool, looks: u32| {
+        (0..looks).any(|_| {
+            if present() == wanted {
+                return true;
+            }
+            wait(LOOK_EVERY);
+            false
+        })
+    };
+    until(false, LOOKS_TO_GO) && until(true, LOOKS_TO_RETURN)
+}
+
 /// Turns a run into the correction. Each step's direction is ignored (the response is taken as
 /// the same both ways); repeated levels are averaged.
 pub fn lut(steps: &[Step]) -> Result<Lut, String> {
@@ -454,6 +476,26 @@ mod tests {
         assert_eq!(measure_step(&mut w, 1.0), Err("gone".into()));
         assert_eq!(w.0.force, 0.0);
         assert_eq!(w.0.spring, RETURN_SPRING);
+    }
+
+    #[test]
+    fn a_reconnect_counts_only_once_the_wheel_went_and_came_back() {
+        // Whether the wheel is there at each look; the last answer repeats.
+        let watch = |seen: &[bool]| {
+            let mut i = 0;
+            let mut waits = 0;
+            let back = reconnected(
+                || {
+                    i += 1;
+                    seen[(i - 1).min(seen.len() - 1)]
+                },
+                |_| waits += 1,
+            );
+            (back, waits)
+        };
+        assert_eq!(watch(&[true, true, false, false, true]), (true, 3));
+        assert_eq!(watch(&[true]), (false, LOOKS_TO_GO), "it never went");
+        assert_eq!(watch(&[false]), (false, LOOKS_TO_RETURN), "it stayed away");
     }
 
     fn check_linear(w: &SimWheel, lut: &Lut, tolerance: f32) {

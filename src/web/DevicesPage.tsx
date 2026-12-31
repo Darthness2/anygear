@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import viaKeyboards from "../../definitions/via/keyboards.tsv?raw";
 import razerMice from "../../definitions/razer/mice.tsv?raw";
 import razerKeyboards from "../../definitions/razer/keyboards.tsv?raw";
+import steelseries from "../../definitions/steelseries/mice.tsv?raw";
 import evidenceStatus from "../../definitions/evidence-status.tsv?raw";
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
 import {
@@ -21,7 +22,7 @@ import { WEB_CAVEAT } from "./webCaveat.ts";
 
 const ownFiles = import.meta.glob<string>("/definitions/*.toml", { query: "?raw", import: "default", eager: true });
 
-const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, razerKeyboards, evidence: evidenceStatus });
+const DEVICES = allDevices({ toml: Object.values(ownFiles), via: viaKeyboards, razer: razerMice, razerKeyboards, steelseries, evidence: evidenceStatus });
 const TESTED = DEVICES.filter((d) => d.tested).length;
 const NICHE = DEVICES.filter((d) => !d.common).length;
 const KINDS: Kind[] = ["mouse", "keyboard", "wheel"];
@@ -74,10 +75,10 @@ export function DevicesPage() {
           <div className="wrap">
             <h1>Supported devices</h1>
             <p className="lede">
-              {count(DEVICES.length)} mice, keyboards and wheels, {count(NICHE)} of them keyboards from small makers and
+              {count(DEVICES.length)} mice, keyboards, wheels and headsets, {count(NICHE)} of them keyboards from small makers and
               DIY kits that show up when you search. {TESTED} are verified on real hardware; the other{" "}
-              {count(DEVICES.length - TESTED)} need testers. They were added from public facts: AnyGear reads their limits
-              from the device itself and checks every change before it’s kept.
+              {count(DEVICES.length - TESTED)} need testers. They were added from public facts, and AnyGear checks every
+              change against the device’s limits before sending it.
             </p>
           </div>
         </section>
@@ -183,8 +184,9 @@ export function DevicesPage() {
               Linux: default device, volume and format. They don’t need to be on this list.
             </li>
             <li>
-              <strong>Untested doesn’t mean unsafe.</strong> AnyGear never touches firmware, saves how a device was before
-              its first change (the “Original” profile), and reads every change back. If something looks wrong, please{" "}
+              <strong>Untested doesn’t mean unsafe.</strong> AnyGear never touches firmware, and saves how a device was before
+              its first change (the “Original” profile) and reads every change back wherever the device can report its
+              settings. If something looks wrong, please{" "}
               <a href={deviceReportUrl()}>tell us how it went</a>.
             </li>
           </ul>
