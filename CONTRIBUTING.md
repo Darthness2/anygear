@@ -32,6 +32,7 @@ privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Change the code or add a device
 
+[HANDOFF.md](HANDOFF.md) says where the project stands and how to run it, and
 [AGENTS.md](AGENTS.md) describes how the code fits together; read its hard rules first. In short:
 
 - Only the service (`anygeard`) touches devices, and the website's app page runs the same code in

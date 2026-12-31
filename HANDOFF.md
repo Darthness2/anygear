@@ -1,0 +1,142 @@
+# AnyGear handoff
+
+**Current release: 0.8.13** (2026-12-31)
+
+Start here if you are an agent or a person new to this repository. This page says where the project
+stands and how to work in it. It is updated with every release, and CI fails if it isn't.
+[AGENTS.md](AGENTS.md) holds the detail: every folder, the IPC methods, and the protocol facts for
+each device family. It is long (about 65 KB), so search it for the area you're changing.
+
+## What AnyGear is
+
+One free, open-source (GPL-3.0-or-later) app that sets up keyboards, mice, wheels and headsets of any
+brand, on Windows, macOS and Linux, and in Chrome or Edge at [anygear.app/app](https://anygear.app/app).
+The goal for 1.0 is that people can uninstall G HUB and Synapse, unless they need licensed audio
+effects (Blue VO!CE, THX, DTS) or firmware updates, which AnyGear won't do.
+
+## Rules you must not break
+
+- Only the service (`anygeard`) touches devices; the website's `/app` page is the one exception.
+- Never write to a device without a matching definition. Unknown devices are only read.
+- Definitions are data and never carry raw bytes to send.
+- Serial numbers and typed input never leave the machine.
+- No firmware updates. No administrator rights in normal use.
+- Never type a device's status by hand. It follows from the reports in `evidence/`.
+- Say "verified" only for devices tried on real hardware. Never say AnyGear "works with" the untested ones.
+- Device facts come from public sources you name, or a real device. Never copy another project's code.
+- This repository is public. Keep personal details, and anything about people who test devices, out of it.
+
+## Get it running
+
+You need Node 24 or newer and Rust (`rust-toolchain.toml` picks the version and targets). On Linux,
+install these first, or the Rust build stops at `hidapi`:
+
+```sh
+sudo apt-get install -y libudev-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+Then:
+
+```sh
+npm ci
+npm run build:app                  # the desktop shell embeds this, so it comes before cargo
+node scripts/prepare-sidecar.mjs   # builds the service the desktop app bundles
+```
+
+| To do this | Run |
+| --- | --- |
+| See the app's screens with made-up devices, no hardware needed | `npm run dev:app`, then open port 1421 |
+| Run the website and its `/app` page | `npm run dev`, then open port 1420 |
+| Run the real desktop app | `npm run tauri dev` |
+
+Before a pull request, run what CI runs:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy -p anygear-web -p anygear-core --target wasm32-unknown-unknown -- -D warnings
+cargo test --workspace
+npm test
+node scripts/evidence.mjs --check
+npm run build && npm run smoke     # smoke needs Playwright's Chromium
+```
+
+## Where things are
+
+| Path | What it is |
+| --- | --- |
+| `crates/anygear-core` | Device drivers, definitions, profiles. Most device work happens here |
+| `crates/anygear-daemon`, `-ipc`, `-cli`, `-web` | The service, its messages, the command-line tool, the browser build |
+| `definitions/` | One TOML file per device, plus generated lists for VIA, Razer and SteelSeries |
+| `src/app/`, `src-tauri/` | The desktop app's screens and its Tauri shell |
+| `src/web/`, `api/` | The website and its device report endpoint |
+| `DESIGN.md`, `src/styles/` | The design language. Read it before changing any screen |
+| `RELEASING.md` | Publishing, pulling back a bad release, the update key |
+
+To add a device that speaks a protocol AnyGear knows, follow "Adding a device" in
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## What changed in 0.8.13
+
+- Added MOZA R3, R9, R12, R16 and R21 wheel bases.
+- Added MOZA pedal ranges, RPM lights and a Force feedback tab, on every MOZA base.
+- Added Corsair Ironclaw RGB Wireless and Vanguard 96 (no colours or keyboard screen yet).
+- Fixed the GamaKay LK67 stalling after a lighting change, and its new firmware not being recognised.
+- Fixed the SteelSeries Apex Screen tab in the desktop app.
+
+Older releases are in `deploy/release-notes/`.
+
+## Open work
+
+Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
+[issues](https://github.com/Darthness2/anygear/issues) too, as they change between releases.
+
+**Known bugs**
+
+- After a LUT test on the Logitech G29, BeamNG's force feedback can feel wrong until the wheel is turned
+  off and on. Two fixes failed: leaving a zero force playing (0.8.4) and restarting the wheel over USB
+  (0.8.12). It isn't proven that the test causes it. Find out whether it also happens without a test
+  before trying a third fix.
+
+**Waiting for a try on real hardware**
+
+- Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
+  settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
+- The LK67 fix. Its cause is likely but not confirmed.
+- Per-app profiles on Windows and macOS (nobody has recorded a try).
+
+**Not built yet**
+
+- Corsair colours and the Vanguard 96's screen. The screen's protocol isn't public, so it needs a
+  recording of Corsair's Web Hub changing the picture.
+- Importing G HUB profiles (needs a real `settings.db`), Logitech G-keys, the Logitech PRO wheel, and
+  Razer button remapping.
+- Requested by users: key remapping on the Razer Tartarus V2 (issue 54) and support for the Razer
+  BlackWidow V4 X (issue 57).
+- Signed installers. Windows and macOS still warn people when they install.
+
+## How work ships
+
+- Branch from `main` and open a pull request to `main`. Don't stack pull requests: one merged into
+  another's branch after that branch has merged never reaches `main`.
+- The owner (Darthness2) approves merges and publishes releases. Agents usually can't start the Release
+  workflow or push `v*` tags.
+- The website is separate. `main` deploys to a preview, and the `release` branch is anygear.app. Move
+  `release` forward only when the owner asks.
+- Show the owner screenshots before merging a homepage design change.
+
+### Every release
+
+1. Bump the version in `package.json`, `package-lock.json`, `Cargo.toml`, `Cargo.lock` and
+   `src-tauri/tauri.conf.json`. If the version is already published, the Release run overwrites that
+   release instead of making a new one.
+2. Write `deploy/release-notes/<version>.txt`.
+3. Update this file: the current release and date at the top, "What changed in", and all of "Open work".
+   Remove what's finished and add what was learned.
+4. Merge, then the owner runs Actions > Release on `main` with Publish ticked. Don't merge the next
+   version bump before that run.
+5. Check the release has both Mac installers. GitHub sometimes cancels the Mac builds when it has no free
+   Mac runner.
+
+`tests/handoff.test.ts` checks steps 1 to 3, and the Release workflow won't publish a version this file
+doesn't name.
