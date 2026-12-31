@@ -1,7 +1,7 @@
 # GamaKay LK67, a 65% keyboard with a knob, connected by its USB cable.
 # Protocol: ROYUAN's 64-byte feature reports, see crates/anygear-core/src/royuan.rs.
 # Many makers' keyboards use the same USB ID: AnyGear asks the keyboard which model it is first
-# and only changes an LK67. Brightness runs 0 to 6 and speed 0 to 4, the keyboard's own steps.
+# and only changes an LK67. Brightness and speed run 0 to 4: 5 turns a real one's lights off.
 # Websites can't reach it: browsers keep them away from a keyboard's typing interface, which is
 # where these settings live.
 id = "gamakay-lk67"
@@ -16,3 +16,8 @@ light_zones = ["keys"]
 [[match]]
 vendor_id = 0x0461
 product_id = 0x4002
+
+# After GamaKay's October 2026 firmware update.
+[[match]]
+vendor_id = 0x3151
+product_id = 0x4003

@@ -89,7 +89,7 @@ their code. Generated data files say which project they come from.
 | Logitech wheel IDs and commands | [Linux kernel, hid-lg4ff](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c) | GPL-2.0 |
 | ATK keyboard commands | The atk68 and keyboard-protocol projects | MIT, AGPL |
 | Glorious Model O commands | [libratbag/libratbag](https://github.com/libratbag/libratbag), [enkore/gloriousctl](https://github.com/enkore/gloriousctl), [steimerbyte/glorious-rs](https://github.com/steimerbyte/glorious-rs), [hex-dump/perihub](https://github.com/hex-dump/perihub) | MIT, EUPL-1.2, MIT, MIT |
-| GamaKay LK67 commands | [dniminenn/sharkfin](https://github.com/dniminenn/sharkfin), the maker's own software | GPL-3.0-or-later, not stated |
+| GamaKay LK67 commands | [dniminenn/sharkfin](https://github.com/dniminenn/sharkfin), [AessemOps/lk67ctl](https://github.com/AessemOps/lk67ctl), the maker's own software | GPL-3.0-or-later, GPL-3.0-or-later, not stated |
 | SteelSeries Apex screen commands | [edbgon/steelseries-oled](https://github.com/edbgon/steelseries-oled), [kevincardwell/apex-oled](https://github.com/kevincardwell/apex-oled), [milescoviello/apex-oled](https://github.com/milescoviello/apex-oled), [not-jan/apex-tux](https://github.com/not-jan/apex-tux) | MIT, MIT, MIT, Unlicense |
 | MOZA wheel base commands | [Lawstorant/boxflat](https://github.com/Lawstorant/boxflat) | GPL-3.0 |
 | MOZA pedal axes and a real R5's recorded reports | [giantorth/AZOM](https://github.com/giantorth/AZOM), [EffortlessMetrics/OpenRacing](https://github.com/EffortlessMetrics/OpenRacing) | GPL-3.0, MIT or Apache-2.0 |
