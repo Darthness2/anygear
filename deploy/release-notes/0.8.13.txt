@@ -1,0 +1,20 @@
+AnyGear 0.8.13 adds more MOZA wheel bases and many more MOZA settings, support for two Corsair devices, and a fix for the GamaKay LK67.
+
+New, and not tried on real hardware yet
+- MOZA R3, R9, R12, R16 and R21 wheel bases: the same page as the R5.
+- All MOZA bases: minimum, maximum and reversed for each pedal, RPM lights, soft limit, centring, and a Force feedback tab with maximum torque, effects and the force curve.
+- Corsair Ironclaw RGB Wireless: DPI of its steps, battery and brightness, and polling rate by cable.
+- Corsair Vanguard 96, 96 Pro and 96 Wireless, by cable: polling rate and brightness, and battery on the Wireless. Colours and the keyboard's screen aren't supported yet.
+
+Fixed
+- GamaKay LK67: its settings could stop answering after a lighting change until it was unplugged, it wasn't recognised after GamaKay's October 2026 firmware, and high brightness could turn the lights off. Not tried on a real LK67 yet. If its settings have stopped answering, unplug it and plug it back in once.
+- SteelSeries Apex keyboards: the Screen tab didn't work in the desktop app.
+
+Good to know
+- Close MOZA Pit House or Corsair iCUE before changing settings in AnyGear.
+- MOZA settings that your base, pedals or steering wheel doesn't answer aren't shown.
+- Known problem: after a LUT test on the Logitech G29, BeamNG's force feedback can still feel wrong. The change in 0.8.12 didn't fix it. Turning the wheel off and on before you play helps.
+
+If you have one of these, Test this device tells us how it went.
+
+These installers are not code-signed yet. Windows may show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
