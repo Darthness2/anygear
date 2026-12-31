@@ -3,7 +3,8 @@
 ## Publishing a release
 
 1. Bump the version in `package.json`, the Cargo workspace (`Cargo.toml`) and `src-tauri/tauri.conf.json`,
-   and add `deploy/release-notes/<version>.txt`. Merge to `main`.
+   add `deploy/release-notes/<version>.txt`, and update [HANDOFF.md](HANDOFF.md) (its top line, What
+   changed and Open work; CI fails if it still names the old version). Merge to `main`.
 2. On GitHub: **Actions → Release → Run workflow** on `main`, with **Publish** ticked. Without it you get
    a test build only.
 3. When all four builds are green, the release is live: installed apps see it within a few hours, and
