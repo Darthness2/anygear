@@ -227,12 +227,14 @@ function SupportedList() {
       `${by("mouse", "Logitech")} Logitech mice: DPI, buttons, onboard memory, battery`,
       `${RAZER_MICE} Razer mice: DPI, DPI steps, polling rate, battery, lighting`,
       `${STEELSERIES_MICE} SteelSeries mice: DPI steps, polling rate, battery`,
+      "Corsair Ironclaw RGB Wireless: DPI, polling rate, battery, brightness",
     ],
     keyboard: [
       "ATK RS7 Air: key travel, rapid trigger, snap tap, keymap, lighting",
       `${VIA_KEYBOARDS.toLocaleString("en")} keyboards with VIA or Vial: keymap on every layer, lighting`,
       `${RAZER_KEYBOARDS} Razer keyboards and keypads: lighting`,
       `${by("keyboard", "Logitech")} Logitech G keyboards: lighting, battery`,
+      "Corsair Vanguard 96: polling rate, brightness",
     ],
     wheel: [`${ours("wheel").length} Logitech wheels: rotation range, centring or force feedback strength, pedal and button test`],
     headset: [

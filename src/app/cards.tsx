@@ -234,7 +234,7 @@ export function DpiCard({
   );
 }
 
-export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; busy: boolean; apply: Apply }) {
+export function PollingCard({ cap, busy, apply, note }: { cap: Cap<"polling_rate">; busy: boolean; apply: Apply; note?: string }) {
   const locked = !cap.changeable;
   return (
     <Card title="Polling rate">
@@ -265,6 +265,7 @@ export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; bu
         ))}
       </div>
       {cap.hz === null && <p className="card-hint">{unreported("mouse")}</p>}
+      {locked && note && <p className="card-hint">{note}</p>}
     </Card>
   );
 }

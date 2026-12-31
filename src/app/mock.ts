@@ -46,6 +46,7 @@ export const MOCK_DEVICES: Device[] = [
   { vendor_id: 0x1038, product_id: 0x2232, manufacturer: "SteelSeries", product: "Arctis Nova 5", interfaces: [i(3, 0xffc0, 0x01)] },
   { vendor_id: 0x1532, product_id: 0x00aa, manufacturer: "Razer", product: "Razer Basilisk V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80)] },
   { vendor_id: 0x1532, product_id: 0x00b7, manufacturer: "Razer", product: "Razer DeathAdder V3 Pro", interfaces: [i(0, 0x01, 0x02), i(1, 0x01, 0x06), i(2, 0x01, 0x80), i(2, 0x0c, 0x01)] },
+  { vendor_id: 0x1b1c, product_id: 0x1b66, manufacturer: "Corsair", product: "CORSAIR IRONCLAW RGB WIRELESS USB Receiver", interfaces: [i(0, 0x01, 0x02), i(1, 0xff42, 0x01), i(2, 0xff42, 0x02)] },
   { vendor_id: 0x3302, product_id: 0x3366, manufacturer: "TTGK Technology Co.,Ltd", product: "KM-HIFI-384KHZ", interfaces: [i(3, 0x0c, 0x01), i(3, 0x0c, 0x01)] },
   { vendor_id: 0x3434, product_id: 0x0100, manufacturer: "Keychron", product: "Keychron Q1", interfaces: [i(0, 0x01, 0x06), i(1, 0xff60, 0x61)] },
   { vendor_id: 0x31e3, product_id: 0x1322, manufacturer: "Wooting", product: "Wooting 60HE+", interfaces: [i(0, 0x01, 0x06), i(1, 0xff55, 0x01), i(2, 0xff54, 0x01)] },
@@ -787,6 +788,34 @@ function nova5Controls(): DeviceControls {
   };
 }
 
+const ironclaw = { stages: { stages: [800, 1500, 3000], default: 1, shift: 1 }, brightness: 66 };
+
+/** A Corsair mouse through its receiver: brightness only, and the polling rate locked without the cable. */
+function ironclawControls(): DeviceControls {
+  return {
+    name: "Corsair Ironclaw RGB Wireless",
+    definition: "corsair-ironclaw-rgb-wireless",
+    kind: "mouse",
+    experimental: true,
+    untested: true,
+    through_receiver: true,
+    asleep: false,
+    pending: [],
+    state: {
+      status: "ready",
+      capabilities: [
+        { kind: "battery", percent: 80, charging: false },
+        { kind: "dpi_stages", ...ironclaw.stages, min: 100, max: 18000, step: 50, fixed: true },
+        { kind: "polling_rate", hz: 1000, choices: [125, 250, 500, 1000], changeable: false },
+        {
+          kind: "lighting",
+          zones: [{ id: "combined", effect: 0, effects: [], brightness: ironclaw.brightness, brightness_max: 100, speed: 0, speed_max: 0, color: [255, 255, 255], colorful: false }],
+        },
+      ],
+    },
+  };
+}
+
 export function mockControls(d: Device, mode: string | null): DeviceControls | null {
   if (d.vendor_id === 0x1038 && d.product_id === 0x1610) return apexControls();
   if (d.vendor_id === 0x1038) return d.product_id === 0x2232 ? nova5Controls() : aeroxControls();
@@ -796,6 +825,7 @@ export function mockControls(d: Device, mode: string | null): DeviceControls | n
   if (d.vendor_id === 0x346e) return r5Controls(mode === "pit-house");
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) return blackwidowControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00aa) return basiliskControls();
+  if (d.vendor_id === 0x1b1c) return ironclawControls();
   if (d.vendor_id === 0x1532 && d.product_id === 0x00b7) return deathadderControls();
   if (d.vendor_id === 0x3434 && d.product_id === 0x0100) return q1Controls();
   if (d.vendor_id === 0x046d && d.product_id === 0xc24f) return g29Controls();
@@ -865,6 +895,11 @@ export function mockSet(d: Device, value: CapabilityValue): DeviceControls {
     if (value.kind === "equalizer") g535.eq = [...value.value];
     if (value.kind === "auto_off") g535.off = value.value;
     return g535Controls();
+  }
+  if (d.vendor_id === 0x1b1c) {
+    if (value.kind === "dpi_stages") ironclaw.stages = { ...ironclaw.stages, stages: [...value.value.stages] };
+    if (value.kind === "lighting") ironclaw.brightness = value.value.brightness;
+    return ironclawControls();
   }
   if (d.vendor_id === 0x1532 && d.product_id === 0x024e) {
     if (value.kind === "lighting") Object.assign(blackwidow, { ...value.value, color: [...value.value.color] as Rgb });

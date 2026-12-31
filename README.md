@@ -23,6 +23,8 @@ for Assetto Corsa and BeamNG.drive.
 | SteelSeries mice (76) | DPI steps, polling rate, battery |
 | Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
 | GamaKay LK67 | Lighting |
+| Corsair Ironclaw RGB Wireless | DPI of its steps, polling rate (by cable), battery, brightness |
+| Corsair Vanguard 96, 96 Pro and 96 Wireless (by cable) | Polling rate, brightness, battery |
 | SteelSeries Apex 5, 7 and Pro | Pictures on the OLED screen |
 | Logitech wireless headsets | Battery, sidetone, equaliser, auto-off, lighting |
 | Razer BlackShark V2 Pro (2023) | Battery, sidetone, equaliser, auto-off |
