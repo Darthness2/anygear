@@ -200,6 +200,10 @@ pub fn apply_to(caps: &mut [CapabilityState], value: CapabilityValue) -> Result<
         CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_)
         | CapabilityValue::FfbStrength(_)
+        | CapabilityValue::WheelTuning { .. }
+        | CapabilityValue::FfbCurve(_)
+        | CapabilityValue::PedalRange(_)
+        | CapabilityValue::RimLights(_)
         | CapabilityValue::Sidetone(_)
         | CapabilityValue::Equalizer(_)
         | CapabilityValue::AutoOff(_)
@@ -294,6 +298,14 @@ impl<C: Controls> Controls for Remembering<C> {
 
     fn lights(&self, device: &PhysicalDevice, count: u8) -> Result<(), String> {
         self.inner.lights(device, count)
+    }
+
+    fn wheel_action(
+        &self,
+        device: &PhysicalDevice,
+        action: crate::moza::Action,
+    ) -> Result<(), String> {
+        self.inner.wheel_action(device, action)
     }
 
     fn screen(&self, device: &PhysicalDevice, picture: &[u8]) -> Result<(), String> {

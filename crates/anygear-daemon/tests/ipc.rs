@@ -588,3 +588,34 @@ async fn macros_are_saved_listed_and_bind_their_trigger_keys() {
     assert_eq!(r["result"]["macros"], json!([]));
     assert_eq!(ctx.bound.load(std::sync::atomic::Ordering::Relaxed), 0);
 }
+
+/// Both reach the device code through the service, which refuses them for this device itself.
+#[tokio::test]
+async fn one_off_actions_are_refused_by_other_devices_and_must_make_sense() {
+    let endpoint = start("actions", two_products()).await;
+    let mut client = Client::connect(&endpoint).await.unwrap();
+    for (method, extra, expected) in [
+        (
+            "device.wheel_action",
+            json!({"action": "center"}),
+            DEVICE_ERROR,
+        ),
+        (
+            "device.wheel_action",
+            json!({"action": "update"}),
+            anygear_ipc::INVALID_PARAMS,
+        ),
+        ("device.screen", json!({"picture": [0]}), DEVICE_ERROR),
+    ] {
+        let mut params = json!({"vendor_id": 0x046d, "product_id": 0xc24f});
+        params
+            .as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        let error = client.call::<Value>(method, params).await.unwrap_err();
+        assert!(
+            matches!(&error, ClientError::Rpc { code, .. } if *code == expected),
+            "{method}: {error:?}"
+        );
+    }
+}

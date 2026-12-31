@@ -61,6 +61,25 @@ pub enum CapabilityState {
     FfbStrength {
         percent: u8,
     },
+    /// A wheel base's own settings, each a number (an on/off one is 0 or 1). Which there are
+    /// depends on the base; `moza::TUNING` names them.
+    WheelTuning {
+        settings: Vec<TuningSetting>,
+    },
+    /// How strongly a wheel base pushes, in percent, when a game asks for 20, 40, 60, 80 and
+    /// 100 percent.
+    FfbCurve {
+        points: Vec<u8>,
+    },
+    /// Which part of each pedal's travel counts, kept in the pedals.
+    PedalRanges {
+        pedals: Vec<PedalRange>,
+    },
+    /// How a steering wheel's rev lights look, kept in the wheel.
+    RimLights {
+        lights: RimLights,
+        brightness_max: u8,
+    },
     /// Centring spring strength, 0 (off) to 100. `None` until AnyGear has set it.
     WheelCentering {
         percent: Option<u8>,
@@ -180,6 +199,49 @@ pub enum CapabilityState {
         rapid_trigger_max: u8,
         haptics_max: u8,
     },
+}
+
+/// One of a wheel base's own settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TuningSetting {
+    pub id: String,
+    pub value: u16,
+    pub min: u16,
+    pub max: u16,
+    pub step: u16,
+}
+
+/// The part of a pedal's travel that counts, in percent: up to `start` reads as not pressed,
+/// from `end` on as fully pressed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PedalRange {
+    pub pedal: String,
+    pub start: u8,
+    pub end: u8,
+    /// Pressed reads as let go and the other way round.
+    pub reversed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RimMode {
+    Off,
+    /// Lit by the game as the engine revs.
+    Revs,
+    /// Always lit.
+    On,
+}
+
+/// A steering wheel's rev lights, first to last.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RimLights {
+    pub mode: RimMode,
+    pub brightness: u8,
+    pub colors: Vec<[u8; 3]>,
+    /// How far up the rev range each light comes on, in percent; empty when the wheel leaves
+    /// that to the game.
+    #[serde(default)]
+    pub shift_points: Vec<u8>,
 }
 
 /// One analog mouse button.
@@ -458,6 +520,13 @@ pub enum CapabilityValue {
     WheelRange(u16),
     WheelCentering(u8),
     FfbStrength(u8),
+    WheelTuning {
+        id: String,
+        value: u16,
+    },
+    FfbCurve(Vec<u8>),
+    PedalRange(PedalRange),
+    RimLights(RimLights),
     /// Sets the actuation point of these keys.
     Actuation {
         keys: Vec<KeyPos>,

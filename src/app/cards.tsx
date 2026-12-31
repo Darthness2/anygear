@@ -9,7 +9,7 @@ type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K
 export type Apply = (value: CapabilityValue, done: string, undo?: CapabilityValue) => void;
 
 const DPI_PRESETS = [400, 800, 1600, 3200];
-const RANGE_PRESETS = [270, 360, 540, 900];
+const RANGE_PRESETS = [270, 360, 540, 720, 900, 1080, 1440];
 const CENTERING_PRESETS: [number, string][] = [
   [0, "Off"],
   [25, "Light"],

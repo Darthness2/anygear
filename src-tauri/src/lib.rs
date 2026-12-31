@@ -129,6 +129,23 @@ async fn device_lights(vendor_id: u16, product_id: u16, count: u8) -> Result<Val
         .map_err(message)
 }
 
+/// Has a wheel base centre ("center") or restart ("restart") itself.
+#[tauri::command]
+async fn device_wheel_action(
+    vendor_id: u16,
+    product_id: u16,
+    action: String,
+) -> Result<Value, String> {
+    client()
+        .await?
+        .call(
+            "device.wheel_action",
+            serde_json::json!({ "vendor_id": vendor_id, "product_id": product_id, "action": action }),
+        )
+        .await
+        .map_err(message)
+}
+
 /// Shows a picture on a keyboard's screen: one bit per dot, row by row.
 #[tauri::command]
 async fn device_screen(vendor_id: u16, product_id: u16, picture: Vec<u8>) -> Result<Value, String> {
@@ -736,6 +753,7 @@ pub fn run() {
             audio_levels,
             device_inputs,
             device_lights,
+            device_wheel_action,
             device_screen,
             profiles_call,
             apps_recent,

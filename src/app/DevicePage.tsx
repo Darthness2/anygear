@@ -21,6 +21,7 @@ import { sectionOf, sectionsFor, type SectionId } from "./sections.ts";
 import { FfbLutCard } from "./ffb.tsx";
 import { AutoOffCard, EqualizerCard, SidetoneCard } from "./headset.tsx";
 import { PedalsCard, RevLightsCard, WheelButtonsCard, WheelLiveCard, useLiveInputs } from "./wheel.tsx";
+import { ForceCurveCard, PedalRangesCard, RimLightsCard, WheelBaseCard, WheelTuningCards } from "./moza.tsx";
 import { ScreenCard } from "./screen.tsx";
 import { hidIcon } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
@@ -136,6 +137,19 @@ export function DevicePage({
     }
   };
 
+  /** Something the device does once, with nothing to undo. */
+  const act = async (work: () => Promise<void>, done: string) => {
+    setBusy(true);
+    try {
+      await work();
+      show({ tone: "ok", text: done });
+    } catch (error) {
+      show({ tone: "fail", text: errorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const onProfile = async (a: ProfileAction): Promise<boolean> => {
     setBusy(true);
     try {
@@ -209,6 +223,7 @@ export function DevicePage({
   const debounce = caps.find((c): c is Extract<CapabilityState, { kind: "debounce" }> => c.kind === "debounce");
   const liveInput = caps.find((c): c is Extract<CapabilityState, { kind: "live_input" }> => c.kind === "live_input");
   const range = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_range" }> => c.kind === "wheel_range");
+  const tuning = caps.find((c): c is Extract<CapabilityState, { kind: "wheel_tuning" }> => c.kind === "wheel_tuning");
   const keyMap = caps.find((c): c is Extract<CapabilityState, { kind: "key_map" }> => c.kind === "key_map");
   const dpi = caps.find((c): c is Extract<CapabilityState, { kind: "dpi" }> => c.kind === "dpi");
   const stages = caps.find((c): c is Extract<CapabilityState, { kind: "dpi_stages" }> => c.kind === "dpi_stages");
@@ -219,7 +234,8 @@ export function DevicePage({
   const builtKeys = actuation ? physicalKeys(actuation.keys, keyMap?.layout) : viaBoard ? boardKeys.map((k) => ({ ...k, depth: 0 })) : [];
 
   // Sections are tabs; the last one opened is remembered per device for this session.
-  const sections = sectionsFor(caps.map((c) => c.kind));
+  const kinds = caps.map((c) => c.kind);
+  const sections = sectionsFor(kinds);
   // Razer, Glorious, SteelSeries and Corsair mice always use their own DPI steps, and have no shift step.
   const ownSteps = /^(razer|glorious|steelseries|corsair)-/.test(controls?.definition ?? "");
   const cableOnly =
@@ -431,7 +447,7 @@ export function DevicePage({
             <KeyboardSettingsPanel options={options} polling={polling} debounce={debounce} busy={busy} apply={apply} />
           )}
           {caps
-            .filter((cap) => sectionOf(cap.kind) === section)
+            .filter((cap) => sectionOf(cap.kind, kinds) === section)
             .map((cap) => {
               switch (cap.kind) {
                 case "dpi":
@@ -458,6 +474,14 @@ export function DevicePage({
                   return <CenteringCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "ffb_strength":
                   return <StrengthCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "wheel_tuning":
+                  return <WheelTuningCards key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "ffb_curve":
+                  return <ForceCurveCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "pedal_ranges":
+                  return <PedalRangesCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
+                case "rim_lights":
+                  return <RimLightsCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "equalizer":
                   return <EqualizerCard key={cap.kind} cap={cap} busy={busy} apply={apply} />;
                 case "sidetone":
@@ -499,6 +523,7 @@ export function DevicePage({
                   return null;
               }
             })}
+          {section === "steering" && tuning && <WheelBaseCard device={device} cap={tuning} busy={busy} apply={apply} onAction={(work, done) => void act(work, done)} />}
         </div>
       )}
 

@@ -488,6 +488,10 @@ pub const CAPABILITIES: &[&str] = &[
     "equalizer",
     "auto_off",
     "ffb_strength",
+    "wheel_tuning",
+    "ffb_curve",
+    "pedal_ranges",
+    "rim_lights",
     "debounce",
     "click_feel",
     "screen",
@@ -675,6 +679,10 @@ impl Definition {
             CapabilityState::WheelRange { .. } => "wheel_range",
             CapabilityState::WheelCentering { .. } => "wheel_centering",
             CapabilityState::FfbStrength { .. } => "ffb_strength",
+            CapabilityState::WheelTuning { .. } => "wheel_tuning",
+            CapabilityState::FfbCurve { .. } => "ffb_curve",
+            CapabilityState::PedalRanges { .. } => "pedal_ranges",
+            CapabilityState::RimLights { .. } => "rim_lights",
             CapabilityState::Actuation { .. } => "actuation",
             CapabilityState::RapidTrigger { .. } => "rapid_trigger",
             CapabilityState::DeadZone { .. } => "dead_zone",
@@ -794,6 +802,30 @@ impl Definition {
             }
             CapabilityValue::FfbStrength(percent) => {
                 self.allows_name("ffb_strength") && *percent <= 100
+            }
+            CapabilityValue::WheelTuning { id, value } => {
+                self.allows_name("wheel_tuning") && crate::moza::tuning_ok(id, *value)
+            }
+            CapabilityValue::FfbCurve(points) => {
+                self.allows_name("ffb_curve")
+                    && points.len() == 5
+                    && points.iter().all(|p| *p <= 100)
+            }
+            CapabilityValue::PedalRange(p) => {
+                self.allows_name("pedal_ranges")
+                    && p.start < p.end
+                    && p.end <= 100
+                    && self
+                        .live_input
+                        .as_ref()
+                        .is_some_and(|l| l.pedals.iter().any(|d| d.name == p.pedal))
+            }
+            // The driver checks the number of lights and the brightness against the wheel's own.
+            CapabilityValue::RimLights(l) => {
+                self.allows_name("rim_lights")
+                    && l.brightness <= 100
+                    && (1..=25).contains(&l.colors.len())
+                    && l.shift_points.iter().all(|p| *p <= 100)
             }
             CapabilityValue::Actuation { keys, depth } => {
                 self.allows_name("actuation")

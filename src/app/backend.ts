@@ -70,6 +70,13 @@ export async function deviceLights(d: Device, count: number): Promise<void> {
   await invoke("device_lights", { vendorId: d.vendor_id, productId: d.product_id, count });
 }
 
+/** Has a wheel base take where the wheel is now as its centre, or restart. Not a setting. */
+export async function wheelAction(d: Device, action: "center" | "restart"): Promise<void> {
+  if (useMock) return;
+  if (onWeb) return void (await web("device.wheel_action", { ...ref(d), action }));
+  await invoke("device_wheel_action", { vendorId: d.vendor_id, productId: d.product_id, action });
+}
+
 /** Shows a picture on a keyboard's screen: one bit per dot, row by row. Not a setting. */
 export async function deviceScreen(d: Device, picture: Uint8Array): Promise<void> {
   if (useMock) return;
