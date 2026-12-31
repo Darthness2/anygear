@@ -318,13 +318,19 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             let method = method.to_string();
             blocking(id, ctx, move |ctx| ctx.service().profiles(&method, params)).await
         }
-        // A guided report for the evidence library: its changes go through the usual set.
         // Measuring a wheel's force feedback for a LUT, and turning the run into the file.
         method @ ("device.ffb_begin" | "device.ffb_step" | "device.ffb_end" | "ffb.lut") => {
             let method = method.to_string();
             let params = request.params;
             blocking(id, ctx, move |ctx| ctx.service().call(&method, params)).await
         }
+        // Things a device does once: a picture on its screen, a wheel base centring or restarting.
+        method @ ("device.screen" | "device.wheel_action") => {
+            let method = method.to_string();
+            let params = request.params;
+            blocking(id, ctx, move |ctx| ctx.service().call(&method, params)).await
+        }
+        // A guided report for the evidence library: its changes go through the usual set.
         method @ ("device.report_plan" | "device.report_check" | "device.report") => {
             let method = method.to_string();
             let params = request.params;

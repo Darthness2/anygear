@@ -4,15 +4,15 @@
 // own rules do. The .deb and .rpm install it; `node scripts/udev-rules.mjs` writes it again, and
 // tests/udev.test.ts fails when it is out of date.
 //
-// Logitech, Razer, SteelSeries and ATK devices are matched by maker (receivers and wireless mice have
+// Logitech, Razer, SteelSeries, Corsair and ATK devices are matched by maker (receivers and wireless mice have
 // product IDs of their own); VIA and Vial keyboards by maker and product, since their makers'
-// IDs are shared by unrelated hobby boards, and so are Primax's (0461),
+// IDs are shared by unrelated hobby boards, and so are Primax's (0461), ROYUAN's (3151),
 // HP's (03f0) and Kingston's (0951), who made countless other things. MOZA wheel bases take their settings on a serial port, so that
 // is opened too.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 /** Makers whose ID covers far more than what AnyGear supports: matched by product too. */
-const SHARED = new Set(["0461", "03f0", "0951"]);
+const SHARED = new Set(["0461", "3151", "03f0", "0951"]);
 /** Makers whose devices take settings on a serial port. */
 const SERIAL = ["346e"];
 

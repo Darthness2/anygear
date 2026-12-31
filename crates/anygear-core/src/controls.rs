@@ -9,14 +9,14 @@ use crate::capability::{
 use crate::definitions::{self, Definition, Status};
 use crate::device::PhysicalDevice;
 use crate::hidpp::{self, Hidpp, HidppError};
-#[cfg(not(target_arch = "wasm32"))]
 use crate::moza;
 use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, blackshark, ffb, glorious, headsets, keycodes, logitech,
-    logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via, wooting,
+    atk, aula, aula_hero, aula_hfd, blackshark, corsair, ffb, glorious, headsets, keycodes,
+    logitech, logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via,
+    wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -65,6 +65,11 @@ pub trait Controls: Send + Sync {
     fn screen(&self, _device: &PhysicalDevice, _picture: &[u8]) -> Result<(), String> {
         Err(NO_SCREEN.into())
     }
+    /// Has a wheel base do something once, such as take where the wheel is now as its centre.
+    /// Not a setting, so it never touches profiles.
+    fn wheel_action(&self, _device: &PhysicalDevice, _action: moza::Action) -> Result<(), String> {
+        Err(NO_WHEEL_ACTION.into())
+    }
     /// Gets a wheel ready to measure its force feedback: no force, the widest range.
     fn ffb_begin(&self, _device: &PhysicalDevice) -> Result<(), String> {
         Err(NO_FFB.into())
@@ -82,6 +87,7 @@ pub trait Controls: Send + Sync {
     }
 }
 
+const NO_WHEEL_ACTION: &str = "This device can't be centred or restarted from AnyGear.";
 const NO_SCREEN: &str = "This device has no screen AnyGear can draw on.";
 const NO_FFB: &str = "AnyGear can't measure this wheel's force feedback.";
 
@@ -149,7 +155,7 @@ const NOT_ALLOWED: &str = "That setting or value isn't allowed for this device."
 enum Resolved {
     /// A device plugged in directly.
     Wired(Definition),
-    /// A HID++ device behind a receiver, at this slot.
+    /// A HID++ or Corsair device behind a receiver, at this slot.
     Paired(Definition, u8),
 }
 
@@ -236,6 +242,9 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
     if let Some(def) = definitions::for_wired(device.vendor_id, device.product_id) {
         return Ok(Some(Resolved::Wired(def)));
     }
+    if device.vendor_id == corsair::VENDOR && corsair::is_receiver(device.product_id) {
+        return resolve_corsair(device);
+    }
     // Only receivers are asked what is paired to them. A Logitech mouse AnyGear has no
     // definition for (a G Pro 2 or Superlight 2 by cable, say) also has HID++ collections; it
     // gets no requests at all, rather than a receiver's, every few seconds while it is open.
@@ -253,6 +262,77 @@ fn resolve(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
         }
     }
     Ok(None)
+}
+
+/// What a Corsair receiver has paired, when AnyGear knows it.
+fn resolve_corsair(device: &PhysicalDevice) -> Result<Option<Resolved>, String> {
+    let failed = |e: corsair::CorsairError| capitalise(&e.to_string());
+    let receiver = corsair::find(
+        &device.interfaces,
+        corsair::Shape::Mouse,
+        device.product_id,
+        HidTransport::open_one,
+    )
+    .map_err(failed)?;
+    match corsair::paired(&receiver).map_err(failed)? {
+        corsair::Paired::Device { slot, product_id } => {
+            Ok(definitions::for_wireless(device.vendor_id, product_id)
+                .map(|def| Resolved::Paired(def, slot)))
+        }
+        corsair::Paired::Silent => Err(
+            "Nothing paired to this receiver answered. Move the mouse to wake it, then look again."
+                .into(),
+        ),
+    }
+}
+
+/// `slot` is 0 by cable.
+fn open_corsair(
+    def: &Definition,
+    device: &PhysicalDevice,
+    slot: u8,
+) -> Result<corsair::Corsair<HidTransport>, String> {
+    let shape = if def.kind == "keyboard" {
+        corsair::Shape::Vanguard
+    } else {
+        corsair::Shape::Mouse
+    };
+    corsair::find(
+        &device.interfaces,
+        shape,
+        device.product_id,
+        HidTransport::open_one,
+    )
+    .map(|c| c.through(slot))
+    .map_err(|e| capitalise(&e.to_string()))
+}
+
+fn corsair_controls(
+    def: &Definition,
+    device: &PhysicalDevice,
+    slot: u8,
+) -> Result<DeviceControls, String> {
+    let wireless = slot != 0;
+    match corsair::read_all(&open_corsair(def, device, slot)?) {
+        Ok((caps, notice)) => Ok(DeviceControls {
+            notice: notice.map(str::to_string),
+            ..wrap(
+                def,
+                wireless,
+                ControlsState::Ready {
+                    capabilities: caps
+                        .into_iter()
+                        .filter(|c| def.allows_state(c))
+                        .map(|c| narrow(def, c))
+                        .collect(),
+                },
+            )
+        }),
+        Err(corsair::CorsairError::NoReply) if wireless => {
+            Ok(wrap(def, true, ControlsState::NotResponding))
+        }
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
 }
 
 fn wrap(def: &Definition, through_receiver: bool, state: ControlsState) -> DeviceControls {
@@ -753,11 +833,25 @@ fn royuan_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsSta
 
 const NEEDS_APP: &str = "Websites can't reach this device's settings. Use the AnyGear app instead, from anygear.app/download.";
 
+/// Opens a base's settings port, with what is remembered about that base between requests.
+#[cfg(not(target_arch = "wasm32"))]
+fn with_moza<T>(
+    device: &PhysicalDevice,
+    work: impl FnOnce(&mut moza::Port, &mut moza::Memory) -> Result<T, moza::MozaError>,
+) -> Result<T, String> {
+    static MEMORY: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<(u16, u16), moza::Memory>>,
+    > = std::sync::LazyLock::new(Default::default);
+    let ids = (device.vendor_id, device.product_id);
+    let mut all = MEMORY.lock().unwrap_or_else(|e| e.into_inner());
+    moza::open(ids.0, ids.1)
+        .and_then(|mut base| work(&mut base, all.entry(ids).or_default()))
+        .map_err(|e| capitalise(&e.to_string()))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn moza_settings(device: &PhysicalDevice) -> Result<Vec<CapabilityState>, String> {
-    moza::open(device.vendor_id, device.product_id)
-        .and_then(|mut base| moza::read_all(&mut base))
-        .map_err(|e| capitalise(&e.to_string()))
+    with_moza(device, moza::read_all)
 }
 
 /// The settings need the serial port, which MOZA Pit House keeps to itself while it's open. The
@@ -789,9 +883,17 @@ fn moza_controls(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn apply_moza(device: &PhysicalDevice, value: &CapabilityValue) -> Result<(), String> {
-    moza::open(device.vendor_id, device.product_id)
-        .and_then(|mut base| moza::apply(&mut base, value))
-        .map_err(|e| capitalise(&e.to_string()))
+    with_moza(device, |base, memory| moza::apply(base, memory, value))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn act_on_moza(device: &PhysicalDevice, action: moza::Action) -> Result<(), String> {
+    with_moza(device, |base, _| moza::act(base, action))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn act_on_moza(_: &PhysicalDevice, _: moza::Action) -> Result<(), String> {
+    Err(NEEDS_APP.into())
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -922,6 +1024,10 @@ impl HidControls {
             Resolved::Wired(def) if def.family == "aula-hfd" => {
                 Ok(wrap(def, false, aula_hfd_state(def, device)?))
             }
+            Resolved::Wired(def) if def.family == "corsair" => corsair_controls(def, device, 0),
+            Resolved::Paired(def, slot) if def.family == "corsair" => {
+                corsair_controls(def, device, *slot)
+            }
             Resolved::Wired(def) if def.family == "glorious" => {
                 Ok(wrap(def, false, glorious_state(def, device)?))
             }
@@ -1021,6 +1127,17 @@ impl Controls for HidControls {
             .map_err(|e| format!("Could not open the wheel: {e}"))?;
         logitech_wheel::set_lights(&t, count)
             .map_err(|e| format!("The wheel didn't accept the change: {e}"))
+    }
+
+    fn wheel_action(&self, device: &PhysicalDevice, action: moza::Action) -> Result<(), String> {
+        match resolve(device)? {
+            Some(Resolved::Wired(def))
+                if def.family == "moza" && def.allows_name("wheel_tuning") =>
+            {
+                act_on_moza(device, action)
+            }
+            _ => Err(NO_WHEEL_ACTION.into()),
+        }
     }
 
     fn screen(&self, device: &PhysicalDevice, picture: &[u8]) -> Result<(), String> {
@@ -1141,14 +1258,19 @@ impl Controls for HidControls {
             return self.state(&resolved, device);
         }
         // What a write-only device had before can't be known, so there is no original to keep.
-        if original.is_none() && !def.write_only() {
+        // An original from before AnyGear could change one of these gets it added.
+        let incomplete = match &original {
+            None => true,
+            Some(o) => values.iter().any(|v| profiles::lacks(o, v)),
+        };
+        if incomplete && !def.write_only() {
             self.keep_original(&resolved, device);
         }
         let total = values.len();
         let mut restarted = None;
         for (i, value) in values.into_iter().enumerate() {
-            let restarts =
-                matches!(value, CapabilityValue::PollingRate(_)) && def.family == "atk-he";
+            let restarts = matches!(value, CapabilityValue::PollingRate(_))
+                && matches!(def.family.as_str(), "atk-he" | "corsair");
             self.apply_one(&resolved, device, value)
                 .map_err(|e| match (total, i) {
                     (1, _) => e,
@@ -1156,7 +1278,7 @@ impl Controls for HidControls {
                     _ => format!("{e} The {i} changes before it were applied."),
                 })?;
             if restarts {
-                // The keyboard restarts to apply it; wait until it answers again.
+                // The device restarts to apply it; wait until it answers again.
                 restarted = Some(self.wait_for_restart(&resolved, device)?);
             }
         }
@@ -1221,7 +1343,7 @@ impl HidControls {
                 return Ok(state);
             }
         }
-        Err("The polling rate was sent, but the keyboard hasn't come back yet. Unplug it and plug it back in if it doesn't reappear.".into())
+        Err("The polling rate was sent, but the device hasn't come back yet. Unplug it and plug it back in if it doesn't reappear.".into())
     }
 
     /// Makes one change the definition has already allowed.
@@ -1286,6 +1408,14 @@ impl HidControls {
             }
             (Resolved::Wired(def), value) if def.family == "aula-hfd" => {
                 aula_hfd::apply(&open_aula_hfd(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "corsair" => {
+                corsair::apply(&open_corsair(def, device, 0)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Paired(def, slot), value) if def.family == "corsair" => {
+                corsair::apply(&open_corsair(def, device, *slot)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "glorious" => {

@@ -9,7 +9,7 @@ type Cap<K extends CapabilityState["kind"]> = Extract<CapabilityState, { kind: K
 export type Apply = (value: CapabilityValue, done: string, undo?: CapabilityValue) => void;
 
 const DPI_PRESETS = [400, 800, 1600, 3200];
-const RANGE_PRESETS = [270, 360, 540, 900];
+const RANGE_PRESETS = [270, 360, 540, 720, 900, 1080, 1440];
 const CENTERING_PRESETS: [number, string][] = [
   [0, "Off"],
   [25, "Light"],
@@ -234,7 +234,7 @@ export function DpiCard({
   );
 }
 
-export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; busy: boolean; apply: Apply }) {
+export function PollingCard({ cap, busy, apply, note }: { cap: Cap<"polling_rate">; busy: boolean; apply: Apply; note?: string }) {
   const locked = !cap.changeable;
   return (
     <Card title="Polling rate">
@@ -265,6 +265,7 @@ export function PollingCard({ cap, busy, apply }: { cap: Cap<"polling_rate">; bu
         ))}
       </div>
       {cap.hz === null && <p className="card-hint">{unreported("mouse")}</p>}
+      {locked && note && <p className="card-hint">{note}</p>}
     </Card>
   );
 }

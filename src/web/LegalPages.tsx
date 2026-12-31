@@ -197,6 +197,7 @@ const SOURCES: { what: string; from: string; url?: string; licence: string }[] =
   { what: "Razer BlackShark V2 Pro commands", from: "blackshark-control, blackshark-v2-pro-linux and OpenRazer", url: "https://github.com/Snaakn/blackshark-control", licence: "GPL-2.0-or-later" },
   { what: "SteelSeries mice and their commands", from: "rivalcfg", url: "https://github.com/flozz/rivalcfg", licence: "WTFPL" },
   { what: "SteelSeries, HyperX and Audeze headset commands", from: "HeadsetControl", url: "https://github.com/Sapd/HeadsetControl", licence: "GPL-3.0" },
+  { what: "Corsair Ironclaw and Vanguard commands", from: "ckb-next, OpenLinkHub, perihub and OpenMouse’s mouse-protocol", url: "https://github.com/ckb-next/ckb-next", licence: "GPL-2.0, GPL-3.0, MIT, AGPL-3.0" },
   { what: "Logitech mouse IDs and onboard memory layout", from: "libratbag", url: "https://github.com/libratbag/libratbag", licence: "MIT" },
   { what: "Logitech HID++ command layouts and battery levels", from: "Solaar", url: "https://github.com/pwr-Solaar/Solaar", licence: "GPL-2.0-or-later" },
   { what: "Logitech wheel IDs and commands", from: "The Linux kernel’s hid-lg4ff driver", url: "https://github.com/torvalds/linux/blob/master/drivers/hid/hid-lg4ff.c", licence: "GPL-2.0" },
@@ -245,7 +246,7 @@ export function LegalPage() {
 
       <h2>Trademarks</h2>
       <p>
-        Logitech, Logitech G, Lightspeed, Unifying, Bolt, Razer, SteelSeries, HyperX, Audeze, ATK, Keychron, VIA, Vial, QMK, Windows, macOS and other
+        Logitech, Logitech G, Lightspeed, Unifying, Bolt, Razer, SteelSeries, HyperX, Audeze, Corsair, iCUE, ATK, Keychron, VIA, Vial, QMK, Windows, macOS and other
         product and company names are trademarks of their owners. AnyGear isn’t made, endorsed or sponsored by any of
         them; their names are used only to say which devices AnyGear works with.
       </p>

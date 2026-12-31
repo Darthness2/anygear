@@ -35,11 +35,11 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "sensitivity", title: "Sensitivity", kinds: ["dpi", "dpi_stages"] },
   { id: "buttons", title: "Buttons", kinds: ["mouse_buttons", "click_feel"] },
   { id: "steering", title: "Steering", kinds: ["wheel_range", "wheel_centering", "ffb_strength"] },
-  { id: "pedals", title: "Pedals", kinds: ["live_input"] },
-  // A wheel's buttons are only shown live; its rev lights are tested on the same tab.
-  { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights"] },
-  // Measuring the wheel's force feedback to make a correction file (LUT) for racing games.
-  { id: "ffb", title: "Force feedback", kinds: ["ffb_lut"] },
+  { id: "pedals", title: "Pedals", kinds: ["live_input", "pedal_ranges"] },
+  // A wheel's buttons are only shown live; its rev lights are tested or set on the same tab.
+  { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights", "rim_lights"] },
+  // A wheel base's own force settings, or measuring the wheel to make a correction file (LUT).
+  { id: "ffb", title: "Force feedback", kinds: ["ffb_lut", "wheel_tuning", "ffb_curve"] },
   // A headset's sound: equaliser and hearing your own voice.
   { id: "sound", title: "Sound", kinds: ["equalizer", "sidetone"] },
   { id: "settings", title: "Settings", kinds: ["keyboard_options", "debounce", "polling_rate", "onboard_memory", "auto_off"] },
@@ -52,11 +52,13 @@ export function sectionsFor(kinds: string[]): Section[] {
     s.kinds.some((k) => kinds.includes(k)) || (s.id === "steering" && kinds.includes("live_input"));
   return ORDER.filter(shown).map(({ id, title }) => ({
     id,
-    title: id === "wheel_buttons" && kinds.includes("rev_lights") ? "Buttons and lights" : title,
+    title: id === "wheel_buttons" && (kinds.includes("rev_lights") || kinds.includes("rim_lights")) ? "Buttons and lights" : title,
   }));
 }
 
-/** The section a capability is shown in. */
-export function sectionOf(kind: string): SectionId | null {
+/** The section a capability is shown in, on a device with these kinds. */
+export function sectionOf(kind: string, kinds: string[] = []): SectionId | null {
+  // With other force settings to sit beside, the strength goes there.
+  if (kind === "ffb_strength" && kinds.includes("wheel_tuning")) return "ffb";
   return ORDER.find((s) => s.kinds.includes(kind))?.id ?? null;
 }

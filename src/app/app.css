@@ -4263,3 +4263,153 @@ a.titlebar-brand {
 .rivals .rivals-message {
   color: var(--fg);
 }
+
+/* ---------- A wheel base's own settings (moza.tsx) ---------- */
+
+.tuning {
+  display: flex;
+  flex-direction: column;
+}
+
+.tuning > * + * {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.tuning-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tuning-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.tuning-head .link-button {
+  font-size: var(--text-sm);
+}
+
+.tuning-value {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tuning-value .input {
+  width: 4.25rem;
+  text-align: right;
+}
+
+.tuning-unit {
+  min-width: 1rem;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.pedal-ranges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-6);
+}
+
+.pedal-range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pedal-range legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  color: var(--fg-muted);
+  font-size: var(--text-sm);
+}
+
+.pedal-range .setting-row {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The lights as they sit on the wheel, on the dark stage lit things get in both themes. */
+.rim-lights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #000000;
+}
+
+.rim-light {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #a1a1a1;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.rim-light:hover,
+.rim-light[aria-pressed="true"] {
+  color: #ffffff;
+}
+
+.rim-light[aria-pressed="true"] {
+  border-color: #a1a1a1;
+}
+
+.rim-light:focus-visible {
+  outline-color: #ffffff;
+}
+
+.rim-light > span:first-child {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #3d3d3d;
+  border-radius: var(--radius-full);
+}
+
+.rim-light > span[data-off] {
+  opacity: 0.35;
+}
+
+.rim-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 260px);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.rim-color {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 760px) {
+  .rim-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tuning .setting-row:not(.setting-stack):has(.segmented) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+}

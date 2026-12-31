@@ -296,6 +296,14 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/aula-mini60he-max.toml"),
     ),
     (
+        "corsair-ironclaw-rgb-wireless.toml",
+        include_str!("../../../definitions/corsair-ironclaw-rgb-wireless.toml"),
+    ),
+    (
+        "corsair-vanguard-96.toml",
+        include_str!("../../../definitions/corsair-vanguard-96.toml"),
+    ),
+    (
         "gamakay-lk67.toml",
         include_str!("../../../definitions/gamakay-lk67.toml"),
     ),
@@ -304,8 +312,24 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/glorious-model-o.toml"),
     ),
     (
+        "moza-r3.toml",
+        include_str!("../../../definitions/moza-r3.toml"),
+    ),
+    (
         "moza-r5.toml",
         include_str!("../../../definitions/moza-r5.toml"),
+    ),
+    (
+        "moza-r9.toml",
+        include_str!("../../../definitions/moza-r9.toml"),
+    ),
+    (
+        "moza-r12.toml",
+        include_str!("../../../definitions/moza-r12.toml"),
+    ),
+    (
+        "moza-r16-r21.toml",
+        include_str!("../../../definitions/moza-r16-r21.toml"),
     ),
     (
         "razer-blackshark-v2-pro.toml",
@@ -426,6 +450,7 @@ pub const FAMILIES: &[&str] = &[
     "aula-f75",
     "aula-hero",
     "aula-hfd",
+    "corsair",
     "glorious",
     "royuan",
     "moza",
@@ -479,6 +504,10 @@ pub const CAPABILITIES: &[&str] = &[
     "equalizer",
     "auto_off",
     "ffb_strength",
+    "wheel_tuning",
+    "ffb_curve",
+    "pedal_ranges",
+    "rim_lights",
     "debounce",
     "click_feel",
     "screen",
@@ -666,6 +695,10 @@ impl Definition {
             CapabilityState::WheelRange { .. } => "wheel_range",
             CapabilityState::WheelCentering { .. } => "wheel_centering",
             CapabilityState::FfbStrength { .. } => "ffb_strength",
+            CapabilityState::WheelTuning { .. } => "wheel_tuning",
+            CapabilityState::FfbCurve { .. } => "ffb_curve",
+            CapabilityState::PedalRanges { .. } => "pedal_ranges",
+            CapabilityState::RimLights { .. } => "rim_lights",
             CapabilityState::Actuation { .. } => "actuation",
             CapabilityState::RapidTrigger { .. } => "rapid_trigger",
             CapabilityState::DeadZone { .. } => "dead_zone",
@@ -785,6 +818,30 @@ impl Definition {
             }
             CapabilityValue::FfbStrength(percent) => {
                 self.allows_name("ffb_strength") && *percent <= 100
+            }
+            CapabilityValue::WheelTuning { id, value } => {
+                self.allows_name("wheel_tuning") && crate::moza::tuning_ok(id, *value)
+            }
+            CapabilityValue::FfbCurve(points) => {
+                self.allows_name("ffb_curve")
+                    && points.len() == 5
+                    && points.iter().all(|p| *p <= 100)
+            }
+            CapabilityValue::PedalRange(p) => {
+                self.allows_name("pedal_ranges")
+                    && p.start < p.end
+                    && p.end <= 100
+                    && self
+                        .live_input
+                        .as_ref()
+                        .is_some_and(|l| l.pedals.iter().any(|d| d.name == p.pedal))
+            }
+            // The driver checks the number of lights and the brightness against the wheel's own.
+            CapabilityValue::RimLights(l) => {
+                self.allows_name("rim_lights")
+                    && l.brightness <= 100
+                    && (1..=25).contains(&l.colors.len())
+                    && l.shift_points.iter().all(|p| *p <= 100)
             }
             CapabilityValue::Actuation { keys, depth } => {
                 self.allows_name("actuation")
@@ -1609,6 +1666,32 @@ mod tests {
     }
 
     #[test]
+    fn corsair_devices_match_by_cable_and_receiver() {
+        let light = |zone: &str| CapabilityValue::Lighting {
+            zone: zone.into(),
+            effect: 0,
+            brightness: 50,
+            speed: 0,
+            color: [0, 0, 0],
+            colorful: false,
+        };
+        let mouse = for_wired(0x1b1c, 0x1b4c).unwrap();
+        assert_eq!(for_wireless(0x1b1c, 0x1b4c).unwrap().id, mouse.id);
+        assert!(mouse.allows_value(&light("combined")));
+        assert!(mouse.allows_value(&CapabilityValue::PollingRate(1000)));
+        for id in [0x2b0d, 0x2b0e, 0x2b0f] {
+            let keyboard = for_wired(0x1b1c, id).unwrap();
+            assert_eq!(keyboard.kind, "keyboard");
+            assert!(keyboard.allows_value(&light("backlight")));
+            assert!(!keyboard.allows_value(&light("combined")));
+        }
+        // A receiver isn't a device of its own.
+        for receiver in crate::corsair::RECEIVERS {
+            assert!(for_wired(0x1b1c, receiver).is_none());
+        }
+    }
+
+    #[test]
     fn superlight_matches_its_wireless_id() {
         let def = for_wireless(0x046d, 0x4093).unwrap();
         assert_eq!(def.name, "Logitech G Pro X Superlight");
@@ -1687,6 +1770,64 @@ mod tests {
         assert!(def.allows_ffb(), "the G29's force feedback can be measured");
         let mouse = for_wireless(0x046d, 0x4093).unwrap();
         assert!(!mouse.allows_lights(0), "no rev lights");
+    }
+
+    #[test]
+    fn moza_bases_match_both_versions_and_limit_range_and_strength() {
+        for (id, products) in [
+            ("moza-r3", [0x0005, 0x0015]),
+            ("moza-r5", [0x0004, 0x0014]),
+            ("moza-r9", [0x0002, 0x0012]),
+            ("moza-r12", [0x0006, 0x0016]),
+            ("moza-r16-r21", [0x0000, 0x0010]),
+        ] {
+            for product in products {
+                let def = for_wired(0x346e, product)
+                    .unwrap_or_else(|| panic!("no definition for 346e:{product:04x}"));
+                assert_eq!((def.id.as_str(), def.family.as_str()), (id, "moza"));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(90)));
+                assert!(def.allows_value(&CapabilityValue::WheelRange(2700)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(80)));
+                assert!(!def.allows_value(&CapabilityValue::WheelRange(2710)));
+                assert!(def.allows_value(&CapabilityValue::FfbStrength(100)));
+                assert!(!def.allows_value(&CapabilityValue::FfbStrength(101)));
+                assert!(!def.allows_ffb(), "the LUT is measured on the G29 only");
+            }
+        }
+    }
+
+    /// The first real R5 had a still wheel and no pedals because its definition lacked these.
+    #[test]
+    fn every_moza_base_is_listened_to_and_has_its_pedals() {
+        let bases: Vec<_> = all().into_iter().filter(|d| d.family == "moza").collect();
+        assert_eq!(bases.len(), 5);
+        for def in bases {
+            let live = def.live_input.as_ref().expect(&def.id);
+            assert_eq!(live.steering.as_deref(), Some("x"), "{}", def.id);
+            assert!(live.streamed, "{} must be listened to, not asked", def.id);
+            for capability in ["wheel_tuning", "ffb_curve", "pedal_ranges", "rim_lights"] {
+                assert!(
+                    def.capabilities.iter().any(|c| c == capability),
+                    "{} lacks {capability}",
+                    def.id
+                );
+            }
+            let pedals: Vec<_> = live
+                .pedals
+                .iter()
+                .map(|p| (p.name.as_str(), p.axis.as_str(), p.inverted))
+                .collect();
+            assert_eq!(
+                pedals,
+                [
+                    ("Clutch", "slider", false),
+                    ("Brake", "rz", false),
+                    ("Gas", "z", false)
+                ],
+                "{}",
+                def.id
+            );
+        }
     }
 
     #[test]

@@ -1,0 +1,24 @@
+# Corsair Vanguard 96, Vanguard 96 Pro and, by cable, Vanguard 96 Wireless.
+# Protocol: "Bragi" in 1024-byte reports, see crates/anygear-core/src/corsair.rs. The colours in
+# OpenLinkHub only show while a program keeps driving the keyboard, which stops its dial and
+# G-keys, so AnyGear only dims them. The screen's protocol isn't public.
+id = "corsair-vanguard-96"
+name = "Corsair Vanguard 96"
+kind = "keyboard"
+family = "corsair"
+status = "untested"
+
+capabilities = ["battery", "polling_rate", "lighting"]
+light_zones = ["backlight"]
+
+[[match]]
+vendor_id = 0x1b1c
+product_id = 0x2b0d
+
+[[match]]
+vendor_id = 0x1b1c
+product_id = 0x2b0e
+
+[[match]]
+vendor_id = 0x1b1c
+product_id = 0x2b0f

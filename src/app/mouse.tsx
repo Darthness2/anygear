@@ -108,7 +108,9 @@ export function DpiStagesCard({
     <Card title="DPI steps" wide>
       <p className="card-note">
         {cap.fixed
-          ? "The mouse switches between these two with its DPI button."
+          ? cap.stages.length === 1
+            ? "The mouse has one step on, so it always uses this one."
+            : `The mouse switches between these ${cap.stages.length === 2 ? "two" : cap.stages.length} with its DPI button.`
           : shift
             ? "The mouse moves through these with a DPI button, starting at the one marked Start. Shift is the sensitivity while a DPI shift button is held. Give one of your buttons a DPI action on the Buttons tab."
             : "The mouse moves through these with its DPI button. Start is the step it uses now."}

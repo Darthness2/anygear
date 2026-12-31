@@ -1,0 +1,24 @@
+# Corsair Ironclaw RGB Wireless, by cable or through its own receiver or a Slipstream one.
+# Protocol: "Bragi", see crates/anygear-core/src/corsair.rs. Bluetooth isn't supported.
+# The polling rate only changes by cable. DPI steps: the DPI of the steps the mouse has on.
+# Colours, buttons and more profiles aren't here yet.
+id = "corsair-ironclaw-rgb-wireless"
+name = "Corsair Ironclaw RGB Wireless"
+kind = "mouse"
+family = "corsair"
+status = "untested"
+
+capabilities = ["battery", "dpi_stages", "polling_rate", "lighting"]
+light_zones = ["combined"]
+
+[dpi]
+min = 100
+max = 18000
+
+[[match]]
+vendor_id = 0x1b1c
+product_id = 0x1b4c
+
+[[match]]
+vendor_id = 0x1b1c
+wireless_id = 0x1b4c

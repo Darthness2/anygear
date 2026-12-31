@@ -23,11 +23,13 @@ for Assetto Corsa and BeamNG.drive.
 | SteelSeries mice (76) | DPI steps, polling rate, battery |
 | Glorious Model O and O- (wired) | DPI and DPI steps, polling rate, lighting |
 | GamaKay LK67 | Lighting |
+| Corsair Ironclaw RGB Wireless | DPI of its steps, polling rate (by cable), battery, brightness |
+| Corsair Vanguard 96, 96 Pro and 96 Wireless (by cable) | Polling rate, brightness, battery |
 | SteelSeries Apex 5, 7 and Pro | Pictures on the OLED screen |
 | Logitech wireless headsets | Battery, sidetone, equaliser, auto-off, lighting |
 | Razer BlackShark V2 Pro (2023) | Battery, sidetone, equaliser, auto-off |
 | SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets | Battery, sidetone, equaliser, auto-off (which ones depends on the headset) |
-| MOZA R5 (desktop app) | Rotation range, force feedback strength, live wheel, pedal and button test |
+| MOZA R3, R5, R9, R12, R16 and R21 (desktop app) | Rotation range, soft limit, centring, force feedback strength, curve and effects, pedal range, RPM lights, live wheel, pedal and button test |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
 | Any sound device (desktop app, Windows and Linux) | Default device, volume, format |
 

@@ -218,10 +218,18 @@ impl Profiles {
     /// Keeps `profile` as the device's original, unless it already has one.
     pub fn keep_original(&self, profile: &Profile) -> io::Result<bool> {
         let _hold = self.hold();
-        if self.original(&profile.device).is_some() {
-            return Ok(false);
-        }
         let mut p = profile.clone();
+        if let Some(mut kept) = self.original(&profile.device) {
+            // Settings AnyGear learnt to change after it kept this one, or of a part that wasn't
+            // plugged in then: it hasn't touched them yet, so how they are now is the original.
+            let missing: Vec<CapabilityValue> =
+                p.values.into_iter().filter(|v| lacks(&kept, v)).collect();
+            if missing.is_empty() {
+                return Ok(false);
+            }
+            kept.values.extend(missing);
+            p = kept;
+        }
         p.name = ORIGINAL.to_string();
         self.write(&self.path(&profile.device, true), &p)?;
         Ok(true)
@@ -456,6 +464,33 @@ impl Profiles {
     }
 }
 
+/// Settings an Original may lack, and may be given before AnyGear first changes them.
+fn added_later(v: &CapabilityValue) -> bool {
+    matches!(
+        v,
+        CapabilityValue::WheelTuning { .. }
+            | CapabilityValue::FfbCurve(_)
+            | CapabilityValue::PedalRange(_)
+            | CapabilityValue::RimLights(_)
+    )
+}
+
+/// Whether an Original is missing this setting only because AnyGear couldn't change it then.
+pub fn lacks(original: &Profile, v: &CapabilityValue) -> bool {
+    added_later(v) && !original.values.iter().any(|k| same_setting(k, v))
+}
+
+fn same_setting(a: &CapabilityValue, b: &CapabilityValue) -> bool {
+    match (a, b) {
+        (
+            CapabilityValue::WheelTuning { id: x, .. },
+            CapabilityValue::WheelTuning { id: y, .. },
+        ) => x == y,
+        (CapabilityValue::PedalRange(x), CapabilityValue::PedalRange(y)) => x.pedal == y.pedal,
+        _ => std::mem::discriminant(a) == std::mem::discriminant(b),
+    }
+}
+
 /// What a key did on a layer in the original snapshot.
 pub fn original_code(original: &Profile, layer: u8, key: KeyPos) -> Option<u16> {
     original.values.iter().find_map(|v| match v {
@@ -599,6 +634,26 @@ pub fn snapshot(caps: &[CapabilityState]) -> Vec<CapabilityValue> {
             CapabilityState::FfbStrength { percent } => {
                 out.push(CapabilityValue::FfbStrength(*percent))
             }
+            CapabilityState::WheelTuning { settings } => {
+                out.extend(settings.iter().map(|s| CapabilityValue::WheelTuning {
+                    id: s.id.clone(),
+                    value: s.value,
+                }))
+            }
+            CapabilityState::FfbCurve { points } => {
+                out.push(CapabilityValue::FfbCurve(points.clone()))
+            }
+            // A pedal whose range is empty is left as it is.
+            CapabilityState::PedalRanges { pedals } => out.extend(
+                pedals
+                    .iter()
+                    .filter(|p| p.start < p.end)
+                    .cloned()
+                    .map(CapabilityValue::PedalRange),
+            ),
+            CapabilityState::RimLights { lights, .. } => {
+                out.push(CapabilityValue::RimLights(lights.clone()))
+            }
             CapabilityState::DpiStages {
                 stages,
                 default,
@@ -680,7 +735,11 @@ fn rank(v: &CapabilityValue) -> u8 {
         | CapabilityValue::DpiStages { .. }
         | CapabilityValue::WheelRange(_)
         | CapabilityValue::WheelCentering(_)
-        | CapabilityValue::FfbStrength(_) => 8,
+        | CapabilityValue::FfbStrength(_)
+        | CapabilityValue::WheelTuning { .. }
+        | CapabilityValue::FfbCurve(_) => 8,
+        // Last: the pedals or the steering wheel may be unplugged.
+        CapabilityValue::PedalRange(_) | CapabilityValue::RimLights(_) => 9,
         CapabilityValue::PollingRate(_) => 9,
     }
 }
@@ -1165,6 +1224,30 @@ mod tests {
         assert_eq!(list.profiles[0].name, ORIGINAL);
         assert!(list.profiles[0].original);
         assert_eq!(p.get("373b:1220", ORIGINAL).unwrap().values.len(), 1);
+    }
+
+    #[test]
+    fn an_original_gains_settings_it_could_not_have_had() {
+        let p = temp("original-gains");
+        p.keep_original(&profile("x")).unwrap();
+        let tuning = |id: &str, value| CapabilityValue::WheelTuning {
+            id: id.into(),
+            value,
+        };
+        let mut now = profile("x");
+        let first = now.values.len();
+        now.values.push(tuning("damping", 20));
+        assert!(lacks(&profile("x"), &tuning("damping", 5)));
+        assert!(p.keep_original(&now).unwrap());
+        // Kept once: a later value isn't the original.
+        now.values = vec![tuning("damping", 90), tuning("friction", 30)];
+        assert!(p.keep_original(&now).unwrap());
+        let kept = p.original(&now.device).unwrap();
+        assert_eq!(kept.values.len(), first + 2);
+        assert_eq!(
+            kept.values[first..],
+            [tuning("damping", 20), tuning("friction", 30)]
+        );
     }
 
     #[test]
