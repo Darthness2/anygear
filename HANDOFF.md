@@ -1,6 +1,6 @@
 # AnyGear handoff
 
-**Current release: 0.8.14** (2027-01-01)
+**Current release: 0.8.15** (2027-01-01)
 
 Start here if you are an agent or a person new to this repository. This page says where the project
 stands and how to work in it. It is updated with every release, and CI fails if it isn't.
@@ -76,13 +76,13 @@ npm run build && npm run smoke     # smoke needs Playwright's Chromium
 To add a device that speaks a protocol AnyGear knows, follow "Adding a device" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What changed in 0.8.14
+## What changed in 0.8.15
 
-- The Windows installer has the new programs checked by the antivirus before it touches the installed
-  ones, and puts the old ones back if the new ones are taken away during setup
-  (`src-tauri/windows/hooks.nsh`). Before, a block at that point left no AnyGear at all.
-- On Windows the service adds its keyboard hook only once a macro exists, not for everyone.
-- `anygeard.exe` has a name, version and icon in Windows (`crates/anygear-daemon/build.rs`).
+- Switching profiles by app leaves out the polling rate on ATK HE and Corsair devices, because they
+  restart to change it (`Controls::restarts`). Applying a profile by hand still changes it.
+- A profile's rapid trigger groups go to an ATK keyboard as one write (`atk::apply_rapid`).
+- The Windows setup closes the app before the service (`src-tauri/windows/hooks.nsh`). Before, an open
+  app could start the service again, and setup stopped at "Error opening file for writing".
 
 Older releases are in `deploy/release-notes/`.
 
@@ -102,8 +102,10 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   installed and ran. The PC had received extra detections from Microsoft's cloud just before the first
   blocks. Once newer definitions were installed there, 0.8.12 installed and ran undetected for the few
   minutes it was watched, so those temporary detections are the likely cause, though that isn't proven.
-  0.8.13 hasn't been tried again there, and is marked as a pre-release meanwhile. Nothing in 0.8.14 is
-  proven to prevent this. Updating inside the app wasn't tested. All three files were reported to
+  0.8.13 hasn't been tried again there, and stays marked as a pre-release. The published 0.8.14 wasn't
+  detected on clean GitHub machines, and updating to it inside the app worked on that PC. A 0.8.15 test build, set up over an open
+  0.8.14 on Windows Server 2025, wasn't detected either (definitions 1.469.66.0). Nothing in
+  AnyGear is proven to prevent another false alarm. All three files were reported to
   Microsoft on 2027-01-01, with no verdict yet. Report each new false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
   installers is the lasting fix. Never tell people to turn their antivirus off or add an exclusion.
@@ -116,12 +118,15 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Waiting for a try on real hardware**
 
-- The 0.8.14 installer on real Windows. It was tried under Wine with a script standing in for the
-  antivirus.
+- The faster profile switching on a real ATK RS7 Air. The polling rate is the likely cause of its slow
+  switches and disconnect sounds, from reading the code, but that isn't confirmed.
+- Clicking through the Windows setup by hand with AnyGear open. Only unattended runs were tried.
+- Setup putting the old version back after an antivirus block. It was tried under Wine with a script
+  standing in for the antivirus.
 - Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
   settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
 - The LK67 fix. Its cause is likely but not confirmed.
-- Per-app profiles on Windows and macOS (nobody has recorded a try).
+- Per-app profiles on macOS. On Windows they do switch on a real PC.
 
 **Not built yet**
 
