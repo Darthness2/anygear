@@ -1,6 +1,6 @@
 //! Lists this computer's audio devices with their current settings (read-only).
 fn main() {
-    match anygear_core::audio::system().list() {
+    match anygear_core::audio::system("equalizer.json".into()).list() {
         Ok(devices) => {
             for d in devices {
                 println!(
@@ -22,7 +22,7 @@ fn main() {
     }
     // With an ID argument, also list the formats that device supports.
     if let Some(id) = std::env::args().nth(1) {
-        match anygear_core::audio::system().formats(&id) {
+        match anygear_core::audio::system("equalizer.json".into()).formats(&id) {
             Ok(f) => {
                 for f in f {
                     println!("  supports {}-bit {} Hz", f.bits, f.sample_rate);

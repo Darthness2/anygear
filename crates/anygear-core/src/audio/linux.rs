@@ -1,15 +1,42 @@
 //! Linux audio through `pactl`, which talks to PulseAudio and to PipeWire's PulseAudio service,
 //! the sound servers on almost every desktop distribution.
 
+use std::path::PathBuf;
 use std::process::Command;
+use std::sync::Mutex;
 
 use serde_json::Value;
 
+use super::equalizer::{EqualizerState, Missing, Setting, Settings};
+use super::pipewire_eq::{self, Filters};
 use super::{Audio, AudioDevice, AudioFormat, AudioValue, Direction};
 
-pub struct PulseAudio;
+pub struct PulseAudio {
+    settings: Settings,
+    filters: Filters,
+    /// One equaliser change at a time, as each rewrites the settings file.
+    changing: Mutex<()>,
+}
 
-fn pactl(args: &[&str]) -> Result<String, String> {
+impl PulseAudio {
+    /// Starts the equalisers that were on, in the background.
+    pub fn new(equalizers: PathBuf) -> Self {
+        let filters = Filters::new(equalizers.with_file_name("equalizer"));
+        let settings = Settings::new(equalizers);
+        for (id, setting) in settings.all() {
+            if let (Some(name), true) = (id.strip_prefix("sinks:"), setting.on) {
+                filters.restore(name, &setting);
+            }
+        }
+        Self {
+            settings,
+            filters,
+            changing: Mutex::new(()),
+        }
+    }
+}
+
+pub(super) fn pactl(args: &[&str]) -> Result<String, String> {
     let out = Command::new("pactl")
         .args(args)
         .output()
@@ -63,8 +90,8 @@ fn devices(kind: &str, direction: Direction) -> Result<Vec<AudioDevice>, String>
     let mut out = Vec::new();
     for d in json.as_array().into_iter().flatten() {
         let name = d["name"].as_str().unwrap_or_default();
-        // Monitors are copies of outputs, not microphones.
-        if name.ends_with(".monitor") {
+        // Monitors are copies of outputs, not microphones; AnyGear's equalisers aren't devices.
+        if name.ends_with(".monitor") || name.starts_with(pipewire_eq::PREFIX) {
             continue;
         }
         let channels: Vec<&Value> = d["volume"]
@@ -145,6 +172,27 @@ impl Audio for PulseAudio {
             }
         };
         Ok(())
+    }
+
+    fn equalizer(&self, id: &str) -> Result<EqualizerState, String> {
+        let missing = (!pipewire_eq::available()).then_some(Missing::Pipewire);
+        Ok(EqualizerState::new(&self.settings.get(id), missing, false))
+    }
+
+    fn set_equalizer(&self, id: &str, setting: &Setting) -> Result<EqualizerState, String> {
+        let name = id
+            .strip_prefix("sinks:")
+            .ok_or("The equaliser is for sound outputs.")?;
+        setting.check()?;
+        if !pipewire_eq::available() {
+            return Err("The equaliser needs PipeWire with WirePlumber 0.5 or newer.".into());
+        }
+        let _one = self.changing.lock().unwrap_or_else(|e| e.into_inner());
+        self.filters.set(name, setting)?;
+        let mut all = self.settings.all();
+        all.insert(id.to_string(), setting.clone());
+        self.settings.save(&all)?;
+        self.equalizer(id)
     }
 }
 

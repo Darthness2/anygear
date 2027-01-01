@@ -2,6 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
+use anygear_core::audio::equalizer::Setting;
 use anygear_core::audio::{Audio, AudioValue, MockAudio};
 use anygear_core::profiles::Profiles;
 use anygear_core::service::{DeviceRef, Failure, ProfileParams, Service, Switched};
@@ -256,6 +257,12 @@ struct AudioSetParams {
 }
 
 #[derive(Deserialize)]
+struct EqualizerParams {
+    id: String,
+    setting: Option<Setting>,
+}
+
+#[derive(Deserialize)]
 struct SetParams {
     #[serde(flatten)]
     device: DeviceRef,
@@ -437,6 +444,24 @@ pub async fn handle_line(line: &str, ctx: &Arc<Context>) -> Response {
             };
             blocking(id, ctx, move |ctx| {
                 ctx.audio.formats(&device).map_err(|e| (DEVICE_ERROR, e))
+            })
+            .await
+        }
+        // The equaliser the computer runs for an output: read with an id, set with `setting` too.
+        "audio.equalizer" => {
+            let Ok(params) = serde_json::from_value::<EqualizerParams>(request.params) else {
+                return Response::err(
+                    Some(id),
+                    INVALID_PARAMS,
+                    "expected id, and setting to change it",
+                );
+            };
+            blocking(id, ctx, move |ctx| {
+                match &params.setting {
+                    Some(setting) => ctx.audio.set_equalizer(&params.id, setting),
+                    None => ctx.audio.equalizer(&params.id),
+                }
+                .map_err(|e| (DEVICE_ERROR, e))
             })
             .await
         }

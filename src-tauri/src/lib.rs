@@ -3,6 +3,7 @@
 mod games;
 mod tray;
 
+use anygear_core::audio::equalizer::{EqualizerState, Setting};
 use anygear_core::audio::{AudioDevice, AudioFormat, AudioLevel, AudioValue};
 use anygear_core::{CapabilityValue, DeviceControls, PhysicalDevice};
 use anygear_ipc::{
@@ -164,6 +165,16 @@ async fn audio_levels() -> Result<Vec<AudioLevel>, String> {
     client()
         .await?
         .call("audio.levels", Value::Null)
+        .await
+        .map_err(message)
+}
+
+/// Reads an output's equaliser, or changes it when `setting` is given.
+#[tauri::command]
+async fn audio_equalizer(id: String, setting: Option<Setting>) -> Result<EqualizerState, String> {
+    client()
+        .await?
+        .call("audio.equalizer", json!({ "id": id, "setting": setting }))
         .await
         .map_err(message)
 }
@@ -647,11 +658,12 @@ fn cancel_update() {
 }
 
 /// Pages the app may open in the browser: AnyGear's own site and its GitHub project (bug
-/// reports, the licence). Anything else is refused, so a link can never be turned into a way to
+/// reports, the licence), and Equalizer APO's page, which the equaliser needs on Windows. Anything else is refused, so a link can never be turned into a way to
 /// start another program.
 const OPENABLE: &[&str] = &[
     "https://anygear.app/",
     "https://github.com/Darthness2/anygear/",
+    "https://sourceforge.net/projects/equalizerapo/",
 ];
 
 fn openable(url: &str) -> bool {
@@ -750,6 +762,7 @@ pub fn run() {
             audio_list,
             audio_set,
             audio_formats,
+            audio_equalizer,
             audio_levels,
             device_inputs,
             device_lights,

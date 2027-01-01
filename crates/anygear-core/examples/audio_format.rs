@@ -2,7 +2,7 @@
 use anygear_core::audio::{system, AudioFormat, AudioValue};
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let audio = system();
+    let audio = system("equalizer.json".into());
     let wanted = AudioFormat {
         sample_rate: a[2].parse().unwrap(),
         bits: a[3].parse().unwrap(),
