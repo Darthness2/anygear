@@ -1,6 +1,6 @@
 # AnyGear handoff
 
-**Current release: 0.8.15** (2027-01-01)
+**Current release: 0.9.0** (2027-01-01)
 
 Start here if you are an agent or a person new to this repository. This page says where the project
 stands and how to work in it. It is updated with every release, and CI fails if it isn't.
@@ -76,13 +76,15 @@ npm run build && npm run smoke     # smoke needs Playwright's Chromium
 To add a device that speaks a protocol AnyGear knows, follow "Adding a device" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What changed in 0.8.15
+## What changed in 0.9.0
 
-- Switching profiles by app leaves out the polling rate on ATK HE and Corsair devices, because they
-  restart to change it (`Controls::restarts`). Applying a profile by hand still changes it.
-- A profile's rapid trigger groups go to an ATK keyboard as one write (`atk::apply_rapid`).
-- The Windows setup closes the app before the service (`src-tauri/windows/hooks.nsh`). Before, an open
-  app could start the service again, and setup stopped at "Error opening file for writing".
+- An equaliser for any sound output, on its page: ten bands and presets (`audio/equalizer.rs`). Linux runs it
+  in PipeWire (`pipewire_eq.rs`, needs WirePlumber 0.5). Windows needs
+  [Equalizer APO](https://sourceforge.net/projects/equalizerapo/), which people install themselves
+  (`equalizer_apo.rs`). macOS has none, as AnyGear lists no sound devices there. Headsets with an equaliser
+  of their own get the same presets.
+- Importing G HUB profiles for Logitech mice and wheels, from the Profiles menu (`ghub.rs` in
+  `anygear-core` and `src-tauri`). It only adds profiles: nothing reaches the device until one is applied.
 
 Older releases are in `deploy/release-notes/`.
 
@@ -103,8 +105,9 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   blocks. Once newer definitions were installed there, 0.8.12 installed and ran undetected for the few
   minutes it was watched, so those temporary detections are the likely cause, though that isn't proven.
   0.8.13 hasn't been tried again there, and stays marked as a pre-release. The published 0.8.14 wasn't
-  detected on clean GitHub machines, and updating to it inside the app worked on that PC. A 0.8.15 test build, set up over an open
-  0.8.14 on Windows Server 2025, wasn't detected either (definitions 1.469.66.0). Nothing in
+  detected on clean GitHub machines, and updating to it inside the app worked on that PC. Test builds
+  of 0.8.15 and 0.9.0, each set up over the open version before it on Windows Server 2025, weren't detected
+  either (definitions 1.469.66.0 and 1.469.75.0). Nothing in
   AnyGear is proven to prevent another false alarm. All three files were reported to
   Microsoft on 2027-01-01, with no verdict yet. Report each new false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
@@ -118,8 +121,8 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Waiting for a try on real hardware**
 
-- The faster profile switching on a real ATK RS7 Air. The polling rate is the likely cause of its slow
-  switches and disconnect sounds, from reading the code, but that isn't confirmed.
+- The equaliser on Windows with Equalizer APO, and on any real headset or speakers. On Linux it was measured
+  on virtual outputs, and the levels were right.
 - Clicking through the Windows setup by hand with AnyGear open. Only unattended runs were tried.
 - Setup putting the old version back after an antivirus block. It was tried under Wine with a script
   standing in for the antivirus.
