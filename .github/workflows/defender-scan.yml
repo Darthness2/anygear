@@ -48,7 +48,7 @@ jobs:
             # Marks the file as downloaded from the internet, as a browser does.
             Set-Content -Path $setup.FullName -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3"
             Write-Host "RESULT $v setup start $(Get-Date -Format HH:mm:ss) sha256=$((Get-FileHash $setup.FullName).Hash)"
-            try { $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru -ErrorAction Stop; $null = $p.WaitForExit(90000); Write-Host "RESULT $v setup exit=$($p.ExitCode)" } catch { Write-Host "RESULT $v setup failed: $_" }
+            try { $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru -NoNewWindow -ErrorAction Stop; $null = $p.WaitForExit(90000); Write-Host "RESULT $v setup exit=$($p.ExitCode)" } catch { Write-Host "RESULT $v setup failed: $_" }
             Start-Sleep 10
             try { Start-Process "$dir\anygear-app.exe" -ErrorAction Stop } catch { Write-Host "RESULT $v start failed: $_" }
             Start-Sleep 30
