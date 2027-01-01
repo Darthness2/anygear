@@ -97,9 +97,11 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   (`Trojan:Win32/Wacatac.C!ml`), then removed the installed 0.8.12 app (`Trojan:Win32/Bearfoos.A!ml`).
   Both were the published files, with valid update signatures and built by the Release run, and nothing
   showed tampering. `!ml` names come from Defender's machine learning. A fresh 0.8.12 install
-  was blocked there as well. On a clean GitHub Windows machine with the same definitions (1.469.58.0),
-  cloud checks and live protection on, Defender let both versions install and run, so this may depend on
-  the PC. What sets it off isn't known, and nothing in 0.8.14 is proven to prevent it. Report each false alarm to
+  and the 0.8.12 setup file were blocked there as well. On clean GitHub machines (Windows 11 on ARM and
+  Windows Server 2025) with the same Defender engine, definitions (1.469.58.0) and settings, both versions
+  installed and ran. The PC had received extra detections from Microsoft's cloud just before the first
+  blocks, so the cause may be there. Nothing in 0.8.14 is proven to prevent it. Updating inside the app
+  wasn't tested. Report each false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
   installers is the lasting fix. Never tell people to turn their antivirus off or add an exclusion.
 - The installer's check covers the setup `.exe`, not the `.msi`, and can't help if an antivirus removes
