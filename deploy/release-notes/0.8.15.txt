@@ -1,0 +1,11 @@
+AnyGear 0.8.15 makes switching profiles by app faster on ATK keyboards, and fixes the Windows setup when AnyGear is open.
+
+Fixed
+- ATK HE keyboards and Corsair devices: switching profiles by app no longer changes the polling rate. These devices restart to change it, which could make a switch slow and play Windows' disconnect sound. To change the rate, pick the profile yourself.
+- ATK HE keyboards: a profile with several rapid trigger settings applies faster.
+- Windows: running the setup .exe while AnyGear is open could stop at "Error opening file for writing". Setup now closes AnyGear first.
+
+Good to know
+- The profile switching fix hasn't been tried on a real keyboard yet. If yours still switches slowly or disconnects, tell us on GitHub.
+- These installers are not code-signed yet, so an antivirus may block them by mistake. Please don't turn it off for AnyGear. Tell us on GitHub what it said instead.
+- Windows may also show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
