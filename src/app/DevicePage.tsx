@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bug } from "lucide-react";
-import { applyProfile, deviceControls, deviceSet, errorText, exportProfile, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
+import { applyProfile, canReadGhub, deviceControls, deviceSet, errorText, exportProfile, importGhub, importProfile, perAppProfiles, profileApps, profiles, readProfile } from "./backend.ts";
 import { BatteryPill, CenteringCard, DpiCard, OnboardCard, PollingCard, RangeCard, StrengthCard, type Apply } from "./cards.tsx";
 import { deviceKind } from "./deviceKind.ts";
 import { KeyActionsCard, bindingsFrom } from "./advanced.tsx";
@@ -184,6 +184,10 @@ export function DevicePage({
           show({ tone: "ok", text: "Profile imported. Pick it in the list to apply it." });
           break;
         }
+        case "ghub":
+          setProfileList(await importGhub(device, a.ids, a.link));
+          show({ tone: "ok", text: a.ids.length === 1 ? "Profile imported. Pick it in the list to apply it." : `${a.ids.length} profiles imported. Pick one in the list to apply it.` });
+          break;
         case "link":
           setProfileList(await profileApps(device, "link_app", a.name, a.app));
           show({ tone: "ok", text: `${a.name} switches on when ${a.app.trim()} is in front` });
@@ -320,7 +324,7 @@ export function DevicePage({
           )}
           {/* Last, so its menu opens leftward inside the page. */}
           {profileList && controls && controls.state.status === "ready" && !testing && (
-            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} rateRestarts={controls.kind === "keyboard" && Boolean(polling)} onAction={onProfile} />
+            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} rateRestarts={controls.kind === "keyboard" && Boolean(polling)} ghub={canReadGhub(device, controls.kind) ? device : undefined} onAction={onProfile} />
           )}
         </div>
       </header>

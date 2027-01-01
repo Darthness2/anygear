@@ -121,14 +121,18 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 - Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
   settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
 - The LK67 fix. Its cause is likely but not confirmed.
+- Importing G HUB profiles. DPI steps, polling rate, plain buttons and steering range were checked against
+  a real settings file, but remapped buttons, recorded macros and app switching only against public facts,
+  and no imported profile has been applied to a real device.
 - Per-app profiles on Windows and macOS (nobody has recorded a try).
 
 **Not built yet**
 
 - Corsair colours and the Vanguard 96's screen. The screen's protocol isn't public, so it needs a
   recording of Corsair's Web Hub changing the picture.
-- Importing G HUB profiles (needs a real `settings.db`), Logitech G-keys, the Logitech PRO wheel, and
-  Razer button remapping.
+- Logitech G-keys, the Logitech PRO wheel, and Razer button remapping.
+- Importing Synapse profiles. The format isn't public, so it needs a real `.synapse4` export.
+- Importing G HUB lighting, headset and keyboard settings. Mice and wheels are done (`ghub.rs`).
 - Requested by users: key remapping on the Razer Tartarus V2 (issue 54) and support for the Razer
   BlackWidow V4 X (issue 57).
 - Signed installers. Windows and macOS still warn people when they install.

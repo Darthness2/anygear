@@ -4,7 +4,7 @@ import type { Macro, MacroList } from "./macros.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockGhub, mockGhubImport, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioFormat,
@@ -12,6 +12,7 @@ import type {
   CapabilityValue,
   Device,
   DeviceControls,
+  GhubProfile,
   LiveInputs,
   Profile,
   ProfileList,
@@ -311,6 +312,22 @@ export async function importProfile(d: Device): Promise<ProfileList | null> {
     return web<ProfileList>("profiles.import", { ...ref(d), profile });
   }
   return invoke<ProfileList | null>("profile_import", { vendorId: d.vendor_id, productId: d.product_id });
+}
+
+/** Whether G HUB may have profiles for a device that AnyGear can bring over (src-tauri/src/ghub.rs). */
+export const canReadGhub = (d: Device, kind: string) => (inTauri || useMock) && d.vendor_id === 0x046d && (kind === "mouse" || kind === "wheel");
+
+/** G HUB's profiles for a device, from where G HUB keeps them or (`pick`) a file the person
+ *  chooses; null when there are none there, or they cancel. Desktop app only. */
+export async function readGhub(d: Device, pick: boolean): Promise<GhubProfile[] | null> {
+  if (useMock) return mockGhub(pick);
+  return invoke<GhubProfile[] | null>("ghub_read", { vendorId: d.vendor_id, productId: d.product_id, pick });
+}
+
+/** Adds the G HUB profiles with these ids; `link` makes their apps switch to them. */
+export async function importGhub(d: Device, ids: string[], link: boolean): Promise<ProfileList> {
+  if (useMock) return mockGhubImport(d, ids, link);
+  return invoke<ProfileList>("ghub_import", { vendorId: d.vendor_id, productId: d.product_id, ids, link });
 }
 
 /** The file name a profile is saved under, as the desktop app names it. */

@@ -1,0 +1,39 @@
+# What Logitech G HUB calls each device in its settings ("slot prefix"), by definition id.
+# Facts from G HUB's own device list, as collected by USB and wireless ID in better-logihub's
+# data/devices.json. The G29 and G Pro X Superlight rows also match a real G HUB settings file.
+# A definition that covers two models lists both, separated by a space.
+logitech-g-pro-2	pro2wirelessmouse
+logitech-g-pro-wireless	prowirelessmouse
+logitech-g-pro-x-superlight-2	prox2wirelessmouse
+logitech-g-pro-x-superlight	proxwirelessmouse
+logitech-g-pro	promouse promousehero
+logitech-g203	g203 g102g203
+logitech-g29	g29
+logitech-g302	g302
+logitech-g303-shroud	g303wireless
+logitech-g303	g303
+logitech-g305	g305
+logitech-g402	g402
+logitech-g403-hero	g403hero
+logitech-g403-wireless	g403
+logitech-g403	g403-1
+logitech-g502-hero	g502hero
+logitech-g502-lightspeed	g502wireless
+logitech-g502-proteus-core	g502core
+logitech-g502-proteus-spectrum	g502spectrum
+logitech-g502-x-lightspeed	g502x-lightspeed
+logitech-g502-x-plus	g502x-plus
+logitech-g502-x	g502x
+logitech-g603	g603
+logitech-g604	g604
+logitech-g703-hero	g703hero
+logitech-g703	g703
+logitech-g705	g705
+logitech-g900	g900
+logitech-g903-hero	g903hero
+logitech-g903	g903
+logitech-g920	g920
+logitech-g923-xbox	g923
+logitech-g923	g923-ps4
+logitech-mx518	mx518
+logitech-pro-x2-superstrike	prox2superstrikewirelessmouse

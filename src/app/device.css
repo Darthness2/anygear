@@ -877,13 +877,89 @@
   font-size: var(--text-xs);
 }
 
-.pm-update,
-.pm-import {
+.pm-update {
   align-self: flex-start;
 }
 
-.pm-import {
+.pm-imports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
   margin-top: calc(-1 * var(--space-2));
+}
+
+/* Profiles found in G HUB, each with what comes over and what doesn't. */
+.gh-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 20rem;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.gh-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-2);
+  align-items: start;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.gh-row:hover {
+  background: var(--bg-hover);
+}
+
+.gh-row[data-empty] {
+  cursor: default;
+}
+
+.gh-row input,
+.gh-link input {
+  margin: 4px 0 0;
+  accent-color: var(--fg);
+}
+
+.gh-name {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.gh-row[data-empty] .gh-name {
+  color: var(--fg-muted);
+}
+
+.gh-facts {
+  grid-column: 2;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+}
+
+.gh-left {
+  color: var(--fg-faint);
+}
+
+.gh-left > span {
+  display: block;
+}
+
+.gh-link {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2);
+  align-items: start;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.gh-actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 /* Switch by app: apps linked to profiles, under the profile list. */

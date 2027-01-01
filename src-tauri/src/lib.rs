@@ -1,6 +1,7 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
 mod games;
+mod ghub;
 mod tray;
 
 use anygear_core::audio::{AudioDevice, AudioFormat, AudioLevel, AudioValue};
@@ -14,7 +15,7 @@ use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Device errors from the service are already written for people; pass them through as-is.
-fn message(e: ClientError) -> String {
+pub(crate) fn message(e: ClientError) -> String {
     match e {
         ClientError::Rpc { message, .. } => message,
         other => other.to_string(),
@@ -761,6 +762,8 @@ pub fn run() {
             rivals_call,
             profile_export,
             profile_import,
+            ghub::ghub_read,
+            ghub::ghub_import,
             report_call,
             report_save,
             ffb_call,

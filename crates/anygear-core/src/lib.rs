@@ -16,6 +16,7 @@ pub mod device;
 pub mod discovery;
 pub mod ffb;
 pub mod files;
+pub mod ghub;
 pub mod glorious;
 pub mod headsets;
 pub mod hidpp;
