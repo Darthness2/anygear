@@ -68,8 +68,10 @@
   RMDir /r "${ANYGEAR_NEW}"
 
   ; The background service keeps its program file open while it runs. Stop it before files are
-  ; copied, or Windows refuses to overwrite it ("Error opening file for writing"). The app starts
-  ; it again the next time it needs it.
+  ; copied, or Windows refuses to overwrite it ("Error opening file for writing"). An open app
+  ; starts it again within moments, so the app has to close first. Tauri's own check for that
+  ; comes after this hook, which is too late.
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   nsExec::Exec 'taskkill /F /IM ${ANYGEAR_SERVICE}'
   Pop $0
   Sleep 400
