@@ -2,6 +2,7 @@ import { Check, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { audioFormats, audioLevels, audioSet, errorText } from "./backend.ts";
 import { Card, Readout, Ruler } from "./cards.tsx";
+import { OutputEqualizerCard } from "./equalizer.tsx";
 import { audioIcon, endpointLabels, mainEndpoint } from "./groups.ts";
 import { DeviceIcon } from "./icons.tsx";
 import { ShowButtons, type ShowControls } from "./ShowButtons.tsx";
@@ -319,6 +320,8 @@ function EndpointSection({
                 : "Speak and the bar under the slider moves when an app is listening."}
           </p>
         </Card>
+
+        {output && <OutputEqualizerCard key={`eq-${device.id}`} device={device} notify={notify} />}
 
         <QualityCard key={device.id} device={device} onPick={setQuality} />
 

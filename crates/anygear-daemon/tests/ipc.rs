@@ -344,6 +344,22 @@ async fn audio_list_and_set() {
         .await
         .unwrap_err();
     assert!(matches!(gone, ClientError::Rpc { code, .. } if code == DEVICE_ERROR));
+
+    // A system without an equaliser says so when asked, and refuses a change.
+    let eq: Value = client
+        .call("audio.equalizer", json!({"id": "iem"}))
+        .await
+        .unwrap();
+    assert_eq!(eq["missing"], "unsupported");
+    assert_eq!(eq["bands"].as_array().unwrap().len(), 10);
+    let refused = client
+        .call::<Value>(
+            "audio.equalizer",
+            json!({"id": "iem", "setting": {"on": true, "gains": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}}),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(refused, ClientError::Rpc { code, .. } if code == DEVICE_ERROR));
 }
 
 #[tokio::test]

@@ -826,6 +826,7 @@ button:not(:disabled):active {
   background: var(--bg);
   color: var(--fg-muted);
   font-size: var(--text-xs);
+  white-space: nowrap;
   cursor: pointer;
   transition:
     border-color var(--dur-fast) var(--ease),
@@ -4179,7 +4180,6 @@ a.titlebar-brand {
   flex: 1;
 }
 
-/* A headset's equaliser: one upright slider per band. */
 .click-levels {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -4201,6 +4201,52 @@ a.titlebar-brand {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+}
+
+/* An equaliser: one upright slider per band, with the curve they make behind them. */
+.eq-stage {
+  position: relative;
+}
+
+/* In a narrow window the bands scroll sideways rather than run into each other. */
+.eq-scroll {
+  margin-top: var(--space-4);
+  overflow-x: auto;
+}
+
+/* Above the curve, so the thumbs sit on the line. */
+.eq-stage .eq {
+  position: relative;
+  margin-top: 0;
+  gap: 0;
+}
+
+/* Lined up with the thumbs' travel: below the dB row, in by half a thumb at each end. */
+.eq-curve {
+  position: absolute;
+  top: calc(var(--text-xs) * 1.6 + var(--space-2) + 9px);
+  left: 0;
+  width: 100%;
+  height: 142px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.eq-curve path,
+.eq-curve line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.eq-curve path {
+  stroke: var(--fg);
+  stroke-width: 2px;
+}
+
+.eq-stage[data-dimmed] .eq-curve path {
+  stroke: var(--fg-faint);
 }
 
 .eq {

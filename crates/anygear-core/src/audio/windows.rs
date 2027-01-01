@@ -2,8 +2,10 @@
 //! interface Windows' own sound settings use to change the default device.
 
 use std::ffi::c_void;
+use std::path::PathBuf;
+use std::sync::Mutex;
 
-use windows::core::{GUID, PCWSTR, PWSTR};
+use windows::core::{w, GUID, PCWSTR, PWSTR};
 use windows::Win32::Devices::FunctionDiscovery::{
     PKEY_Device_ContainerId, PKEY_Device_FriendlyName,
 };
@@ -22,11 +24,13 @@ use windows::Win32::System::Com::StructuredStorage::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
 };
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
 use windows::Win32::System::Variant::VT_BLOB;
 
+use super::equalizer::{EqualizerState, Missing, Setting, Settings};
 use super::{
-    balance_from, channels_for, parse_wave_format, Audio, AudioDevice, AudioFormat, AudioLevel,
-    AudioValue, Direction,
+    balance_from, channels_for, equalizer_apo as apo, parse_wave_format, Audio, AudioDevice,
+    AudioFormat, AudioLevel, AudioValue, Direction,
 };
 
 /// The sample rates Windows' Sound settings offer.
@@ -143,7 +147,43 @@ use policy::IPolicyConfig;
 
 const CLSID_POLICY_CONFIG_CLIENT: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
 
-pub struct WindowsAudio;
+pub struct WindowsAudio {
+    settings: Settings,
+    /// One equaliser change at a time, as each rewrites the same files.
+    changing: Mutex<()>,
+}
+
+impl WindowsAudio {
+    pub fn new(equalizers: PathBuf) -> Self {
+        Self {
+            settings: Settings::new(equalizers),
+            changing: Mutex::new(()),
+        }
+    }
+}
+
+/// Equalizer APO's config folder, which its installer records in the registry.
+fn equalizer_apo() -> Option<PathBuf> {
+    let mut text = [0u16; 1024];
+    let mut bytes = std::mem::size_of_val(&text) as u32;
+    // SAFETY: Windows writes at most `bytes` bytes into `text`, and always ends it with a zero.
+    unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\EqualizerAPO"),
+            w!("ConfigPath"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(text.as_mut_ptr().cast()),
+            Some(&mut bytes),
+        )
+    }
+    .ok()
+    .ok()?;
+    let end = text.iter().position(|c| *c == 0)?;
+    let dir = PathBuf::from(String::from_utf16_lossy(&text[..end]));
+    dir.is_dir().then_some(dir)
+}
 
 fn err(context: &str) -> impl Fn(windows::core::Error) -> String + '_ {
     move |e| format!("{context}: {}", e.message())
@@ -416,5 +456,31 @@ impl Audio for WindowsAudio {
             }
         }
         Ok(out)
+    }
+
+    fn equalizer(&self, id: &str) -> Result<EqualizerState, String> {
+        let mut setting = self.settings.get(id);
+        let Some(dir) = equalizer_apo() else {
+            return Ok(EqualizerState::new(
+                &setting,
+                Some(Missing::EqualizerApo),
+                false,
+            ));
+        };
+        let found = apo::look(&dir)?;
+        // Another app may have replaced config.txt, and AnyGear's line with it.
+        setting.on &= found.included;
+        Ok(EqualizerState::new(&setting, None, found.others))
+    }
+
+    fn set_equalizer(&self, id: &str, setting: &Setting) -> Result<EqualizerState, String> {
+        setting.check()?;
+        let dir = equalizer_apo().ok_or("The equaliser needs Equalizer APO on Windows.")?;
+        let _one = self.changing.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = self.settings.all();
+        all.insert(id.to_string(), setting.clone());
+        apo::write(&dir, &all)?;
+        self.settings.save(&all)?;
+        self.equalizer(id)
     }
 }

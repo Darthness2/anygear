@@ -404,6 +404,18 @@ export interface AudioFormat {
   channels: number;
 }
 
+/** Mirrors `anygear_core::audio::equalizer::EqualizerState`. */
+export interface AudioEqualizer {
+  on: boolean;
+  bands: EqBand[];
+  min: number;
+  max: number;
+  /** What this computer lacks to run one. */
+  missing: "equalizer_apo" | "pipewire" | "unsupported" | null;
+  /** Equalizer APO has settings of its own, which add to these. */
+  others: boolean;
+}
+
 export type AudioValue =
   | { kind: "volume"; value: number }
   | { kind: "muted"; value: boolean }

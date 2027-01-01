@@ -3,6 +3,7 @@ import type { Check, CheckResult, Plan, Report } from "./deviceTest.ts";
 import { macroProblem, type Macro, type MacroList } from "./macros.ts";
 import type {
   AudioDevice,
+  AudioEqualizer,
   AudioFormat,
   AudioValue,
   CapabilityState,
@@ -1125,6 +1126,16 @@ export function mockAudioFormats(id: string): AudioFormat[] {
   const out: AudioFormat[] = [];
   for (const bits of [16, 24, 32]) for (const sample_rate of [44100, 48000, 96000, 192000, 384000]) out.push({ sample_rate, bits, channels });
   return out;
+}
+
+const equalizers = new Map<string, { on: boolean; gains: number[] }>([["out-iem", { on: true, gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] }]]);
+
+/** The monitor's output shows the screen for a PC without Equalizer APO. */
+export function mockAudioEqualizer(id: string, setting?: { on: boolean; gains: number[] }): AudioEqualizer {
+  if (setting) equalizers.set(id, setting);
+  const { on, gains } = equalizers.get(id) ?? { on: false, gains: Array<number>(10).fill(0) };
+  const hz = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+  return { on, bands: hz.map((h, i) => ({ hz: h, db: gains[i] })), min: -12, max: 12, missing: id === "out-x27" ? "equalizer_apo" : null, others: false };
 }
 
 /** A slowly varying fake level for the active endpoints, so meters can be seen moving. */

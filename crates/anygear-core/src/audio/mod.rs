@@ -4,10 +4,17 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod equalizer;
+#[cfg(any(windows, test))]
+mod equalizer_apo;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod pipewire_eq;
 #[cfg(windows)]
 mod windows;
+
+use equalizer::{EqualizerState, Missing, Setting};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -79,16 +86,30 @@ pub trait Audio: Send + Sync {
     fn formats(&self, _id: &str) -> Result<Vec<AudioFormat>, String> {
         Err("Changing sound quality isn't available on this system yet.".into())
     }
+    /// The equaliser this computer runs for an output.
+    fn equalizer(&self, _id: &str) -> Result<EqualizerState, String> {
+        Ok(EqualizerState::new(
+            &Setting::default(),
+            Some(Missing::Unsupported),
+            false,
+        ))
+    }
+    fn set_equalizer(&self, _id: &str, _setting: &Setting) -> Result<EqualizerState, String> {
+        Err("The equaliser isn't available on this system yet.".into())
+    }
 }
 
-/// This computer's audio system.
-pub fn system() -> Box<dyn Audio> {
+/// This computer's audio system. `equalizers` is the file the outputs' equalisers are kept in.
+pub fn system(equalizers: std::path::PathBuf) -> Box<dyn Audio> {
     #[cfg(windows)]
-    return Box::new(windows::WindowsAudio);
+    return Box::new(windows::WindowsAudio::new(equalizers));
     #[cfg(target_os = "linux")]
-    return Box::new(linux::PulseAudio);
+    return Box::new(linux::PulseAudio::new(equalizers));
     #[cfg(not(any(windows, target_os = "linux")))]
-    return Box::new(Unavailable);
+    {
+        let _ = equalizers;
+        Box::new(Unavailable)
+    }
 }
 
 /// For systems AnyGear can't control audio on yet.

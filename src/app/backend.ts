@@ -4,9 +4,10 @@ import type { Macro, MacroList } from "./macros.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockGhub, mockGhubImport, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioEqualizer, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockGhub, mockGhubImport, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
+  AudioEqualizer,
   AudioFormat,
   AudioValue,
   CapabilityValue,
@@ -395,6 +396,13 @@ export async function audioFormats(id: string): Promise<AudioFormat[]> {
   if (useMock) return mockAudioFormats(id);
   if (onWeb) return [];
   return invoke<AudioFormat[]>("audio_formats", { id });
+}
+
+/** Reads the equaliser the computer runs for an output, or changes it when `setting` is given. */
+export async function audioEqualizer(id: string, setting?: { on: boolean; gains: number[] }): Promise<AudioEqualizer> {
+  if (useMock) return mockAudioEqualizer(id, setting);
+  if (onWeb) throw "Sound settings need the AnyGear app.";
+  return invoke<AudioEqualizer>("audio_equalizer", { id, setting: setting ?? null });
 }
 
 /** How loud the sound through each active endpoint is right now (0 to 1). */
