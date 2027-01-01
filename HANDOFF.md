@@ -96,8 +96,10 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 - Microsoft Defender may block AnyGear on Windows. On one PC it blocked the 0.8.13 update's download
   (`Trojan:Win32/Wacatac.C!ml`), then removed the installed 0.8.12 app (`Trojan:Win32/Bearfoos.A!ml`).
   Both were the published files, with valid update signatures and built by the Release run, and nothing
-  showed tampering. `!ml` names come from Defender's machine learning. What sets it off isn't known, and
-  0.8.14 may be blocked too: nothing in it is proven to prevent this. Report each false alarm to
+  showed tampering. `!ml` names come from Defender's machine learning. A fresh 0.8.12 install
+  was blocked there as well. On a clean GitHub Windows machine with the same definitions (1.469.58.0),
+  cloud checks and live protection on, Defender let both versions install and run, so this may depend on
+  the PC. What sets it off isn't known, and nothing in 0.8.14 is proven to prevent it. Report each false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
   installers is the lasting fix. Never tell people to turn their antivirus off or add an exclusion.
 - The installer's check covers the setup `.exe`, not the `.msi`, and can't help if an antivirus removes
