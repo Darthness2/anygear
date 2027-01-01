@@ -1,7 +1,8 @@
 import { Check, ChevronDown, Download, Pencil, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { recentApps } from "./backend.ts";
-import type { ProfileInfo, ProfileList, RecentApps } from "./types.ts";
+import { GhubImport } from "./ghub.tsx";
+import type { Device, ProfileInfo, ProfileList, RecentApps } from "./types.ts";
 
 /** What the menu asks the page to do; the page runs it, shows the result and refreshes. */
 export type ProfileAction =
@@ -11,6 +12,7 @@ export type ProfileAction =
   | { kind: "delete"; name: string }
   | { kind: "export"; name: string }
   | { kind: "import" }
+  | { kind: "ghub"; ids: string[]; link: boolean }
   | { kind: "link"; app: string; name: string }
   | { kind: "unlink"; app: string }
   | { kind: "fallback"; name: string };
@@ -20,12 +22,14 @@ export type ProfileAction =
  * current settings, and moving them to and from files. "Original" is how the device was before
  * AnyGear first changed it.
  */
-export function ProfileMenu({ list, busy, perApp, rateRestarts, onAction }: { list: ProfileList; busy: boolean; perApp: boolean; rateRestarts: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
+/** `ghub` is the device when it is one G HUB may have profiles for, on a computer that can look. */
+export function ProfileMenu({ list, busy, perApp, rateRestarts, ghub, onAction }: { list: ProfileList; busy: boolean; perApp: boolean; rateRestarts: boolean; ghub?: Device; onAction: (a: ProfileAction) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [fromGhub, setFromGhub] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -52,6 +56,7 @@ export function ProfileMenu({ list, busy, perApp, rateRestarts, onAction }: { li
     if (!open) {
       setRenaming(null);
       setConfirm(null);
+      setFromGhub(false);
     }
   }, [open]);
 
@@ -97,7 +102,21 @@ export function ProfileMenu({ list, busy, perApp, rateRestarts, onAction }: { li
         <ChevronDown size={14} aria-hidden="true" />
       </button>
 
-      {open && (
+      {open && fromGhub && ghub && (
+        <div className="pm-panel" role="dialog" aria-label="Import from G HUB">
+          <GhubImport
+            device={ghub}
+            busy={busy}
+            canLink={perApp}
+            onBack={() => setFromGhub(false)}
+            onImport={async (ids, link) => {
+              if (await run({ kind: "ghub", ids, link })) setFromGhub(false);
+            }}
+          />
+        </div>
+      )}
+
+      {open && !(fromGhub && ghub) && (
         <div className="pm-panel" role="dialog" aria-label="Profiles">
           <div className="pm-head">
             <h2>Profiles</h2>
@@ -217,10 +236,17 @@ export function ProfileMenu({ list, busy, perApp, rateRestarts, onAction }: { li
             )}
           </form>
 
-          <button type="button" className="btn btn-ghost btn-small pm-import" disabled={busy} onClick={() => void run({ kind: "import" })}>
-            <Upload size={14} aria-hidden="true" />
-            Import from a file
-          </button>
+          <div className="pm-imports">
+            <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => void run({ kind: "import" })}>
+              <Upload size={14} aria-hidden="true" />
+              Import from a file
+            </button>
+            {ghub && (
+              <button type="button" className="btn btn-ghost btn-small" disabled={busy} onClick={() => setFromGhub(true)}>
+                Import from G HUB
+              </button>
+            )}
+          </div>
 
           {perApp && list.profiles.length > 0 && <AppSwitching list={list} busy={busy} rateRestarts={rateRestarts} run={run} />}
         </div>

@@ -116,6 +116,18 @@ export interface ProfileList {
   fallback?: string | null;
 }
 
+/** A profile found in G HUB, as the desktop app lists it (src-tauri/src/ghub.rs). */
+export interface GhubProfile {
+  id: string;
+  name: string;
+  /** The program G HUB switches to it for, when its file says which. */
+  app: string | null;
+  /** What comes over, in words; empty when nothing does. */
+  brought: string[];
+  /** What doesn't, and why. */
+  left: string[];
+}
+
 /** Mirrors `anygear_core::profiles::AppLink`. */
 export interface AppLink {
   /** The program's name, lower case: "game.exe", "safari". */

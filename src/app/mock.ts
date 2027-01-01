@@ -9,7 +9,7 @@ import type {
   CapabilityState,
   CapabilityValue,
   Device,
-  DeviceControls,
+  DeviceControls, GhubProfile,
   DksKey,
   KeyCode,
   KeyDepth,
@@ -430,6 +430,32 @@ export function mockProfiles(d: Device, method: string, name = "", to = "", app 
     default:
       return mockProfileList(d);
   }
+}
+
+const GHUB: GhubProfile[] = [
+  { id: "1", name: "Desktop", app: null, brought: ["DPI steps 400, 800, 1600, 3200, starting at 800", "Polling rate 1000 Hz", "5 buttons"], left: [] },
+  {
+    id: "2",
+    name: "Counter-Strike 2",
+    app: "cs2.exe",
+    brought: ["DPI steps 400, 800, starting at 400", "Polling rate 1000 Hz", "Macro “Buy rifle”", "4 buttons"],
+    left: ["Forward: typing a block of text, which AnyGear doesn't do", "Lighting: set it on the Lighting tab"],
+  },
+  { id: "3", name: "OBS", app: null, brought: [], left: ["Back: an action only G HUB has"] },
+];
+
+/** G HUB's profiles. `?ghub=none` is a computer without G HUB, where a file has to be chosen. */
+export function mockGhub(pick: boolean): GhubProfile[] | null {
+  return !pick && new URLSearchParams(location.search).get("ghub") === "none" ? null : GHUB;
+}
+
+export function mockGhubImport(d: Device, ids: string[], link: boolean): ProfileList {
+  const s = storeFor(d);
+  for (const p of GHUB.filter((g) => ids.includes(g.id))) {
+    s.saved.set(p.name, { at: Math.floor(Date.now() / 1000), state: snap(d) });
+    if (link && p.app) s.apps.set(p.app, p.name);
+  }
+  return mockProfileList(d);
 }
 
 /** A VIA keyboard (Keychron Q1, drawn from VIA's layout data): Base, Layer 1 with media keys, two empty layers. */
