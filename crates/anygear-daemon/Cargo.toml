@@ -19,6 +19,9 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 
+[build-dependencies]
+tauri-winres = "0.3"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Win32_Foundation",

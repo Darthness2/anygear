@@ -7,6 +7,7 @@ pub mod log;
 pub mod rivals;
 
 use std::io;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use anygear_ipc::{Client, Endpoint};
@@ -100,13 +101,33 @@ pub fn watch_apps(ctx: Arc<Context>) {
     });
 }
 
-/// Starts watching for macro trigger keys. When that can't work here, macros say why.
+/// Has the service watch for macro trigger keys. When that can't work here, macros say why.
 pub fn watch_macro_keys(ctx: Arc<Context>) {
-    let on = Arc::clone(&ctx);
+    ctx.key_watch_wanted.store(true, Ordering::SeqCst);
+    start_key_watch(&ctx);
+}
+
+/// Starts the key watcher once it has something to do. On Windows that waits for the first macro:
+/// its keyboard hook sees every key press go by, so nobody gets one they don't use.
+pub(crate) fn start_key_watch(ctx: &Arc<Context>) {
+    let idle = ctx.bound.load(Ordering::Relaxed) == 0;
+    if !ctx.key_watch_wanted.load(Ordering::SeqCst)
+        || !key_watch_due(cfg!(windows), idle)
+        || ctx.key_watch_started.swap(true, Ordering::SeqCst)
+    {
+        return;
+    }
+    let on = Arc::clone(ctx);
     if let Err(reason) = input::listen(Arc::clone(&ctx.bound), Box::new(move |key| on.trigger(key)))
     {
         *ctx.macro_problem.lock().unwrap_or_else(|e| e.into_inner()) = Some(reason);
     }
+}
+
+/// Elsewhere the watcher starts right away, because starting it is how the app learns that macros
+/// can't work (on Wayland, say).
+fn key_watch_due(windows: bool, idle: bool) -> bool {
+    !(windows && idle)
 }
 
 /// Claims the endpoint and serves it. Returns only if the endpoint cannot be claimed.
@@ -130,4 +151,16 @@ async fn serve_client(stream: Stream, ctx: Arc<Context>) -> io::Result<()> {
         writer.flush().await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod key_watch_tests {
+    use super::key_watch_due;
+
+    #[test]
+    fn windows_gets_no_keyboard_hook_until_a_macro_exists() {
+        assert!(!key_watch_due(true, true));
+        assert!(key_watch_due(true, false));
+        assert!(key_watch_due(false, true));
+    }
 }

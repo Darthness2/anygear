@@ -40,6 +40,10 @@ pub struct Context {
     pub bound: Bound,
     /// Why macros can't be triggered here, when they can't.
     pub macro_problem: Mutex<Option<String>>,
+    /// Whether the service watches for trigger keys at all. Tests don't.
+    pub(crate) key_watch_wanted: AtomicBool,
+    /// Whether the key watcher has been started.
+    pub(crate) key_watch_started: AtomicBool,
     /// The macro playing now: its trigger and the switch that stops it.
     playing: Mutex<Option<(u8, Arc<AtomicBool>)>>,
 }
@@ -109,6 +113,8 @@ impl Context {
             macros: Macros::new(temp_profiles_dir().join("macros.json")),
             bound: Bound::default(),
             macro_problem: Mutex::new(None),
+            key_watch_wanted: AtomicBool::new(false),
+            key_watch_started: AtomicBool::new(false),
             playing: Mutex::new(None),
         })
     }
@@ -168,6 +174,7 @@ impl Context {
             })?;
             self.bound
                 .store(self.macros.triggers(), std::sync::atomic::Ordering::Relaxed);
+            crate::start_key_watch(self);
             Ok(list)
         };
         let macros = match method {

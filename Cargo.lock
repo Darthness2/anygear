@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-app"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-cli"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-core"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "hidapi",
  "serde",
@@ -137,13 +137,14 @@ dependencies = [
 
 [[package]]
 name = "anygear-daemon"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
  "interprocess",
  "serde",
  "serde_json",
+ "tauri-winres",
  "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.61.2",
@@ -152,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-ipc"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "interprocess",
  "serde",
@@ -164,7 +165,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-web"
-version = "0.8.13"
+version = "0.8.14"
 dependencies = [
  "anygear-core",
  "serde_json",

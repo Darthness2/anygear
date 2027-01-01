@@ -1,0 +1,15 @@
+AnyGear 0.8.14 makes updates on Windows safer when an antivirus steps in.
+
+On one Windows PC, Microsoft Defender blocked the 0.8.13 update as a trojan and then removed the installed 0.8.12. We checked both versions: they carry AnyGear's update signature, they came from our public build, and we found no sign of tampering. We think it was a false alarm.
+
+Fixed
+- Windows: if an antivirus blocks the new version during setup, setup keeps the version you have, or puts it back. This covers the setup .exe, not the .msi, and can't stop an antivirus from removing AnyGear at another time.
+
+Changed
+- Windows: AnyGear watches for macro keys only once you have a macro. Before, it always did.
+- Windows: the background service now shows its name, version and icon.
+
+Good to know
+- If your antivirus removed AnyGear, install this version from anygear.app/download. Your settings are still there.
+- Your antivirus may block this version too, because these installers are not code-signed yet. Please don't turn it off for AnyGear. Tell us on GitHub what it said instead.
+- Windows may also show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
