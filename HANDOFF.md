@@ -1,6 +1,6 @@
 # AnyGear handoff
 
-**Current release: 0.8.13** (2026-12-31)
+**Current release: 0.8.14** (2027-01-01)
 
 Start here if you are an agent or a person new to this repository. This page says where the project
 stands and how to work in it. It is updated with every release, and CI fails if it isn't.
@@ -76,13 +76,13 @@ npm run build && npm run smoke     # smoke needs Playwright's Chromium
 To add a device that speaks a protocol AnyGear knows, follow "Adding a device" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What changed in 0.8.13
+## What changed in 0.8.14
 
-- Added MOZA R3, R9, R12, R16 and R21 wheel bases.
-- Added MOZA pedal ranges, RPM lights and a Force feedback tab, on every MOZA base.
-- Added Corsair Ironclaw RGB Wireless and Vanguard 96 (no colours or keyboard screen yet).
-- Fixed the GamaKay LK67 stalling after a lighting change, and its new firmware not being recognised.
-- Fixed the SteelSeries Apex Screen tab in the desktop app.
+- The Windows installer has the new programs checked by the antivirus before it touches the installed
+  ones, and puts the old ones back if the new ones are taken away during setup
+  (`src-tauri/windows/hooks.nsh`). Before, a block at that point left no AnyGear at all.
+- On Windows the service adds its keyboard hook only once a macro exists, not for everyone.
+- `anygeard.exe` has a name, version and icon in Windows (`crates/anygear-daemon/build.rs`).
 
 Older releases are in `deploy/release-notes/`.
 
@@ -93,6 +93,22 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Known bugs**
 
+- Microsoft Defender may block AnyGear on Windows. On one PC it blocked the 0.8.13 update's download
+  (`Trojan:Win32/Wacatac.C!ml`), then removed the installed 0.8.12 app (`Trojan:Win32/Bearfoos.A!ml`).
+  Both were the published files, with valid update signatures and built by the Release run, and nothing
+  showed tampering. `!ml` names come from Defender's machine learning. A fresh 0.8.12 install
+  and the 0.8.12 setup file were blocked there as well. On clean GitHub machines (Windows 11 on ARM and
+  Windows Server 2025) with the same Defender engine, definitions (1.469.58.0) and settings, both versions
+  installed and ran. The PC had received extra detections from Microsoft's cloud just before the first
+  blocks. Once newer definitions were installed there, 0.8.12 installed and ran undetected for the few
+  minutes it was watched, so those temporary detections are the likely cause, though that isn't proven.
+  0.8.13 hasn't been tried again there, and is marked as a pre-release meanwhile. Nothing in 0.8.14 is
+  proven to prevent this. Updating inside the app wasn't tested. All three files were reported to
+  Microsoft on 2027-01-01, with no verdict yet. Report each new false alarm to
+  [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
+  installers is the lasting fix. Never tell people to turn their antivirus off or add an exclusion.
+- The installer's check covers the setup `.exe`, not the `.msi`, and can't help if an antivirus removes
+  AnyGear after setup has finished.
 - After a LUT test on the Logitech G29, BeamNG's force feedback can feel wrong until the wheel is turned
   off and on. Two fixes failed: leaving a zero force playing (0.8.4) and restarting the wheel over USB
   (0.8.12). It isn't proven that the test causes it. Find out whether it also happens without a test
@@ -100,6 +116,8 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Waiting for a try on real hardware**
 
+- The 0.8.14 installer on real Windows. It was tried under Wine with a script standing in for the
+  antivirus.
 - Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
   settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
 - The LK67 fix. Its cause is likely but not confirmed.
@@ -133,7 +151,8 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 2. Write `deploy/release-notes/<version>.txt`.
 3. Update this file: the current release and date at the top, "What changed in", and all of "Open work".
    Remove what's finished and add what was learned.
-4. Merge, then the owner runs Actions > Release on `main` with Publish ticked. Don't merge the next
+4. Merge, then the owner runs Actions > Release on `main` with Publish ticked. If `hooks.nsh` changed, run
+   it once with Publish unticked first: CI doesn't build the installer. Don't merge the next
    version bump before that run.
 5. Check the release has both Mac installers. GitHub sometimes cancels the Mac builds when it has no free
    Mac runner.
