@@ -1,6 +1,6 @@
 name: Defender scan
 
-# Temporary: finds which published versions Microsoft Defender flags. Only scans, never runs them.
+# Temporary: finds which published versions Microsoft Defender flags. Scans them, and installs them on a throwaway machine.
 on:
   pull_request:
     paths: [".github/workflows/defender-scan.yml"]
@@ -39,20 +39,23 @@ jobs:
           [IO.File]::WriteAllText('C:\scan\eicar.com', $e)
           & $mp -Scan -ScanType 3 -File C:\scan\eicar.com -DisableRemediation
           Write-Host "RESULT eicar exit=$LASTEXITCODE"
-          foreach ($v in '0.8.11', '0.8.12', '0.8.13') {
-            $d = "C:\scan\$v"
-            gh release download "v$v" -R $env:GITHUB_REPOSITORY -p '*x64-setup.exe' -D $d
-            $setup = Get-ChildItem $d -Filter *.exe | Select-Object -First 1
-            7z x -y $setup.FullName "-o$d\x" | Out-Null
-            foreach ($f in @($setup.FullName, "$d\x\anygear-app.exe", "$d\x\anygeard.exe")) {
-              if (-not (Test-Path $f)) { Write-Host "RESULT $v $(Split-Path $f -Leaf) missing"; continue }
-              $out = & $mp -Scan -ScanType 3 -File $f -DisableRemediation
-              $code = $LASTEXITCODE
-              $threat = ($out | Select-String 'Threat\s+:' | Select-Object -First 1)
-              Write-Host "RESULT $v $(Split-Path $f -Leaf) exit=$code $threat"
-            }
+          # Neither file scan flagged AnyGear, but a PC did while installing. Install it and start it here,
+          # on this throwaway machine.
+          $dir = "$env:LOCALAPPDATA\AnyGear"
+          foreach ($v in '0.8.12', '0.8.13') {
+            gh release download "v$v" -R $env:GITHUB_REPOSITORY -p '*x64-setup.exe' -D "C:\scan\$v"
+            $setup = Get-ChildItem "C:\scan\$v" -Filter *.exe | Select-Object -First 1
+            $p = Start-Process $setup.FullName -ArgumentList '/S' -PassThru
+            $null = $p.WaitForExit(120000)
+            Write-Host "RESULT $v setup exit=$($p.ExitCode)"
+            Start-Sleep 20
+            try { Start-Process "$dir\anygear-app.exe" -ErrorAction Stop } catch { Write-Host "RESULT $v start failed: $_" }
+            Start-Sleep 45
+            Write-Host "RESULT $v running: $((Get-Process anygear-app, anygeard -ErrorAction SilentlyContinue).Name -join ' ')"
+            Write-Host "RESULT $v installed: $((Get-ChildItem $dir -ErrorAction SilentlyContinue).Name -join ' ')"
+            Get-Process anygear-app, anygeard -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep 3
           }
-          Start-Sleep 20
-          foreach ($v in '0.8.11', '0.8.12', '0.8.13') { Get-ChildItem "C:\scan\$v" -Recurse -Filter any*.exe | ForEach-Object { Write-Host "RESULT left $($_.FullName)" } }
+          foreach ($v in '0.8.12', '0.8.13') { Get-ChildItem "C:\scan\$v" -Recurse -Filter any*.exe | ForEach-Object { Write-Host "RESULT left $($_.FullName)" } }
           Get-MpThreatDetection | ForEach-Object { Write-Host "RESULT detection id=$($_.ThreatID) $((Get-MpThreat -ThreatID $_.ThreatID).ThreatName) $($_.Resources -join ' ')" }
           exit 0
