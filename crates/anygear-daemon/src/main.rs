@@ -39,7 +39,9 @@ async fn main() -> ExitCode {
     let ctx = Context::full(
         Arc::new(HidDiscovery),
         Arc::new(controls),
-        Arc::from(anygear_core::audio::system()),
+        Arc::from(anygear_core::audio::system(
+            settings.with_file_name("equalizer.json"),
+        )),
         Some(Arc::new(|| std::process::exit(0))),
     )
     .with_profiles(Profiles::new(&profiles_dir))

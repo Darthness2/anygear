@@ -1,7 +1,7 @@
 //! Makes the audio device with the given ID the default for its direction.
 fn main() {
     let id = std::env::args().nth(1).expect("device id");
-    let audio = anygear_core::audio::system();
+    let audio = anygear_core::audio::system("equalizer.json".into());
     audio
         .set(&id, anygear_core::audio::AudioValue::MakeDefault)
         .expect("set default");
