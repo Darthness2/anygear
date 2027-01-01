@@ -26,14 +26,20 @@ jobs:
           Get-MpPreference | Format-List MAPSReporting, ExclusionPath, DisableRealtimeMonitoring
           # The runner leaves whole drives out of scanning. Scan this folder anyway.
           Get-MpPreference | Select-Object -ExpandProperty ExclusionPath -ErrorAction SilentlyContinue | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+          # The plain scan found nothing in any version. Try again as on a normal PC: with cloud checks
+          # and live protection on. Only files AnyGear already publishes are involved.
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableRealtimeMonitoring $false -DisableBlockAtFirstSeen $false
+          Start-Sleep 15
           & $mp -ValidateMapsConnection
+          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, OnAccessProtectionEnabled
+          Get-MpPreference | Format-List MAPSReporting, DisableBlockAtFirstSeen
           New-Item -ItemType Directory C:\scan | Out-Null
           # A control: the harmless EICAR test file must be found, or a clean result means nothing.
           $e = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
           [IO.File]::WriteAllText('C:\scan\eicar.com', $e)
           & $mp -Scan -ScanType 3 -File C:\scan\eicar.com -DisableRemediation
           Write-Host "RESULT eicar exit=$LASTEXITCODE"
-          foreach ($v in '0.8.8', '0.8.10', '0.8.11', '0.8.12', '0.8.13') {
+          foreach ($v in '0.8.11', '0.8.12', '0.8.13') {
             $d = "C:\scan\$v"
             gh release download "v$v" -R $env:GITHUB_REPOSITORY -p '*x64-setup.exe' -D $d
             $setup = Get-ChildItem $d -Filter *.exe | Select-Object -First 1
@@ -46,4 +52,7 @@ jobs:
               Write-Host "RESULT $v $(Split-Path $f -Leaf) exit=$code $threat"
             }
           }
+          Start-Sleep 20
+          foreach ($v in '0.8.11', '0.8.12', '0.8.13') { Get-ChildItem "C:\scan\$v" -Recurse -Filter any*.exe | ForEach-Object { Write-Host "RESULT left $($_.FullName)" } }
+          Get-MpThreatDetection | ForEach-Object { Write-Host "RESULT detection id=$($_.ThreatID) $((Get-MpThreat -ThreatID $_.ThreatID).ThreatName) $($_.Resources -join ' ')" }
           exit 0
