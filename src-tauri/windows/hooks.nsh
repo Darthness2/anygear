@@ -1,11 +1,10 @@
 ; AnyGear's Windows installer hooks (Tauri inserts these into its NSIS script).
 ;
 ; Tauri's installer overwrites the installed programs in place. If an antivirus then takes the new
-; ones away, the person is left with no AnyGear at all (0.8.13, when Microsoft Defender called it a
-; trojan). So before anything installed is touched, the new programs are unpacked to a temporary
-; folder and opened, which is when an antivirus checks them. If they don't survive that, setup
-; stops and the installed version stays. If they are taken away only once installed, the previous
-; ones are put back.
+; ones away, the person is left with no AnyGear at all. So before anything installed is touched, the
+; new programs are unpacked to a temporary folder and opened, which is when an antivirus checks them.
+; If they don't survive that, setup stops and the installed version stays. If they are taken away
+; only once installed, the previous ones are put back.
 
 !define ANYGEAR_SERVICE "anygeard.exe"
 !define ANYGEAR_NEW "$PLUGINSDIR\new"
