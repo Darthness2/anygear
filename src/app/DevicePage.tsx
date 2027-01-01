@@ -320,7 +320,7 @@ export function DevicePage({
           )}
           {/* Last, so its menu opens leftward inside the page. */}
           {profileList && controls && controls.state.status === "ready" && !testing && (
-            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} onAction={onProfile} />
+            <ProfileMenu list={profileList} busy={busy} perApp={perAppProfiles} rateRestarts={controls.kind === "keyboard" && Boolean(polling)} onAction={onProfile} />
           )}
         </div>
       </header>

@@ -20,7 +20,7 @@ export type ProfileAction =
  * current settings, and moving them to and from files. "Original" is how the device was before
  * AnyGear first changed it.
  */
-export function ProfileMenu({ list, busy, perApp, onAction }: { list: ProfileList; busy: boolean; perApp: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
+export function ProfileMenu({ list, busy, perApp, rateRestarts, onAction }: { list: ProfileList; busy: boolean; perApp: boolean; rateRestarts: boolean; onAction: (a: ProfileAction) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -222,7 +222,7 @@ export function ProfileMenu({ list, busy, perApp, onAction }: { list: ProfileLis
             Import from a file
           </button>
 
-          {perApp && list.profiles.length > 0 && <AppSwitching list={list} busy={busy} run={run} />}
+          {perApp && list.profiles.length > 0 && <AppSwitching list={list} busy={busy} rateRestarts={rateRestarts} run={run} />}
         </div>
       )}
     </div>
@@ -233,7 +233,7 @@ export function ProfileMenu({ list, busy, perApp, onAction }: { list: ProfileLis
  * Per-app profiles: apps that switch the device to a profile when they come to the front, and
  * what other apps get. The service does the switching, so it works with this window closed.
  */
-function AppSwitching({ list, busy, run }: { list: ProfileList; busy: boolean; run: (a: ProfileAction) => Promise<boolean> }) {
+function AppSwitching({ list, busy, rateRestarts, run }: { list: ProfileList; busy: boolean; rateRestarts: boolean; run: (a: ProfileAction) => Promise<boolean> }) {
   const [apps, setApps] = useState<RecentApps | null>(null);
   const [app, setApp] = useState("");
   const [profile, setProfile] = useState("");
@@ -261,6 +261,8 @@ function AppSwitching({ list, busy, run }: { list: ProfileList; busy: boolean; r
         <p>When one of these apps comes to the front, the profile switches by itself, even with AnyGear closed.</p>
       </div>
       {apps && !apps.watching && apps.reason && <p className="pm-hint">{apps.reason}</p>}
+
+      {rateRestarts && <p className="pm-hint">The polling rate stays as it is, because changing it restarts the keyboard. Choose a profile above to change that too.</p>}
 
       {links.length > 0 && (
         <ul className="pm-links">

@@ -1112,6 +1112,68 @@ fn pairs_in_use<T: Transport>(atk: &Atk<T>, slots: u8) -> Result<Vec<(u8, RawPai
     Ok(out)
 }
 
+/// Keys that get the same rapid trigger.
+#[derive(Debug, Clone, Copy)]
+pub struct RapidGroup<'a> {
+    pub keys: &'a [KeyPos],
+    pub enabled: bool,
+    pub press: u16,
+    pub release: u16,
+}
+
+/// Sets several groups' rapid trigger in one go and reads it back. The keyboard only takes the
+/// whole table, with a pause at each end, so a write per group would make a profile slow.
+pub fn apply_rapid<T: Transport>(
+    atk: &Atk<T>,
+    m: Matrix,
+    pair_slots: u8,
+    groups: &[RapidGroup],
+) -> Result<(), AtkError> {
+    // Keys in a snap tap pair follow the pair's own switch: turn the pair on or off first (its
+    // other key follows). If groups disagree about a pair, the last one wins.
+    let pairs = pairs_in_use(atk, pair_slots)?;
+    let switch = |pair: &RawPair| {
+        groups
+            .iter()
+            .rev()
+            .find(|g| g.keys.contains(&pair.first) || g.keys.contains(&pair.second))
+            .map(|g| g.enabled)
+    };
+    for (slot, pair) in &pairs {
+        let Some(rapid) = switch(pair).filter(|on| *on != pair.rapid) else {
+            continue;
+        };
+        atk.set_pair(*slot, &RawPair { rapid, ..*pair })?;
+        if atk.pair(*slot)?.rapid != rapid {
+            return Err(AtkError::NotKept);
+        }
+    }
+    let before = atk.rapid_table(m)?;
+    let mut table = before.clone();
+    let cols = usize::from(m.cols);
+    for g in groups {
+        for k in g.keys {
+            let entry = table
+                .get_mut(usize::from(k.row) * cols + usize::from(k.col))
+                .filter(|_| k.col < m.cols)
+                .ok_or(AtkError::Invalid)?;
+            let enabled = pairs
+                .iter()
+                .find(|(_, p)| p.first == *k || p.second == *k)
+                .and_then(|(_, p)| switch(p))
+                .unwrap_or(g.enabled);
+            *entry = (enabled, g.press, g.release);
+        }
+    }
+    if table != before {
+        atk.set_rapid_table(&table)?;
+        if atk.rapid_table(m)? != table {
+            return Err(AtkError::NotKept);
+        }
+    }
+    Ok(())
+}
+
 /// Applies one change and reads it back. The definition has already checked the values.
 /// `pair_slots` is how many snap tap pair slots the keyboard has: a key in a pair presses at the
 /// pair's own actuation point and follows the pair's rapid trigger switch.
@@ -1332,41 +1394,13 @@ pub fn apply<T: Transport>(
             press,
             release,
         } => {
-            // Keys in a snap tap pair follow the pair's own switch: turn the pair on or off first
-            // (its other key follows).
-            for (slot, pair) in pairs_in_use(atk, pair_slots)? {
-                let in_pair = keys.iter().any(|k| *k == pair.first || *k == pair.second);
-                if in_pair && pair.rapid != *enabled {
-                    let new = RawPair {
-                        rapid: *enabled,
-                        ..pair
-                    };
-                    atk.set_pair(slot, &new)?;
-                    if atk.pair(slot)?.rapid != *enabled {
-                        return Err(AtkError::NotKept);
-                    }
-                }
-            }
-            let mut table = atk.rapid_table(m)?;
-            let cols = usize::from(m.cols);
-            let want = (*enabled, *press, *release);
-            let mut changed = false;
-            for k in keys {
-                let entry = table
-                    .get_mut(usize::from(k.row) * cols + usize::from(k.col))
-                    .filter(|_| k.col < m.cols)
-                    .ok_or(AtkError::Invalid)?;
-                if *entry != want {
-                    *entry = want;
-                    changed = true;
-                }
-            }
-            if changed {
-                atk.set_rapid_table(&table)?;
-                if atk.rapid_table(m)? != table {
-                    return Err(AtkError::NotKept);
-                }
-            }
+            let group = RapidGroup {
+                keys,
+                enabled: *enabled,
+                press: *press,
+                release: *release,
+            };
+            apply_rapid(atk, m, pair_slots, &[group])?;
         }
         CapabilityValue::DeadZone { top, bottom } => {
             atk.set_dead_zone(*top, *bottom)?;
@@ -1771,6 +1805,37 @@ mod tests {
             release: 600,
         };
         apply(&a, m, 0, &value).unwrap();
+        assert!(a.t.finished());
+    }
+
+    #[test]
+    fn several_rapid_trigger_groups_take_one_table_write() {
+        let m = Matrix { rows: 1, cols: 3 };
+        let pad = (0, 0, 0);
+        let before = [(1, 1, 1), (1, 1, 1), (1, 1, 1), pad];
+        let after = [(1, 300, 600), (0, 500, 500), (1, 1, 1), pad];
+        let read = req(&[0x02, 0x96, 0x0e, 0, 0, 0, 0, 4]);
+        let write = table(&[0x03, 2], 0, &after[..3]);
+        let a = atk(vec![
+            (read.clone(), vec![rep(&table(&[0x02], 0, &before))]),
+            (req(&write), vec![rep(&[0x03, 0x96, 0x0e])]),
+            (read, vec![rep(&table(&[0x02], 0, &after))]),
+        ]);
+        let groups = [
+            RapidGroup {
+                keys: &[KeyPos { row: 0, col: 0 }],
+                enabled: true,
+                press: 300,
+                release: 600,
+            },
+            RapidGroup {
+                keys: &[KeyPos { row: 0, col: 1 }],
+                enabled: false,
+                press: 500,
+                release: 500,
+            },
+        ];
+        apply_rapid(&a, m, 0, &groups).unwrap();
         assert!(a.t.finished());
     }
 

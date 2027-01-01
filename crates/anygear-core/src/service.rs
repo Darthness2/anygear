@@ -249,8 +249,10 @@ impl Service<'_> {
         }
     }
 
-    /// Applies a saved profile to a connected device: only what differs is changed.
-    fn apply(&self, found: &PhysicalDevice, name: &str) -> Result<Applied, Failure> {
+    /// Applies a saved profile to a connected device: only what differs is changed. `by_app` when
+    /// an app coming to the front asked for it, not a person: then a change that restarts the
+    /// device is left out, because it would drop off USB for seconds at every switch.
+    fn apply(&self, found: &PhysicalDevice, name: &str, by_app: bool) -> Result<Applied, Failure> {
         let key = device_key(found.vendor_id, found.product_id);
         let profile = self
             .profiles
@@ -258,7 +260,10 @@ impl Service<'_> {
             .ok_or((DEVICE_ERROR, "That profile doesn't exist.".to_string()))?;
         let _guard = self.lock();
         let now = self.current(found)?;
-        let changes = profiles::diff(capabilities(&now), &profile.values);
+        let mut changes = profiles::diff(capabilities(&now), &profile.values);
+        if by_app {
+            changes.retain(|v| !self.controls.restarts(found, v));
+        }
         let controls = if changes.is_empty() {
             now
         } else {
@@ -305,7 +310,10 @@ impl Service<'_> {
             if list.active.as_deref() == Some(target) || list.changed {
                 continue;
             }
-            let error = self.apply(found, target).err().map(|(_, message)| message);
+            let error = self
+                .apply(found, target, true)
+                .err()
+                .map(|(_, message)| message);
             switched.push(Switched {
                 device: key,
                 profile: target.to_string(),
@@ -341,7 +349,7 @@ impl Service<'_> {
             }
             "profiles.apply" => {
                 let found = self.find(p.device)?;
-                to_value(self.apply(&found, &p.name)?)
+                to_value(self.apply(&found, &p.name, false)?)
             }
             "profiles.link_app" => {
                 self.profiles
@@ -704,6 +712,96 @@ mod tests {
                 serde_json::json!([])
             );
         });
+    }
+
+    /// A keyboard that restarts to change its polling rate, noting what it is told to change.
+    struct Restarting {
+        now: DeviceControls,
+        made: Mutex<Vec<CapabilityValue>>,
+    }
+
+    impl Controls for Restarting {
+        fn controls(&self, _: &PhysicalDevice) -> Result<Option<DeviceControls>, String> {
+            Ok(Some(self.now.clone()))
+        }
+        fn set(&self, _: &PhysicalDevice, v: CapabilityValue) -> Result<DeviceControls, String> {
+            self.made.lock().unwrap().push(v);
+            Ok(self.now.clone())
+        }
+        fn restarts(&self, _: &PhysicalDevice, v: &CapabilityValue) -> bool {
+            matches!(v, CapabilityValue::PollingRate(_))
+        }
+    }
+
+    #[test]
+    fn switching_by_app_never_restarts_the_device_but_applying_by_hand_may() {
+        let mut now = controls();
+        now.state = ControlsState::Ready {
+            capabilities: vec![
+                CapabilityState::DeadZone {
+                    top: 0,
+                    bottom: 0,
+                    max: 1000,
+                },
+                CapabilityState::PollingRate {
+                    hz: Some(8000),
+                    choices: vec![1000, 8000],
+                    changeable: true,
+                },
+            ],
+        };
+        let keyboard = Restarting {
+            now,
+            made: Mutex::new(Vec::new()),
+        };
+        let discovery = MockDiscovery(vec![mouse()]);
+        let dir = std::env::temp_dir().join(format!("anygear-by-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let profiles = Profiles::new(&dir);
+        let key = device_key(0x046d, 0xc547);
+        let dead_zone = CapabilityValue::DeadZone {
+            top: 200,
+            bottom: 200,
+        };
+        let rate = CapabilityValue::PollingRate(1000);
+        profiles
+            .save(
+                Profile {
+                    format: profiles::FORMAT,
+                    name: "Typing".into(),
+                    device: key.clone(),
+                    saved_at: 0,
+                    values: vec![dead_zone.clone(), rate.clone()],
+                },
+                false,
+            )
+            .unwrap();
+        profiles.link_app(&key, "chrome.exe", "Typing").unwrap();
+        let lock = Mutex::new(());
+        let s = Service {
+            discovery: &discovery,
+            controls: &keyboard,
+            profiles: &profiles,
+            device_lock: &lock,
+        };
+
+        let switched = s.switch_for_app("chrome.exe");
+        assert_eq!(switched.len(), 1);
+        assert_eq!(switched[0].error, None);
+        assert_eq!(
+            *keyboard.made.lock().unwrap(),
+            std::slice::from_ref(&dead_zone)
+        );
+        assert_eq!(profiles.list(&key).active.as_deref(), Some("Typing"));
+
+        keyboard.made.lock().unwrap().clear();
+        s.call(
+            "profiles.apply",
+            serde_json::json!({ "vendor_id": 0x046d, "product_id": 0xc547, "name": "Typing" }),
+        )
+        .unwrap();
+        assert_eq!(*keyboard.made.lock().unwrap(), [dead_zone, rate]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

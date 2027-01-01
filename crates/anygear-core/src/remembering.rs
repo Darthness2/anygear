@@ -253,6 +253,10 @@ impl<C: Controls> Remembering<C> {
 }
 
 impl<C: Controls> Controls for Remembering<C> {
+    fn restarts(&self, device: &PhysicalDevice, value: &CapabilityValue) -> bool {
+        self.inner.restarts(device, value)
+    }
+
     fn check(&self, device: &PhysicalDevice, values: &[CapabilityValue]) -> Result<(), String> {
         self.inner.check(device, values)
     }
