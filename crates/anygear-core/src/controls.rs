@@ -50,6 +50,10 @@ pub trait Controls: Send + Sync {
                 .ok_or_else(|| "AnyGear can't change settings on this device yet.".to_string()),
         }
     }
+    /// Whether making this change restarts the device, so that it drops off USB for a moment.
+    fn restarts(&self, _device: &PhysicalDevice, _value: &CapabilityValue) -> bool {
+        false
+    }
     /// Whether every change would be allowed on this device, without making any.
     fn check(&self, _device: &PhysicalDevice, _values: &[CapabilityValue]) -> Result<(), String> {
         Ok(())
@@ -468,6 +472,48 @@ fn atk_features(def: &Definition) -> atk::Features {
         options: allows("keyboard_options"),
         polling: allows("polling_rate"),
     }
+}
+
+/// Whether making this change restarts the device.
+fn restarts(def: &Definition, value: &CapabilityValue) -> bool {
+    matches!(value, CapabilityValue::PollingRate(_))
+        && matches!(def.family.as_str(), "atk-he" | "corsair")
+}
+
+fn is_rapid(value: &CapabilityValue) -> bool {
+    matches!(value, CapabilityValue::RapidTrigger { .. })
+}
+
+/// Sets every rapid trigger change in `values` on an ATK keyboard with one write.
+fn apply_atk_rapid(
+    def: &Definition,
+    device: &PhysicalDevice,
+    values: &[CapabilityValue],
+) -> Result<(), String> {
+    let groups: Vec<atk::RapidGroup> = values
+        .iter()
+        .filter_map(|v| match v {
+            CapabilityValue::RapidTrigger {
+                keys,
+                enabled,
+                press,
+                release,
+            } => Some(atk::RapidGroup {
+                keys,
+                enabled: *enabled,
+                press: *press,
+                release: *release,
+            }),
+            _ => None,
+        })
+        .collect();
+    atk::apply_rapid(
+        &open_atk(device)?,
+        atk_matrix(def)?,
+        atk_features(def).pair_slots,
+        &groups,
+    )
+    .map_err(|e| format!("{} Nothing else was changed.", capitalise(&e.to_string())))
 }
 
 fn atk_matrix(def: &Definition) -> Result<atk::Matrix, String> {
@@ -1096,6 +1142,12 @@ impl HidControls {
 }
 
 impl Controls for HidControls {
+    fn restarts(&self, device: &PhysicalDevice, value: &CapabilityValue) -> bool {
+        // By cable only: nothing behind a receiver can change a rate that restarts it.
+        definitions::for_wired(device.vendor_id, device.product_id)
+            .is_some_and(|def| restarts(&def, value))
+    }
+
     fn inputs(&self, device: &PhysicalDevice) -> Result<Option<LiveInputs>, String> {
         let Some(Resolved::Wired(def)) = resolve(device)? else {
             return Ok(None);
@@ -1268,15 +1320,24 @@ impl Controls for HidControls {
         }
         let total = values.len();
         let mut restarted = None;
-        for (i, value) in values.into_iter().enumerate() {
-            let restarts = matches!(value, CapabilityValue::PollingRate(_))
-                && matches!(def.family.as_str(), "atk-he" | "corsair");
-            self.apply_one(&resolved, device, value)
-                .map_err(|e| match (total, i) {
-                    (1, _) => e,
-                    (_, 0) => format!("{e} Nothing was changed."),
-                    _ => format!("{e} The {i} changes before it were applied."),
-                })?;
+        let mut values = values.into_iter().enumerate().peekable();
+        while let Some((i, value)) = values.next() {
+            let restarts = restarts(def, &value);
+            // Rapid trigger groups in a row go to an ATK keyboard as one write, not one each.
+            let result = if def.family == "atk-he" && is_rapid(&value) {
+                let mut run = vec![value];
+                while let Some((_, next)) = values.next_if(|(_, v)| is_rapid(v)) {
+                    run.push(next);
+                }
+                apply_atk_rapid(def, device, &run)
+            } else {
+                self.apply_one(&resolved, device, value)
+            };
+            result.map_err(|e| match (total, i) {
+                (1, _) => e,
+                (_, 0) => format!("{e} Nothing was changed."),
+                _ => format!("{e} The {i} changes before it were applied."),
+            })?;
             if restarts {
                 // The device restarts to apply it; wait until it answers again.
                 restarted = Some(self.wait_for_restart(&resolved, device)?);
@@ -1590,6 +1651,17 @@ mod tests {
             .iter()
             .map(|c| matches!(c, CapabilityState::LiveInput { pedals } if pedals.len() == 3))
             .collect()
+    }
+
+    #[test]
+    fn only_a_restarting_devices_polling_rate_counts_as_a_restart() {
+        let rate = CapabilityValue::PollingRate(1000);
+        let keyboard = definitions::by_id("atk-rs7-air").unwrap();
+        assert!(restarts(&keyboard, &rate));
+        let dead_zone = CapabilityValue::DeadZone { top: 0, bottom: 0 };
+        assert!(!restarts(&keyboard, &dead_zone));
+        let mouse = definitions::by_id("logitech-g-pro-x-superlight").unwrap();
+        assert!(!restarts(&mouse, &rate));
     }
 
     #[test]
