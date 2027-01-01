@@ -1,0 +1,16 @@
+AnyGear 0.9.0 adds an equaliser for any headset or speakers, and brings your Logitech profiles over from G HUB.
+
+New
+- Equaliser: ten bands and presets on the page of every sound output, whatever the brand. On Windows it needs Equalizer APO, a free app that AnyGear links to. On Linux it needs WirePlumber 0.5 or newer. It isn't available on macOS yet.
+- Headsets with their own equaliser (Logitech, Razer BlackShark V2 Pro, SteelSeries Arctis) get the same presets.
+- Import from G HUB: open the Profiles menu of a Logitech mouse or wheel. It brings over DPI steps, polling rate, buttons, recorded macros, steering range and switching by app, and tells you what it leaves out, such as lighting and G-Shift. G HUB's own settings aren't changed.
+
+Not tried on real hardware yet
+- The equaliser on Windows, and on a real headset or speakers. On Linux it was measured on virtual outputs.
+- Applying an imported profile to a real device. Check its buttons and macros before you rely on them. Nothing changes on your device until you pick the profile.
+
+Good to know
+- Importing from Razer Synapse isn't possible yet.
+- Known problem: after a LUT test on the Logitech G29, BeamNG's force feedback can feel wrong. Turning the wheel off and on before you play helps.
+- These installers are not code-signed yet, so an antivirus may block them by mistake. Please don't turn it off for AnyGear. Tell us on GitHub what it said instead.
+- Windows may also show a SmartScreen warning (choose More info, then Run anyway). On macOS, allow the app under System Settings, Privacy & Security, Open anyway.
