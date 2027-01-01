@@ -105,8 +105,9 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   blocks. Once newer definitions were installed there, 0.8.12 installed and ran undetected for the few
   minutes it was watched, so those temporary detections are the likely cause, though that isn't proven.
   0.8.13 hasn't been tried again there, and stays marked as a pre-release. The published 0.8.14 wasn't
-  detected on clean GitHub machines, and updating to it inside the app worked on that PC. A 0.8.15 test build, set up over an open
-  0.8.14 on Windows Server 2025, wasn't detected either (definitions 1.469.66.0). Nothing in
+  detected on clean GitHub machines, and updating to it inside the app worked on that PC. Test builds
+  of 0.8.15 and 0.9.0, each set up over the open version before it on Windows Server 2025, weren't detected
+  either (definitions 1.469.66.0 and 1.469.75.0). Nothing in
   AnyGear is proven to prevent another false alarm. All three files were reported to
   Microsoft on 2027-01-01, with no verdict yet. Report each new false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
