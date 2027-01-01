@@ -103,7 +103,8 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   blocks. Once newer definitions were installed there, 0.8.12 installed and ran undetected for the few
   minutes it was watched, so those temporary detections are the likely cause, though that isn't proven.
   0.8.13 hasn't been tried again there, and stays marked as a pre-release. The published 0.8.14 wasn't
-  detected on clean GitHub machines, and updating to it inside the app worked on that PC. Nothing in
+  detected on clean GitHub machines, and updating to it inside the app worked on that PC. A 0.8.15 test build, set up over an open
+  0.8.14 on Windows Server 2025, wasn't detected either (definitions 1.469.66.0). Nothing in
   AnyGear is proven to prevent another false alarm. All three files were reported to
   Microsoft on 2027-01-01, with no verdict yet. Report each new false alarm to
   [Microsoft](https://www.microsoft.com/en-us/wdsi/filesubmission) as a software developer. Signing the
@@ -125,7 +126,7 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 - Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
   settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
 - The LK67 fix. Its cause is likely but not confirmed.
-- Per-app profiles on Windows and macOS (nobody has recorded a try).
+- Per-app profiles on macOS. On Windows they do switch on a real PC.
 
 **Not built yet**
 
