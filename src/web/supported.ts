@@ -75,6 +75,7 @@ export const SUPPORTED: SupportedDevice[] = [
   { id: "moza-r9", name: "MOZA R9", kind: "wheel", tested: false },
   { id: "moza-r12", name: "MOZA R12", kind: "wheel", tested: false },
   { id: "moza-r16-r21", name: "MOZA R16 / R21", kind: "wheel", tested: false },
+  { id: "redragon-k708-pro", name: "Redragon K708 Pro", kind: "keyboard", tested: false },
   { id: "steelseries-apex-pro", name: "SteelSeries Apex Pro", kind: "keyboard", tested: false },
   { id: "steelseries-apex-pro-tkl", name: "SteelSeries Apex Pro TKL", kind: "keyboard", tested: false },
   { id: "steelseries-apex-7", name: "SteelSeries Apex 7", kind: "keyboard", tested: false },

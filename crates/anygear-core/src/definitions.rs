@@ -336,6 +336,10 @@ const BUNDLED: &[(&str, &str)] = &[
         include_str!("../../../definitions/razer-blackshark-v2-pro.toml"),
     ),
     (
+        "redragon-k708-pro.toml",
+        include_str!("../../../definitions/redragon-k708-pro.toml"),
+    ),
+    (
         "steelseries-arctis-1.toml",
         include_str!("../../../definitions/steelseries-arctis-1.toml"),
     ),
@@ -450,6 +454,7 @@ pub const FAMILIES: &[&str] = &[
     "aula-f75",
     "aula-hero",
     "aula-hfd",
+    "evision",
     "corsair",
     "glorious",
     "royuan",

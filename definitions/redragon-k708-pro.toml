@@ -1,0 +1,25 @@
+# Redragon K708 Pro, a 75% keyboard with a knob and a small screen, over its USB cable or its
+# 2.4 GHz receiver. Sold as K708, K708AK, K708GG, K708MC, K708GF and K708WLG: the same keyboard
+# in other colours.
+# Protocol: EVision's report 4 on usage page 0xFF1C, see crates/anygear-core/src/evision.rs.
+# 320F is EVision's own vendor ID, which many makers' boards use, so AnyGear asks the keyboard
+# what it is first. Lighting only (brightness and speed 0 to 5, the keyboard's own steps).
+# Bluetooth carries no settings.
+id = "redragon-k708-pro"
+name = "Redragon K708 Pro"
+kind = "keyboard"
+family = "evision"
+status = "untested"
+
+capabilities = ["lighting"]
+light_zones = ["keys"]
+
+# USB cable.
+[[match]]
+vendor_id = 0x320f
+product_id = 0x511b
+
+# 2.4 GHz receiver.
+[[match]]
+vendor_id = 0x320f
+product_id = 0x511c

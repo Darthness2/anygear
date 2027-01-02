@@ -14,6 +14,7 @@ pub mod corsair;
 pub mod definitions;
 pub mod device;
 pub mod discovery;
+pub mod evision;
 pub mod ffb;
 pub mod files;
 pub mod ghub;
