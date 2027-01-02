@@ -128,6 +128,7 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
   standing in for the antivirus.
 - Everything new in 0.8.13. The MOZA R5 itself has worked on a real base since 0.8.11, but its new
   settings haven't been tried, and the other bases' pedal layout is inferred from the R5.
+- Redragon K708 Pro lighting (`evision.rs`), by cable and through its 2.4 GHz receiver. The owner has one.
 - The LK67 fix. Its cause is likely but not confirmed.
 - Importing G HUB profiles. DPI steps, polling rate, plain buttons and steering range were checked against
   a real settings file, but remapped buttons, recorded macros and app switching only against public facts,

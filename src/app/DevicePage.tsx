@@ -382,7 +382,10 @@ export function DevicePage({
       {unreachable && controls && (
         <div className="notice panel">
           <h2>{controls.name} is sleeping</h2>
-          <p>Move it once and its settings will appear here. After that, you can change them even while it sleeps.</p>
+          <p>
+            {controls.kind === "keyboard" ? "Press a key" : "Move it once"} and its settings will appear here. After
+            that, you can change them even while it sleeps.
+          </p>
           <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
             Check again
           </button>

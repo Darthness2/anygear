@@ -14,9 +14,9 @@ use crate::profiles::{self, Profile, Profiles};
 use crate::store::{self, Store};
 use crate::transport::{HidTransport, Transport};
 use crate::{
-    atk, aula, aula_hero, aula_hfd, blackshark, corsair, ffb, glorious, headsets, keycodes,
-    logitech, logitech_buttons, logitech_wheel, razer, royuan, steelseries, steelseries_mouse, via,
-    wooting,
+    atk, aula, aula_hero, aula_hfd, blackshark, corsair, evision, ffb, glorious, headsets,
+    keycodes, logitech, logitech_buttons, logitech_wheel, razer, royuan, steelseries,
+    steelseries_mouse, via, wooting,
 };
 
 pub trait Controls: Send + Sync {
@@ -844,6 +844,26 @@ fn aula_hfd_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsS
     })
 }
 
+fn open_evision(device: &PhysicalDevice) -> Result<evision::Evision<HidTransport>, String> {
+    HidTransport::open(device, &evision::COLLECTION)
+        .map(evision::Evision::new)
+        .map_err(|e| format!("Could not open the keyboard: {e}"))
+}
+
+fn evision_state(def: &Definition, device: &PhysicalDevice) -> Result<ControlsState, String> {
+    match evision::read_all(&open_evision(device)?) {
+        Ok(caps) => Ok(ControlsState::Ready {
+            capabilities: caps.into_iter().filter(|c| def.allows_state(c)).collect(),
+        }),
+        Err(evision::EvisionError::Unreached) => Ok(ControlsState::NotResponding),
+        // Nobody has recorded what the receiver says while the keyboard sleeps; it may be nothing.
+        Err(evision::EvisionError::NoReply) if evision::through_receiver(device) => {
+            Ok(ControlsState::NotResponding)
+        }
+        Err(e) => Err(capitalise(&e.to_string())),
+    }
+}
+
 fn open_glorious(device: &PhysicalDevice) -> Result<glorious::Glorious<HidTransport>, String> {
     glorious::find(&device.interfaces, HidTransport::open_one)
         .map_err(|e| capitalise(&e.to_string()))
@@ -1070,6 +1090,11 @@ impl HidControls {
             Resolved::Wired(def) if def.family == "aula-hfd" => {
                 Ok(wrap(def, false, aula_hfd_state(def, device)?))
             }
+            Resolved::Wired(def) if def.family == "evision" => Ok(wrap(
+                def,
+                evision::through_receiver(device),
+                evision_state(def, device)?,
+            )),
             Resolved::Wired(def) if def.family == "corsair" => corsair_controls(def, device, 0),
             Resolved::Paired(def, slot) if def.family == "corsair" => {
                 corsair_controls(def, device, *slot)
@@ -1469,6 +1494,10 @@ impl HidControls {
             }
             (Resolved::Wired(def), value) if def.family == "aula-hfd" => {
                 aula_hfd::apply(&open_aula_hfd(device)?, &value)
+                    .map_err(|e| capitalise(&e.to_string()))?;
+            }
+            (Resolved::Wired(def), value) if def.family == "evision" => {
+                evision::apply(&open_evision(device)?, &value)
                     .map_err(|e| capitalise(&e.to_string()))?;
             }
             (Resolved::Wired(def), value) if def.family == "corsair" => {
