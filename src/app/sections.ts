@@ -17,6 +17,7 @@ export type SectionId =
   | "pedals"
   | "wheel_buttons"
   | "ffb"
+  | "eq"
   | "sound"
   | "settings";
 
@@ -40,8 +41,9 @@ const ORDER: { id: SectionId; title: string; kinds: string[] }[] = [
   { id: "wheel_buttons", title: "Buttons", kinds: ["live_input", "rev_lights", "rim_lights"] },
   // A wheel base's own force settings, or measuring the wheel to make a correction file (LUT).
   { id: "ffb", title: "Force feedback", kinds: ["ffb_lut", "wheel_tuning", "ffb_curve"] },
-  // A headset's sound: equaliser and hearing your own voice.
-  { id: "sound", title: "Sound", kinds: ["equalizer", "sidetone"] },
+  // A headset's own equaliser, then hearing your own voice.
+  { id: "eq", title: "EQ", kinds: ["equalizer"] },
+  { id: "sound", title: "Sidetone", kinds: ["sidetone"] },
   { id: "settings", title: "Settings", kinds: ["keyboard_options", "debounce", "polling_rate", "onboard_memory", "auto_off"] },
 ];
 

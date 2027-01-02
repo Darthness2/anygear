@@ -4,7 +4,8 @@ import type { Macro, MacroList } from "./macros.ts";
 import { browserName, osName } from "../web/links.ts";
 import type { CheckResult, Plan, Report } from "./deviceTest.ts";
 import type { FfbLut, FfbStep, GameLut, GameStatus } from "./ffbRun.ts";
-import { MOCK_DEVICES, mockAudioEqualizer, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockGhub, mockGhubImport, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
+import { MOCK_DEVICES, mockAudioEqualizer,
+  mockSetUpEqualizer, mockAudioFormats, mockFfbStep, mockGameFile, mockGameLuts, mockGames, mockGhub, mockGhubImport, mockLut, mockAudioLevels, mockAudioList, mockAudioSet, mockControls, mockInputs, mockMacros, mockProfiles, mockRecentApps, mockReport, mockReportPlan, mockSet } from "./mock.ts";
 import type {
   AudioDevice,
   AudioEqualizer,
@@ -403,6 +404,15 @@ export async function audioEqualizer(id: string, setting?: { on: boolean; gains:
   if (useMock) return mockAudioEqualizer(id, setting);
   if (onWeb) throw "Sound settings need the AnyGear app.";
   return invoke<AudioEqualizer>("audio_equalizer", { id, setting: setting ?? null });
+}
+
+/**
+ * Sets Equalizer APO up for an output on Windows, downloading it first if it isn't there. Windows
+ * asks for permission once. True means the PC must restart before it works.
+ */
+export async function setUpEqualizer(id: string): Promise<boolean> {
+  if (useMock) return mockSetUpEqualizer(id);
+  return invoke<boolean>("set_up_equalizer", { id });
 }
 
 /** How loud the sound through each active endpoint is right now (0 to 1). */

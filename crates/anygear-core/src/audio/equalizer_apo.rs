@@ -18,7 +18,7 @@ const MAIN: &str = "config.txt";
 
 /// The `{guid}` at the end of a Windows endpoint id (`{0.0.0.00000000}.{guid}`), which is what
 /// Equalizer APO's `Device:` line matches. Anything else is refused, as it goes in a config file.
-fn guid(id: &str) -> Option<&str> {
+pub(super) fn guid(id: &str) -> Option<&str> {
     let guid = &id[id.rfind('{')?..];
     let inner = guid.strip_prefix('{')?.strip_suffix('}')?;
     (inner.len() == 36 && inner.chars().all(|c| c.is_ascii_hexdigit() || c == '-')).then_some(guid)
@@ -89,6 +89,25 @@ pub fn look(dir: &Path) -> Result<Found, String> {
     let included = commands(&text).any(is_ours);
     let others = commands(&text).any(|c| changes_sound(&c));
     Ok(Found { included, others })
+}
+
+/// The commands in the `config.txt` a new installation starts with: a demonstration that boosts
+/// the bass, which would add to AnyGear's.
+const EXAMPLE: [(&str, &str); 3] = [
+    ("Preamp", "-6 dB"),
+    ("Include", "example.txt"),
+    ("GraphicEQ", "25 0; 40 0; 63 0; 100 0; 160 0; 250 0; 400 0; 630 0; 1000 0; 1600 0; 2500 0; 4000 0; 6300 0; 10000 0; 16000 0"),
+];
+
+/// Takes that demonstration out of an installation AnyGear has just made. Any other config is
+/// the user's, and stays.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(super) fn clear_example(dir: &Path) {
+    let Ok(bytes) = read_main(dir) else { return };
+    if commands(&String::from_utf8_lossy(&bytes)).eq(EXAMPLE) {
+        let _ = std::fs::write(dir.join(MAIN), format!("Include: {OURS}\r\n"));
+        let _ = std::fs::write(dir.join(OURS), render(&BTreeMap::new()));
+    }
 }
 
 /// Writes every output's setting and makes sure Equalizer APO reads it. It notices by itself.
@@ -193,6 +212,24 @@ mod tests {
         );
         let found = look(&dir).unwrap();
         assert!(found.included && found.others);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn clears_only_the_example_a_new_installation_comes_with() {
+        let dir = folder("example");
+        let shipped = EXAMPLE.map(|(c, r)| format!("{c}: {r}")).join("\r\n");
+        std::fs::write(dir.join(MAIN), format!("{shipped}\r\nPreamp: -1 dB")).unwrap();
+        clear_example(&dir);
+        assert!(
+            look(&dir).unwrap().others,
+            "a config with anything more stays"
+        );
+
+        std::fs::write(dir.join(MAIN), &shipped).unwrap();
+        clear_example(&dir);
+        let found = look(&dir).unwrap();
+        assert!(found.included && !found.others);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

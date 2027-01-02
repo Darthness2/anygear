@@ -31,7 +31,7 @@ for Assetto Corsa and BeamNG.drive.
 | SteelSeries Arctis, HyperX Cloud and Audeze Maxwell headsets | Battery, sidetone, equaliser, auto-off (which ones depends on the headset) |
 | MOZA R3, R5, R9, R12, R16 and R21 (desktop app) | Rotation range, soft limit, centring, force feedback strength, curve and effects, pedal range, RPM lights, live wheel, pedal and button test |
 | Logitech racing wheels | Rotation range, centring, live pedal and button test, rev lights, force feedback LUTs (G29) |
-| Any sound device (desktop app, Windows and Linux) | Default device, volume, format, equaliser for outputs (needs [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) on Windows, WirePlumber 0.5 on Linux) |
+| Any sound device (desktop app, Windows and Linux) | Default device, volume, format, equaliser for outputs (through [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) on Windows, which AnyGear sets up for you; needs WirePlumber 0.5 on Linux) |
 
 **3 devices are verified on real hardware; about 2,500 need testers.** The verified ones are the
 G Pro X Superlight, the G29 and the RS7 Air. The rest were added from public facts and are marked
@@ -78,7 +78,7 @@ your computer. They work on Windows and on Linux with X11 for now; macOS comes l
 - Definitions are data and can't carry raw bytes to send.
 - It never updates or changes firmware.
 - Serial numbers and anything you type never leave your computer.
-- It runs as you and doesn't need administrator rights.
+- It runs as you and doesn't need administrator rights. Setting up the equaliser on Windows is the one exception: Windows asks you first.
 
 See [the privacy page](https://anygear.app/privacy) for everything that goes over the internet.
 
