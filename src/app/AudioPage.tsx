@@ -145,6 +145,21 @@ function LevelMeter({ peak, muted }: { peak: number; muted: boolean }) {
 
 type Notify = (t: Omit<ToastMessage, "id">) => void;
 
+/** Chooses between a device's endpoints of one direction, when it has more than one. */
+function EndpointPicker({ endpoints, picked, onPick }: { endpoints: AudioDevice[]; picked: string; onPick: (id: string) => void }) {
+  if (endpoints.length < 2) return <span />;
+  const names = endpointLabels(endpoints);
+  return (
+    <div className="segmented" role="radiogroup" aria-label={endpoints[0].direction === "output" ? "Which sound output" : "Which microphone"}>
+      {endpoints.map((e, i) => (
+        <button key={e.id} type="button" role="radio" aria-checked={e.id === picked} onClick={() => onPick(e.id)}>
+          {names[i]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Volume, sound quality, balance and default for one endpoint (an output or a microphone). */
 function EndpointSection({
   device,
@@ -152,7 +167,6 @@ function EndpointSection({
   onDevices,
   notify,
   peak,
-  titled,
   siblings,
   onPick,
 }: {
@@ -161,15 +175,12 @@ function EndpointSection({
   onDevices: (d: AudioDevice[]) => void;
   notify: Notify;
   peak: number;
-  /** Show a section heading (when one page holds both an output and a microphone). */
-  titled: boolean;
   /** The device's endpoints of this direction; more than one gets a picker. */
   siblings: AudioDevice[];
   onPick: (id: string) => void;
 }) {
   const output = device.direction === "output";
   const { label } = splitAudioName(device.name);
-  const names = endpointLabels(siblings);
 
   const send = useCallback(
     async (value: AudioValue, done?: string, undo?: () => void) => {
@@ -237,26 +248,9 @@ function EndpointSection({
   return (
     <section className="endpoint" aria-label={output ? "Sound output" : "Microphone"}>
       <header className="endpoint-head">
-        {titled ? (
-          <h2>
-            {output ? <Volume2 size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
-            {output ? "Sound output" : "Microphone"}
-          </h2>
-        ) : (
-          <span />
-        )}
+        <EndpointPicker endpoints={siblings} picked={device.id} onPick={onPick} />
         {defaultControl}
       </header>
-
-      {siblings.length > 1 && (
-        <div className="segmented" role="radiogroup" aria-label={output ? "Which sound output" : "Which microphone"}>
-          {siblings.map((s, i) => (
-            <button key={s.id} type="button" role="radio" aria-checked={s.id === device.id} onClick={() => onPick(s.id)}>
-              {names[i]}
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="cards">
         <Card title={output ? "Volume" : "Input level"} wide>
@@ -321,8 +315,6 @@ function EndpointSection({
           </p>
         </Card>
 
-        {output && <OutputEqualizerCard key={`eq-${device.id}`} device={device} notify={notify} />}
-
         <QualityCard key={device.id} device={device} onPick={setQuality} />
 
         {device.balance !== null && (
@@ -376,23 +368,14 @@ function EndpointSection({
 /** How often the level meters update while an audio page is open. */
 const LEVELS_EVERY_MS = 80;
 
-/** One direction of a device: a single section, with a picker when the device has several endpoints. */
-function DirectionSection({
-  endpoints,
-  peaks,
-  ...rest
-}: {
-  endpoints: AudioDevice[];
-  devices: AudioDevice[];
-  onDevices: (d: AudioDevice[]) => void;
-  notify: Notify;
-  peaks: Record<string, number>;
-  titled: boolean;
-}) {
-  // Stays on the one first shown when the default changes, so sliders don't swap under the hand.
-  const [picked, setPicked] = useState(() => mainEndpoint(endpoints).id);
-  const device = endpoints.find((e) => e.id === picked) ?? mainEndpoint(endpoints);
-  return <EndpointSection device={device} peak={peaks[device.id] ?? 0} siblings={endpoints} onPick={setPicked} {...rest} />;
+type AudioTab = "output" | "input" | "eq";
+const TAB_TITLES: Record<AudioTab, string> = { output: "Output settings", input: "Input settings", eq: "EQ" };
+
+/** The endpoint shown of one direction. Stays on the first one shown when the default changes, so sliders don't swap under the hand. */
+function usePicked(endpoints: AudioDevice[]) {
+  const [picked, setPicked] = useState(() => (endpoints.length ? mainEndpoint(endpoints).id : null));
+  const device = endpoints.length ? (endpoints.find((e) => e.id === picked) ?? mainEndpoint(endpoints)) : null;
+  return [device, setPicked] as const;
 }
 
 /** One audio device: a single endpoint, or a headset's output and microphone together. */
@@ -412,8 +395,33 @@ export function AudioPage({
   const closeToast = useCallback(() => setToast(null), []);
   const notify = useCallback<Notify>((t) => setToast({ ...t, id: ++toastId.current }), []);
   const primary = mainEndpoint(endpoints);
-  const directions = [endpoints.filter((e) => e.direction === "output"), endpoints.filter((e) => e.direction === "input")].filter((l) => l.length > 0);
-  const both = directions.length > 1;
+  const outputs = endpoints.filter((e) => e.direction === "output");
+  const inputs = endpoints.filter((e) => e.direction === "input");
+  const both = outputs.length > 0 && inputs.length > 0;
+  const [output, pickOutput] = usePicked(outputs);
+  const [input, pickInput] = usePicked(inputs);
+
+  // Tabs like a keyboard's or mouse's; the last one opened is remembered per device for this session.
+  const tabs: AudioTab[] = [...(output ? (["output"] as const) : []), ...(input ? (["input"] as const) : []), ...(output ? (["eq"] as const) : [])];
+  const storeKey = `anygear.section.audio:${primary.container ?? primary.id}`;
+  const [chosen, setChosen] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(storeKey);
+    } catch {
+      return null;
+    }
+  });
+  const tab = tabs.find((t) => t === chosen) ?? tabs[0];
+  const [switched, setSwitched] = useState(false);
+  const chooseTab = (t: AudioTab) => {
+    if (t !== tab) setSwitched(true);
+    setChosen(t);
+    try {
+      sessionStorage.setItem(storeKey, t);
+    } catch {
+      // Remembering the tab is a nicety.
+    }
+  };
   const { label, hardware } = splitAudioName(primary.name);
 
   // Live levels for this page's endpoints, only while it's open and visible.
@@ -476,17 +484,36 @@ export function AudioPage({
         </div>
       </header>
 
-      {directions.map((list) => (
-        <DirectionSection
-          key={list[0].direction}
-          endpoints={list}
-          devices={devices}
-          onDevices={onDevices}
-          notify={notify}
-          peaks={peaks}
-          titled={both}
-        />
-      ))}
+      {tabs.length > 1 && (
+        <nav className="segmented section-tabs" role="tablist" aria-label={`${label} settings`}>
+          {tabs.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={t === tab} aria-controls="device-section" onClick={() => chooseTab(t)}>
+              {TAB_TITLES[t]}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <div id="device-section" key={tab} className="section-body" data-switched={switched || undefined} role={tabs.length > 1 ? "tabpanel" : undefined}>
+        {tab === "output" && output && (
+          <EndpointSection device={output} peak={peaks[output.id] ?? 0} siblings={outputs} onPick={pickOutput} devices={devices} onDevices={onDevices} notify={notify} />
+        )}
+        {tab === "input" && input && (
+          <EndpointSection device={input} peak={peaks[input.id] ?? 0} siblings={inputs} onPick={pickInput} devices={devices} onDevices={onDevices} notify={notify} />
+        )}
+        {tab === "eq" && output && (
+          <section className="endpoint" aria-label="EQ">
+            {outputs.length > 1 && (
+              <header className="endpoint-head">
+                <EndpointPicker endpoints={outputs} picked={output.id} onPick={pickOutput} />
+              </header>
+            )}
+            <div className="cards">
+              <OutputEqualizerCard key={output.id} device={output} notify={notify} />
+            </div>
+          </section>
+        )}
+      </div>
 
       <Toast toast={toast} onClose={closeToast} />
     </div>

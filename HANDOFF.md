@@ -1,6 +1,6 @@
 # AnyGear handoff
 
-**Current release: 0.9.0** (2027-01-01)
+**Current release: 0.9.1** (2027-01-02)
 
 Start here if you are an agent or a person new to this repository. This page says where the project
 stands and how to work in it. It is updated with every release, and CI fails if it isn't.
@@ -76,15 +76,13 @@ npm run build && npm run smoke     # smoke needs Playwright's Chromium
 To add a device that speaks a protocol AnyGear knows, follow "Adding a device" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## What changed in 0.9.0
+## What changed in 0.9.1
 
-- An equaliser for any sound output, on its page: ten bands and presets (`audio/equalizer.rs`). Linux runs it
-  in PipeWire (`pipewire_eq.rs`, needs WirePlumber 0.5). Windows needs
-  [Equalizer APO](https://sourceforge.net/projects/equalizerapo/), which people install themselves
-  (`equalizer_apo.rs`). macOS has none, as AnyGear lists no sound devices there. Headsets with an equaliser
-  of their own get the same presets.
-- Importing G HUB profiles for Logitech mice and wheels, from the Profiles menu (`ghub.rs` in
-  `anygear-core` and `src-tauri`). It only adds profiles: nothing reaches the device until one is applied.
+- Sound devices have tabs: Output settings, Input settings and EQ (`src/app/AudioPage.tsx`). A headset's own
+  equaliser has an EQ tab too, and its sidetone one of its own.
+- On Windows, AnyGear sets up [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by itself when
+  someone presses "Set up EQ": it downloads a pinned version, checks it, asks for administrator rights once
+  and switches it on for that output (`audio/apo_setup.rs`, `src-tauri/src/equalizer_setup.rs`).
 
 Older releases are in `deploy/release-notes/`.
 
@@ -121,8 +119,10 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Waiting for a try on real hardware**
 
-- The equaliser on Windows with Equalizer APO, and on any real headset or speakers. On Linux it was measured
-  on virtual outputs, and the levels were right.
+- Setting up the equaliser on someone's own Windows PC, and hearing it on a real headset or speakers. On a
+  GitHub Windows Server 2025 machine with a virtual sound card, the setup worked without a restart and the
+  levels were right, as they were on Linux. Not tried: Windows 10 and 11, other screen scalings, other
+  languages, and a PC with an older Equalizer APO. The real permission prompt never showed there either.
 - Clicking through the Windows setup by hand with AnyGear open. Only unattended runs were tried.
 - Setup putting the old version back after an antivirus block. It was tried under Wine with a script
   standing in for the antivirus.
@@ -136,6 +136,7 @@ Check [open pull requests](https://github.com/Darthness2/anygear/pulls) and
 
 **Not built yet**
 
+- An equaliser for microphones, and any equaliser on macOS or on Windows on ARM.
 - Corsair colours and the Vanguard 96's screen. The screen's protocol isn't public, so it needs a
   recording of Corsair's Web Hub changing the picture.
 - Logitech G-keys, the Logitech PRO wheel, and Razer button remapping.

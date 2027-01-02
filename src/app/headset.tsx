@@ -65,7 +65,7 @@ export function EqualizerCard({ cap, busy, apply }: { cap: Cap<"equalizer">; bus
   const known = cap.bands.every((b) => b.db !== null);
   const current = cap.bands.map((b) => b.db ?? 0);
   return (
-    <Card title="Equaliser" wide>
+    <Card title="EQ" wide>
       <p className="card-note">Set in the headset itself, so it changes the sound of every app and game.</p>
       <EqBands
         hz={cap.bands.map((b) => b.hz)}

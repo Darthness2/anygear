@@ -13,6 +13,17 @@ use anygear_ipc::Endpoint;
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    // Started with administrator rights for one job (see `apo_setup.rs`): never the service.
+    #[cfg(windows)]
+    {
+        use anygear_core::audio::apo_setup;
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        if args.first().is_some_and(|a| a == apo_setup::ARGUMENT) {
+            let guid = args.get(1).and_then(|a| a.to_str()).unwrap_or_default();
+            return ExitCode::from(apo_setup::run(guid, args.get(2).map(std::path::Path::new)));
+        }
+    }
+
     let endpoint = match Endpoint::default_for_user() {
         Ok(endpoint) => endpoint,
         Err(e) => {

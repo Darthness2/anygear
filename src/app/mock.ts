@@ -1130,12 +1130,23 @@ export function mockAudioFormats(id: string): AudioFormat[] {
 
 const equalizers = new Map<string, { on: boolean; gains: number[] }>([["out-iem", { on: true, gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] }]]);
 
-/** The monitor's output shows the screen for a PC without Equalizer APO. */
+/** Outputs Equalizer APO still has to be set up for. */
+const notSetUp = new Map<string, "equalizer_apo" | "device">([
+  ["out-x27", "equalizer_apo"],
+  ["out-spdif", "device"],
+]);
+
+export async function mockSetUpEqualizer(id: string): Promise<boolean> {
+  await new Promise((done) => setTimeout(done, 4000));
+  notSetUp.delete(id);
+  return false;
+}
+
 export function mockAudioEqualizer(id: string, setting?: { on: boolean; gains: number[] }): AudioEqualizer {
   if (setting) equalizers.set(id, setting);
   const { on, gains } = equalizers.get(id) ?? { on: false, gains: Array<number>(10).fill(0) };
   const hz = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
-  return { on, bands: hz.map((h, i) => ({ hz: h, db: gains[i] })), min: -12, max: 12, missing: id === "out-x27" ? "equalizer_apo" : null, others: false };
+  return { on, bands: hz.map((h, i) => ({ hz: h, db: gains[i] })), min: -12, max: 12, missing: notSetUp.get(id) ?? null, others: false };
 }
 
 /** A slowly varying fake level for the active endpoints, so meters can be seen moving. */

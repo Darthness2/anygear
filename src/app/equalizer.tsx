@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { osName } from "../web/links.ts";
-import { audioEqualizer, errorText } from "./backend.ts";
+import { audioEqualizer, errorText, setUpEqualizer } from "./backend.ts";
 import { Card } from "./cards.tsx";
 import { curvePath, EQ_PRESETS, presetFor } from "./eqPresets.ts";
 import { openExternal } from "./report.ts";
@@ -58,7 +57,7 @@ export function EqBands({
               onClick={() => {
                 if (chosen) return;
                 setDraft(wanted);
-                onSet(wanted, `Equaliser set to ${p.name.toLowerCase()}`);
+                onSet(wanted, `EQ set to ${p.name.toLowerCase()}`);
               }}
             >
               {p.name}
@@ -99,8 +98,6 @@ export function EqBands({
   );
 }
 
-const onWindows = () => osName(navigator.userAgent) === "Windows";
-
 /** The equaliser the computer runs for one sound output, whatever the device. */
 export function OutputEqualizerCard({
   device,
@@ -111,8 +108,9 @@ export function OutputEqualizerCard({
 }) {
   const [eq, setEq] = useState<AudioEqualizer | null>(null);
   const [busy, setBusy] = useState(false);
+  const [restart, setRestart] = useState(false);
 
-  // Read again when the window comes back: Equalizer APO may have been installed meanwhile.
+  // Read again when the window comes back: another program may have changed it meanwhile.
   useEffect(() => {
     let current = true;
     const read = () =>
@@ -144,27 +142,61 @@ export function OutputEqualizerCard({
     [device.id, notify],
   );
 
-  if (!eq || eq.missing === "unsupported") return null;
+  const setUp = async () => {
+    setBusy(true);
+    try {
+      setRestart(await setUpEqualizer(device.id));
+      const now = await audioEqualizer(device.id);
+      setEq(now);
+      if (!now.missing) notify({ tone: "ok", text: "The EQ is ready" });
+    } catch (error) {
+      notify({ tone: "fail", text: errorText(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!eq) return null;
+
+  if (eq.missing === "equalizer_apo" || eq.missing === "device") {
+    const install = eq.missing === "equalizer_apo";
+    return (
+      <Card title="EQ" wide>
+        <p className="card-note">
+          {install
+            ? "Shape the sound of every app and game on this device. AnyGear sets it up with Equalizer APO, a free, open-source program it downloads for you (12 MB)."
+            : "Equalizer APO is installed, but not switched on for this device yet. AnyGear does it for you."}
+        </p>
+        <div>
+          <button type="button" className="btn btn-primary btn-small" disabled={busy} onClick={() => void setUp()}>
+            {busy ? "Setting up…" : "Set up EQ"}
+          </button>
+        </div>
+        <p className="card-hint" role="status">
+          {busy
+            ? "Say yes when Windows asks. A window opens and closes by itself, so leave the mouse alone until it’s gone. Sound stops for a moment."
+            : "Windows asks for your permission once. It takes about a minute, and sound stops for a moment."}
+        </p>
+        {install && !busy && (
+          <p className="card-hint">
+            Equalizer APO isn’t made by AnyGear.{" "}
+            <button type="button" className="link-button" onClick={() => openExternal(EQUALIZER_APO)}>
+              About Equalizer APO
+            </button>
+          </p>
+        )}
+      </Card>
+    );
+  }
 
   if (eq.missing) {
-    const apo = eq.missing === "equalizer_apo";
     return (
-      <Card title="Equaliser" wide>
+      <Card title="EQ" wide>
         <p className="card-note">
-          {apo
-            ? "Windows needs a helper to change the sound of every app. AnyGear works with Equalizer APO, a free, open-source one. Install it, tick this device when its setup asks, then restart your PC."
-            : "This needs PipeWire with WirePlumber 0.5 or newer, which newer Linux releases come with."}
+          {eq.missing === "pipewire"
+            ? "This needs PipeWire with WirePlumber 0.5 or newer, which newer Linux releases come with."
+            : "AnyGear can’t change the sound of every app on this kind of computer yet."}
         </p>
-        {apo && (
-          <>
-            <div>
-              <button type="button" className="btn btn-secondary btn-small" onClick={() => openExternal(EQUALIZER_APO)}>
-                Get Equalizer APO
-              </button>
-            </div>
-            <p className="card-hint">It’s a separate program, not made by AnyGear, and its setup asks for administrator rights.</p>
-          </>
-        )}
       </Card>
     );
   }
@@ -173,7 +205,7 @@ export function OutputEqualizerCard({
   const before = { on: eq.on, gains };
   return (
     <Card
-      title="Equaliser"
+      title="EQ"
       wide
       aside={
         <button
@@ -181,9 +213,9 @@ export function OutputEqualizerCard({
           role="switch"
           className="switch"
           aria-checked={eq.on}
-          aria-label="Equaliser"
+          aria-label="EQ"
           disabled={busy}
-          onClick={() => void change(!eq.on, gains, eq.on ? "Equaliser off" : "Equaliser on", before)}
+          onClick={() => void change(!eq.on, gains, eq.on ? "EQ off" : "EQ on", before)}
         >
           <span />
         </button>
@@ -200,7 +232,7 @@ export function OutputEqualizerCard({
         onSet={(next, done) => void change(true, next, done, before)}
       />
       {eq.others && <p className="card-hint">Equalizer APO also has settings of its own, which add to these. Open its Configuration Editor to change or remove them.</p>}
-      {onWindows() && eq.on && <p className="card-hint">Hear no difference? Open Equalizer APO’s Device Selector (Configurator in older versions), tick this device, then restart your PC.</p>}
+      {restart && <p className="card-hint">Restart your PC to start hearing it.</p>}
     </Card>
   );
 }

@@ -5,11 +5,11 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use windows::core::{w, GUID, PCWSTR, PWSTR};
+use windows::core::{w, GUID, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Devices::FunctionDiscovery::{
     PKEY_Device_ContainerId, PKEY_Device_FriendlyName,
 };
-use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Foundation::{ERROR_MORE_DATA, PROPERTYKEY};
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
     eCapture, eCommunications, eConsole, eMultimedia, eRender, EDataFlow, IAudioClient, IMMDevice,
@@ -24,7 +24,12 @@ use windows::Win32::System::Com::StructuredStorage::{
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ,
 };
-use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+use windows::Win32::System::Registry::{
+    RegCloseKey, RegEnumValueW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+    RRF_RT_REG_SZ,
+};
+use windows::Win32::System::SystemInformation::IMAGE_FILE_MACHINE_AMD64;
+use windows::Win32::System::Threading::{GetCurrentProcess, IsWow64Process2};
 use windows::Win32::System::Variant::VT_BLOB;
 
 use super::equalizer::{EqualizerState, Missing, Setting, Settings};
@@ -162,16 +167,16 @@ impl WindowsAudio {
     }
 }
 
-/// Equalizer APO's config folder, which its installer records in the registry.
-fn equalizer_apo() -> Option<PathBuf> {
+/// A text value under HKEY_LOCAL_MACHINE.
+pub(super) fn local_machine_text(key: PCWSTR, value: PCWSTR) -> Option<String> {
     let mut text = [0u16; 1024];
     let mut bytes = std::mem::size_of_val(&text) as u32;
     // SAFETY: Windows writes at most `bytes` bytes into `text`, and always ends it with a zero.
     unsafe {
         RegGetValueW(
             HKEY_LOCAL_MACHINE,
-            w!("SOFTWARE\\EqualizerAPO"),
-            w!("ConfigPath"),
+            key,
+            value,
             RRF_RT_REG_SZ,
             None,
             Some(text.as_mut_ptr().cast()),
@@ -181,8 +186,80 @@ fn equalizer_apo() -> Option<PathBuf> {
     .ok()
     .ok()?;
     let end = text.iter().position(|c| *c == 0)?;
-    let dir = PathBuf::from(String::from_utf16_lossy(&text[..end]));
-    dir.is_dir().then_some(dir)
+    Some(String::from_utf16_lossy(&text[..end]))
+}
+
+/// Equalizer APO's config folder, which its installer records in the registry.
+pub(super) fn apo_config() -> Option<PathBuf> {
+    let dir = local_machine_text(w!("SOFTWARE\\EqualizerAPO"), w!("ConfigPath"))?;
+    Some(PathBuf::from(dir)).filter(|d| d.is_dir())
+}
+
+/// Whether Windows loads Equalizer APO for this output: one of its two parts is named in the
+/// output's effect settings. A driver update can take it out again.
+pub(super) fn apo_on_device(guid: &str) -> bool {
+    /// Its parts before and after Windows mixes the sound (read from a real installation).
+    const PARTS: [&str; 2] = [
+        "{EACD2258-FCAC-4FF4-B36D-419E924A6D79}",
+        "{EC1CC9CE-FAED-4822-828A-82A81A6F018F}",
+    ];
+    let path = HSTRING::from(format!(
+        "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\MMDevices\\Audio\\Render\\{guid}\\FxProperties"
+    ));
+    let mut key = HKEY::default();
+    // SAFETY: the key is closed below, and Windows writes no more than each buffer's size.
+    unsafe {
+        if RegOpenKeyExW(HKEY_LOCAL_MACHINE, &path, None, KEY_READ, &mut key).is_err() {
+            return false;
+        }
+        let mut found = false;
+        for i in 0.. {
+            let mut name = [0u16; 256];
+            let mut name_len = name.len() as u32;
+            let mut data = [0u16; 2048];
+            let mut bytes = std::mem::size_of_val(&data) as u32;
+            let result = RegEnumValueW(
+                key,
+                i,
+                Some(PWSTR(name.as_mut_ptr())),
+                &mut name_len,
+                None,
+                None,
+                Some(data.as_mut_ptr().cast()),
+                Some(&mut bytes),
+            );
+            if result == ERROR_MORE_DATA {
+                continue;
+            }
+            if result.is_err() {
+                break;
+            }
+            let text = String::from_utf16_lossy(&data[..bytes as usize / 2]).to_ascii_uppercase();
+            found |= PARTS.iter().any(|p| text.contains(p));
+        }
+        let _ = RegCloseKey(key);
+        found
+    }
+}
+
+/// What Windows calls the connected output with this `{guid}`.
+pub(super) fn endpoint_name(guid: &str) -> Option<String> {
+    let all = WindowsAudio::new(PathBuf::new()).list().ok()?;
+    all.into_iter()
+        .find(|d| {
+            d.direction == Direction::Output
+                && apo::guid(&d.id).is_some_and(|g| g.eq_ignore_ascii_case(guid))
+        })
+        .map(|d| d.name)
+}
+
+/// Equalizer APO is a 64-bit Intel and AMD program, and Windows' audio engine only loads parts
+/// made for the PC's own processor.
+fn apo_can_run() -> bool {
+    let (mut process, mut machine) = Default::default();
+    // SAFETY: a plain query about this process.
+    let asked = unsafe { IsWow64Process2(GetCurrentProcess(), &mut process, Some(&mut machine)) };
+    asked.is_ok() && machine == IMAGE_FILE_MACHINE_AMD64
 }
 
 fn err(context: &str) -> impl Fn(windows::core::Error) -> String + '_ {
@@ -460,13 +537,16 @@ impl Audio for WindowsAudio {
 
     fn equalizer(&self, id: &str) -> Result<EqualizerState, String> {
         let mut setting = self.settings.get(id);
-        let Some(dir) = equalizer_apo() else {
-            return Ok(EqualizerState::new(
-                &setting,
-                Some(Missing::EqualizerApo),
-                false,
-            ));
+        let missing = |m| Ok(EqualizerState::new(&Setting::default(), Some(m), false));
+        if !apo_can_run() {
+            return missing(Missing::Unsupported);
+        }
+        let Some(dir) = apo_config() else {
+            return missing(Missing::EqualizerApo);
         };
+        if !apo::guid(id).is_some_and(apo_on_device) {
+            return missing(Missing::Device);
+        }
         let found = apo::look(&dir)?;
         // Another app may have replaced config.txt, and AnyGear's line with it.
         setting.on &= found.included;
@@ -475,7 +555,7 @@ impl Audio for WindowsAudio {
 
     fn set_equalizer(&self, id: &str, setting: &Setting) -> Result<EqualizerState, String> {
         setting.check()?;
-        let dir = equalizer_apo().ok_or("The equaliser needs Equalizer APO on Windows.")?;
+        let dir = apo_config().ok_or("The equaliser needs Equalizer APO on Windows.")?;
         let _one = self.changing.lock().unwrap_or_else(|e| e.into_inner());
         let mut all = self.settings.all();
         all.insert(id.to_string(), setting.clone());

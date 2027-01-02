@@ -2,8 +2,8 @@
 //!
 //! AnyGear doesn't process sound itself. On Linux, PipeWire's own filters do it
 //! (`pipewire_eq.rs`). On Windows, where changing every app's sound takes a component inside
-//! Windows' audio engine, Equalizer APO does it when the user has installed it
-//! (`equalizer_apo.rs`). Headsets with an equaliser of their own are `CapabilityState::Equalizer`.
+//! Windows' audio engine, Equalizer APO does it once AnyGear has set it up
+//! (`equalizer_apo.rs`, `apo_setup.rs`). Headsets with an equaliser of their own are `CapabilityState::Equalizer`.
 //!
 //! Both use the same ten peaking filters, so a setting sounds the same on either.
 
@@ -50,8 +50,10 @@ impl Setting {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Missing {
-    /// Windows without Equalizer APO.
+    /// Windows without Equalizer APO. AnyGear can install it.
     EqualizerApo,
+    /// Equalizer APO is there, but not switched on for this device. AnyGear can do that.
+    Device,
     /// Linux without PipeWire and WirePlumber 0.5, which can put a filter in front of one output.
     Pipewire,
     /// Nothing to run one with on this system.

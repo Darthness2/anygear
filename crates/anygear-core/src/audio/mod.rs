@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(windows)]
+pub mod apo_setup;
 pub mod equalizer;
 #[cfg(any(windows, test))]
 mod equalizer_apo;
