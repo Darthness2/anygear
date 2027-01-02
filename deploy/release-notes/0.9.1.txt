@@ -1,15 +1,17 @@
-AnyGear 0.9.1 gives the EQ its own tab and sets it up for you on Windows.
+AnyGear 0.9.1 gives the EQ its own tab, sets it up for you on Windows, and adds the Redragon K708 Pro's lighting.
 
 New
 - Sound devices now have tabs, like keyboards and mice do: Output settings, Input settings and EQ.
 - Windows: press Set up EQ and AnyGear does the rest. It downloads Equalizer APO, the free program behind the EQ, installs it and switches it on for that device. Windows asks for your permission once, a window opens and closes by itself, and sound stops for a moment.
 - Headsets with an equaliser of their own have an EQ tab too.
+- Redragon K708 Pro: change the lighting effect, brightness, speed and colour, over its 2.4 GHz receiver or its USB cable. Remapping keys, macros and the screen aren't supported.
 
 Changed
 - If Equalizer APO is installed but not switched on for a device, the EQ tab now says so and offers to do it. Before, the EQ looked on but changed nothing.
 
 Not tried on real hardware yet
 - Setting up the EQ was tried on a clean Windows Server machine with a virtual sound card, where it worked without a restart. It hasn't been tried on a home PC or with a real headset. If its window stays open, tick your device there and press OK.
+- The Redragon K708 Pro's lighting was written from public facts and hasn't been tried on a real keyboard with AnyGear.
 
 Good to know
 - Each sound device needs Set up EQ once. Updating a sound driver can switch it off again, and the EQ tab then offers it again.

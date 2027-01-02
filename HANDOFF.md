@@ -83,6 +83,7 @@ To add a device that speaks a protocol AnyGear knows, follow "Adding a device" i
 - On Windows, AnyGear sets up [Equalizer APO](https://sourceforge.net/projects/equalizerapo/) by itself when
   someone presses "Set up EQ": it downloads a pinned version, checks it, asks for administrator rights once
   and switches it on for that output (`audio/apo_setup.rs`, `src-tauri/src/equalizer_setup.rs`).
+- Lighting for the Redragon K708 Pro, by cable and through its 2.4 GHz receiver (`evision.rs`).
 
 Older releases are in `deploy/release-notes/`.
 
