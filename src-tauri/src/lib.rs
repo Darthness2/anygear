@@ -1,5 +1,7 @@
 //! The AnyGear desktop app. It never opens a device: every command goes through the service.
 
+#[cfg(windows)]
+mod equalizer_setup;
 mod games;
 mod ghub;
 mod tray;
@@ -178,6 +180,19 @@ async fn audio_equalizer(id: String, setting: Option<Setting>) -> Result<Equaliz
         .call("audio.equalizer", json!({ "id": id, "setting": setting }))
         .await
         .map_err(message)
+}
+
+/// Gets Equalizer APO working for an output, installing it first if need be. True means the PC
+/// must restart before it works.
+#[tauri::command]
+async fn set_up_equalizer(id: String) -> Result<bool, String> {
+    #[cfg(windows)]
+    return equalizer_setup::set_up(id).await;
+    #[cfg(not(windows))]
+    {
+        let _ = id;
+        Err("This computer needs no setup for the equaliser.".into())
+    }
 }
 
 #[tauri::command]
@@ -764,6 +779,7 @@ pub fn run() {
             audio_set,
             audio_formats,
             audio_equalizer,
+            set_up_equalizer,
             audio_levels,
             device_inputs,
             device_lights,

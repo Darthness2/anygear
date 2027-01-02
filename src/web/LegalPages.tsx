@@ -3,7 +3,7 @@
 import { SiteFooter, SiteHeader } from "./Chrome.tsx";
 import { REPO } from "./links.ts";
 
-const UPDATED = "9 December 2026";
+const UPDATED = "2 January 2027";
 
 function Prose({ page, title, children }: { page: "privacy" | "legal"; title: string; children: React.ReactNode }) {
   return (
@@ -51,6 +51,10 @@ export function PrivacyPage() {
             GitHub’s privacy statement
           </a>
           .
+        </li>
+        <li>
+          On Windows, if you press Set up EQ, it downloads Equalizer APO from SourceForge, where that program is published.
+          SourceForge sees your IP address. Nothing about you or your devices is sent.
         </li>
         <li>
           Serial numbers and anything you type never leave the app. When you use “Press a key” to remap a key, the app

@@ -411,7 +411,7 @@ export interface AudioEqualizer {
   min: number;
   max: number;
   /** What this computer lacks to run one. */
-  missing: "equalizer_apo" | "pipewire" | "unsupported" | null;
+  missing: "equalizer_apo" | "device" | "pipewire" | "unsupported" | null;
   /** Equalizer APO has settings of its own, which add to these. */
   others: boolean;
 }

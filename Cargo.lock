@@ -93,12 +93,14 @@ dependencies = [
 
 [[package]]
 name = "anygear-app"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
  "dirs 6.0.0",
+ "reqwest",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",
@@ -114,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-cli"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -125,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-core"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "hidapi",
  "serde",
@@ -139,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-daemon"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anygear-core",
  "anygear-ipc",
@@ -155,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-ipc"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "interprocess",
  "serde",
@@ -167,7 +169,7 @@ dependencies = [
 
 [[package]]
 name = "anygear-web"
-version = "0.9.0"
+version = "0.9.1"
 dependencies = [
  "anygear-core",
  "serde_json",
